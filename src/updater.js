@@ -1,8 +1,8 @@
 const { autoUpdater } = require("electron-updater");
 const UpdateHttpExecutor = require("./helpers/updateHttpExecutor");
 
-// OpenWispr 2 is a fork with no release feed of its own yet, and it must never
-// install an upstream OpenWhispr build. Unless OPENWISPR2_ENABLE_AUTO_UPDATE is "1",
+// OpenWispr 2 is a hard fork with no release feed of its own yet, and it never
+// installs an upstream OpenWhispr build. Unless OPENWISPR2_ENABLE_AUTO_UPDATE is "1",
 // nothing checks, downloads or installs updates: no startup or periodic check, no
 // feed set up, and Settings shows no update controls. The feed below and
 // electron-builder.json's publish target name the fork's repository, so turning it
