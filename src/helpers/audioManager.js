@@ -40,11 +40,13 @@ import {
 import {
   createLocalSpeechGateState,
   decideDictationGate,
+  describeDictationGateDecision,
   DICTATION_GATE,
   getLocalSpeechGateDecision,
   pcm16DurationMs,
   recordLocalSpeechWindow,
   recordPcm16SpeechWindow,
+  SILENCE_GATE_ERROR_CODE,
 } from "./localSpeechGate";
 import { reacquireIfDead } from "./micTrackHealth";
 import { isMicWarm, WARMUP_ACQUIRE_TIMEOUT_MS } from "./micWarmState";
@@ -2691,11 +2693,33 @@ class AudioManager {
     return pcm && !pcm.overflow ? concatPcm16Chunks(pcm.chunks) : null;
   }
 
-  // An ignored dictation ends without a trace: no model, no paste, no history
-  // entry and no error, only the pill leaving its processing state.
-  _ignoreDictation(pipeline) {
+  // An ignored dictation runs no model, pastes nothing and shows no error: the
+  // pill only leaves its processing state. Its audio is kept as a discarded
+  // history entry (see _saveIgnoredDictation).
+  _ignoreDictation(pipeline, dictationGate, audioBlob, analyticsOccurredAt) {
     if (!this._settleProcessingPipeline(pipeline)) return;
+    this._saveIgnoredDictation(dictationGate, audioBlob, analyticsOccurredAt);
     this.onTranscriptionComplete?.({ success: true, text: "", ignored: true });
+  }
+
+  // Keeps an ignored dictation's audio under the normal retention settings, so
+  // it can be listed (History → Show discarded), opened as a file and used as a
+  // gate fixture. The row is tagged SILENCE_GATE with what the gate measured.
+  _saveIgnoredDictation(dictationGate, audioBlob, analyticsOccurredAt = null) {
+    // This recording's audio must never be attached to the next dictation.
+    this.lastAudioBlob = null;
+    this.lastAudioMetadata = null;
+    const { dataRetentionEnabled, audioRetentionDays } = getEffectiveRetentionPreferences();
+    if (!dataRetentionEnabled || audioRetentionDays <= 0 || !audioBlob?.size) return;
+    void this.saveDiscardedTranscription(
+      audioBlob,
+      dictationGate.durationMs / 1000,
+      analyticsOccurredAt,
+      {
+        errorCode: SILENCE_GATE_ERROR_CODE,
+        errorMessage: describeDictationGateDecision(dictationGate),
+      }
+    );
   }
 
   async processAudio(audioBlob, metadata = {}, processingPipeline = null) {
@@ -2722,7 +2746,7 @@ class AudioManager {
     // Only when it cannot measure does the energy gate below decide, as before.
     const dictationGate = await this._checkDictationSpeech(metadata.speechGatePcm);
     if (dictationGate?.ignore && !wasCancelled()) {
-      this._ignoreDictation(pipeline);
+      this._ignoreDictation(pipeline, dictationGate, audioBlob, metadata.analyticsOccurredAt);
       return;
     }
     const sileroDecided = Boolean(dictationGate) && dictationGate.reason !== "detector_unavailable";
@@ -5722,13 +5746,19 @@ class AudioManager {
     }
   }
 
-  async saveDiscardedTranscription(blob, durationSeconds, analyticsOccurredAt = null) {
+  async saveDiscardedTranscription(
+    blob,
+    durationSeconds,
+    analyticsOccurredAt = null,
+    { errorCode = null, errorMessage = null } = {}
+  ) {
     let savedId = null;
     try {
       const result = await window.electronAPI.saveTranscription("", null, {
         status: "discarded",
         routeKind: this.translationRequested ? "translation" : null,
         ...(analyticsOccurredAt ? { analyticsOccurredAt } : {}),
+        ...(errorCode ? { errorCode, errorMessage } : {}),
       });
       if (!result?.id) return;
       savedId = result.id;
@@ -7482,10 +7512,12 @@ class AudioManager {
 
     // The stream already heard the audio, so a provider may have charged for
     // it, but nothing it wrote is cleaned up, pasted or saved when the gate
-    // finds no speech in the recording.
+    // finds no speech in the recording. Only the fallback recorder's audio is
+    // kept; without it there is no file to keep.
     const dictationGate = await this._checkDictationSpeech(this._takeStreamingGatePcm());
     if (wasCancelled()) return keepFencedTranscript();
     if (dictationGate?.ignore) {
+      this._saveIgnoredDictation(dictationGate, fallbackBlob, analyticsOccurredAt.toISOString());
       window.electronAPI?.dismissDictationPreview?.();
       this.isProcessing = false;
       this.onStateChange?.({ isRecording: false, isProcessing: false, isStreaming: false });

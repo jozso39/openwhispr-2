@@ -1,7 +1,7 @@
 // ---- Dictation speech gate ---------------------------------------------------
 // One decision, made before any speech model or cleanup model runs, on the
 // recording's 16 kHz mono PCM: a dictation that is too short, or in which the
-// Silero voice detector hears too little speech, is ignored without a trace.
+// Silero voice detector hears too little speech, is ignored: no model runs and nothing is pasted, and its audio is kept as a discarded History entry tagged SILENCE_GATE.
 // Speech time comes from Silero rather than energy because energy alone takes
 // fans, hum and key clicks for speech and rejects a quiet microphone
 // (test/helpers/dictationSpeechGateFixtures.test.js measures both).
@@ -102,6 +102,23 @@ export function decideDictationGate({ durationMs, speechMs }) {
     return { ignore: true, reason: "too_little_speech", ...measured };
   }
   return { ignore: false, reason: "speech", ...measured };
+}
+
+// History marks a dictation the gate ignored with this error code; its error
+// message is describeDictationGateDecision's JSON.
+export const SILENCE_GATE_ERROR_CODE = "SILENCE_GATE";
+
+// The record kept with an ignored dictation: the rule that fired, what was
+// measured, and the thresholds in force, so a recording ignored today can be
+// judged against thresholds tuned later.
+export function describeDictationGateDecision({ reason, durationMs, speechMs }) {
+  return JSON.stringify({
+    rule: reason,
+    durationMs,
+    speechMs: speechMs ?? null,
+    minRecordingMs: DICTATION_GATE.MIN_RECORDING_MS,
+    minSpeechMs: DICTATION_GATE.MIN_SPEECH_MS,
+  });
 }
 
 // Runs the whole measurement with a Silero runner: `createRunner()` returns a

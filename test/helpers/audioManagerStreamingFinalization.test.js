@@ -5,7 +5,11 @@ const { WebSocketServer } = require("ws");
 const { HostedSttStreaming } = require("../../src/helpers/hostedSttStreaming");
 const { loadAudioManager } = require("./harness/audioManager");
 
-async function loadManagerClass(t, mockModules) {
+// These dictations stream a few frames of synthetic PCM, which the dictation
+// speech gate would ignore as too short; the gate stays out of them unless a
+// test asks for it (`speechGate: true`). audioManagerDictationSpeechGate.test.js
+// covers the gate itself.
+async function loadManagerClass(t, mockModules, { speechGate = false } = {}) {
   const { AudioManager } = await loadAudioManager(t, {
     cachePrefix: "openwhispr-streaming-finalization-test-",
     settingsKey: "__streamingFinalizationSettings",
@@ -17,7 +21,12 @@ async function loadManagerClass(t, mockModules) {
     },
     mockModules,
   });
-  return AudioManager;
+  if (speechGate) return AudioManager;
+  return class extends AudioManager {
+    async _checkDictationSpeech() {
+      return null;
+    }
+  };
 }
 
 function createFinalizingManager(AudioManager) {
@@ -537,6 +546,58 @@ test("GPT Live keeps opening PCM until start and commits after the worklet's las
     ["commit", captureId],
   ]);
   assert.equal(completions[0].text, "Complete dictation.");
+});
+
+test("a streamed dictation the speech gate ignores pastes nothing and keeps its fallback audio", async (t) => {
+  const AudioManager = await loadManagerClass(
+    t,
+    { "/services/SyncService.js": "export const syncService = { debouncedPush() {} };" },
+    { speechGate: true }
+  );
+  const rows = [];
+  const audio = [];
+  const { manager, completions } = createLiveDictation(t, AudioManager, {
+    dictationRealtimeStop: async () => ({
+      success: true,
+      finalStatus: "completed",
+      text: "Titulky vytvořil JohnyX",
+    }),
+    measureDictationSpeech: async () => assert.fail("too short to measure"),
+    saveTranscription: async (text, rawText, options) => {
+      rows.push({ text, ...options });
+      return { id: 7 };
+    },
+    saveTranscriptionAudio: async (id, buffer) => {
+      audio.push({ id, bytes: buffer.byteLength });
+      return { success: true };
+    },
+  });
+  Object.assign(globalThis.__streamingFinalizationSettings, {
+    dataRetentionEnabled: true,
+    audioRetentionDays: 30,
+  });
+  const fallback = new Blob([new Uint8Array(16)], { type: "audio/webm" });
+  manager.collectStreamingFallbackAudio = async () => fallback;
+  manager.lastAudioBlob = new Blob([new Uint8Array(3)], { type: "audio/webm" });
+
+  assert.equal(await manager.startStreamingRecording(), true);
+  const port = manager.streamingProcessor.port;
+  port.onmessage({ data: speechPcm() });
+  port.postMessage = (message) => {
+    if (message === "stop") queueMicrotask(() => port.onmessage?.({ data: "flushed" }));
+  };
+  assert.equal(await manager.stopStreamingRecording(), true);
+  for (let i = 0; i < 50 && audio.length === 0; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  assert.deepEqual(completions, [{ success: true, text: "", ignored: true }]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, "discarded");
+  assert.equal(rows[0].errorCode, "SILENCE_GATE");
+  assert.equal(JSON.parse(rows[0].errorMessage).rule, "too_short");
+  assert.deepEqual(audio, [{ id: 7, bytes: fallback.size }]);
+  assert.equal(manager.lastAudioBlob, null);
 });
 
 test("GPT Live release during startup stops the mic and commits its held PCM once connected", async (t) => {

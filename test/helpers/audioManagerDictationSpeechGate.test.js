@@ -3,8 +3,9 @@ const assert = require("node:assert/strict");
 const { loadAudioManager } = require("./harness/audioManager");
 
 // The dictation speech gate decides before any speech or cleanup model runs:
-// an ignored recording reaches no model, is neither saved nor pasted, and ends
-// with no error.
+// an ignored recording reaches no model, is not pasted and ends with no error.
+// Its audio is kept as a discarded history entry tagged SILENCE_GATE, under the
+// normal retention settings, so it can be found and used as a gate fixture.
 
 const RECORDING = new Blob([new Uint8Array([1, 2, 3, 4])], { type: "audio/webm" });
 const LOCAL_WHISPER = {
@@ -14,6 +15,7 @@ const LOCAL_WHISPER = {
   preferredLanguage: "cs",
   customDictionary: [],
 };
+const KEEP_AUDIO = { dataRetentionEnabled: true, audioRetentionDays: 30 };
 const pcm = (seconds) => new Int16Array(Math.round(seconds * 16000));
 
 async function setup(t, { measure, settings = LOCAL_WHISPER } = {}) {
@@ -21,8 +23,28 @@ async function setup(t, { measure, settings = LOCAL_WHISPER } = {}) {
     cachePrefix: "openwhispr-dictation-speech-gate-test-",
     settingsKey: "__dictationSpeechGateSettings",
     settings,
+    mockModules: {
+      "/services/SyncService.js": "export const syncService = { debouncedPush() {} };",
+    },
   });
-  const calls = { measured: [], transcribed: 0, completed: [], errors: [], noAudio: 0, saved: 0 };
+  const calls = {
+    measured: [],
+    transcribed: 0,
+    completed: [],
+    errors: [],
+    noAudio: 0,
+    saved: 0,
+    rows: [],
+    audio: [],
+  };
+  window.electronAPI.saveTranscription = async (text, rawText, options) => {
+    calls.rows.push({ text, rawText, ...options });
+    return { id: calls.rows.length };
+  };
+  window.electronAPI.saveTranscriptionAudio = async (id, buffer, metadata) => {
+    calls.audio.push({ id, bytes: buffer.byteLength, ...metadata });
+    return { success: true };
+  };
   if (measure) {
     window.electronAPI.measureDictationSpeech = async (buffer) => {
       calls.measured.push(buffer.byteLength / 2);
@@ -61,12 +83,27 @@ async function setup(t, { measure, settings = LOCAL_WHISPER } = {}) {
   return { manager, calls };
 }
 
-test("a recording without speech reaches no model and ends ignored", async (t) => {
+// The ignored recording is saved in the background, after the pill settles.
+async function settledSaves(calls, count) {
+  for (let i = 0; i < 50 && calls.audio.length < count; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+test("a recording without speech reaches no model, ends ignored and keeps its audio", async (t) => {
   const { manager, calls } = await setup(t, {
+    settings: { ...LOCAL_WHISPER, ...KEEP_AUDIO },
     measure: () => ({ durationMs: 2000, speechMs: 0, segments: 0, gain: 1 }),
   });
+  manager.lastAudioBlob = RECORDING;
+  manager.lastAudioMetadata = { durationMs: 2000 };
 
-  await manager.processAudio(RECORDING, { durationSeconds: 2, speechGatePcm: pcm(2) });
+  await manager.processAudio(RECORDING, {
+    durationSeconds: 2,
+    speechGatePcm: pcm(2),
+    analyticsOccurredAt: "2026-12-12T10:00:00.000Z",
+  });
+  await settledSaves(calls, 1);
 
   assert.deepEqual(calls.measured, [32000]);
   assert.equal(calls.transcribed, 0);
@@ -75,18 +112,66 @@ test("a recording without speech reaches no model and ends ignored", async (t) =
   assert.equal(calls.noAudio, 0);
   assert.equal(calls.saved, 0);
   assert.equal(manager.isProcessing, false);
+  assert.equal(calls.rows.length, 1);
+  const row = calls.rows[0];
+  assert.equal(row.text, "");
+  assert.equal(row.status, "discarded");
+  assert.equal(row.errorCode, "SILENCE_GATE");
+  assert.equal(row.analyticsOccurredAt, "2026-12-12T10:00:00.000Z");
+  assert.deepEqual(JSON.parse(row.errorMessage), {
+    rule: "too_little_speech",
+    durationMs: 2000,
+    speechMs: 0,
+    minRecordingMs: 400,
+    minSpeechMs: 250,
+  });
+  assert.deepEqual(calls.audio, [
+    { id: 1, bytes: RECORDING.size, durationMs: 2000, provider: null, model: null },
+  ]);
+  // Nothing of this recording carries over to the next dictation's entry.
+  assert.equal(manager.lastAudioBlob, null);
+  assert.equal(manager.lastAudioMetadata, null);
+});
+
+test("an ignored recording is not kept when history or audio retention is off", async (t) => {
+  for (const retention of [
+    { dataRetentionEnabled: false, audioRetentionDays: 30 },
+    { dataRetentionEnabled: true, audioRetentionDays: 0 },
+  ]) {
+    const { manager, calls } = await setup(t, {
+      settings: { ...LOCAL_WHISPER, ...retention },
+      measure: () => ({ durationMs: 2000, speechMs: 0, segments: 0, gain: 1 }),
+    });
+    manager.lastAudioBlob = RECORDING;
+
+    await manager.processAudio(RECORDING, { durationSeconds: 2, speechGatePcm: pcm(2) });
+    await settledSaves(calls, 1);
+
+    assert.equal(calls.completed[0]?.ignored, true);
+    assert.deepEqual(calls.rows, []);
+    assert.equal(manager.lastAudioBlob, null);
+  }
 });
 
 test("a tap of the hotkey is ignored without running the detector", async (t) => {
   const { manager, calls } = await setup(t, {
+    settings: { ...LOCAL_WHISPER, ...KEEP_AUDIO },
     measure: () => assert.fail("too short to measure"),
   });
 
   await manager.processAudio(RECORDING, { durationSeconds: 0.3, speechGatePcm: pcm(0.3) });
+  await settledSaves(calls, 1);
 
   assert.deepEqual(calls.measured, []);
   assert.equal(calls.transcribed, 0);
   assert.deepEqual(calls.completed, [{ success: true, text: "", ignored: true }]);
+  assert.deepEqual(JSON.parse(calls.rows[0].errorMessage), {
+    rule: "too_short",
+    durationMs: 300,
+    speechMs: null,
+    minRecordingMs: 400,
+    minSpeechMs: 250,
+  });
 });
 
 test("the gate applies to every local engine, Parakeet included", async (t) => {

@@ -13,9 +13,25 @@
 // ignore (nothing said: room silence, typing, a fan, a hotkey tap) or .../pass
 // (something said, down to a single word), then run
 //   node --import tsx --test test/helpers/dictationSpeechGateFixtures.test.js
-// Any format FFmpeg reads works (WAV, WebM, M4A, MP3); it is decoded to 16 kHz
-// mono as the app captures it. That folder is in .gitignore and must stay there:
-// the repository is public, so recordings of real people never get committed.
+// Any format FFmpeg reads works, including the .webm files the app saves
+// dictations in; it is decoded to 16 kHz mono as the app captures it. That
+// folder is in .gitignore and must stay there: the repository is public, so
+// recordings of real people never get committed.
+//
+// Recording them through the app: dictate as usual. A dictation the gate
+// ignores is kept (when History and audio retention are on) as a discarded
+// History entry with error code SILENCE_GATE and the measured values in its
+// error message; History → Show discarded lists it and its menu opens the .webm
+// in the file manager. One the gate let through is an ordinary History entry
+// with the same menu.
+//
+// The saved .webm is Opus, re-encoded from the microphone, while the app judged
+// the raw 16 kHz PCM it captured. Very short words can measure less after the
+// round trip (a fast "ne" went from 288 ms to 0 ms at 32 kbps), so a file within
+// about 300 ms of MIN_SPEECH_MS may be decided differently here than it was live.
+//
+// Every threshold is in DICTATION_GATE (src/helpers/localSpeechGate.js); change
+// it there and re-run this test, which prints the decision table every run.
 //
 // The Silero model comes from the diarization models: resources/bin/
 // diarization-models/silero_vad.onnx (npm run download:diarization-models --
