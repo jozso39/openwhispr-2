@@ -129,21 +129,22 @@ const offlineLocal = {
   showTranscriptionPreview: false,
 };
 
-test("only offline local engines get a tap", async (t) => {
+test("every batch recording gets a tap; only offline local engines decode it", async (t) => {
   const { setSettings, createManager } = await loadWithSettings(t, offlineLocal);
   const manager = createManager({ getWorkletBlobUrl: () => "blob:worklet" });
-  const taps = (settings) => {
+  const decodes = (settings) => {
     setSettings(settings);
     const tap = manager._startPcmTap();
     tap?.close();
-    return tap !== null;
+    assert.ok(tap, "the speech gate needs every recording's PCM");
+    return tap.decodesLocally;
   };
 
-  assert.equal(taps({ useLocalWhisper: true, localTranscriptionProvider: "whisper" }), true);
-  assert.equal(taps(offlineLocal), true);
-  assert.equal(taps({ useLocalWhisper: true, localTranscriptionProvider: "cohere" }), true);
+  assert.equal(decodes({ useLocalWhisper: true, localTranscriptionProvider: "whisper" }), true);
+  assert.equal(decodes(offlineLocal), true);
+  assert.equal(decodes({ useLocalWhisper: true, localTranscriptionProvider: "cohere" }), true);
   assert.equal(
-    taps({
+    decodes({
       useLocalWhisper: true,
       localTranscriptionProvider: "nvidia",
       parakeetModel: "nemotron-speech-streaming-en-0.6b",
@@ -151,11 +152,11 @@ test("only offline local engines get a tap", async (t) => {
     false,
     "online models commit their own stream"
   );
-  assert.equal(taps({ useLocalWhisper: false, cloudTranscriptionMode: "byok" }), false);
-  assert.equal(taps({ useLocalWhisper: false, cloudTranscriptionMode: "openwhispr" }), false);
+  assert.equal(decodes({ useLocalWhisper: false, cloudTranscriptionMode: "byok" }), false);
+  assert.equal(decodes({ useLocalWhisper: false, cloudTranscriptionMode: "openwhispr" }), false);
 });
 
-test("managed enterprise transcription gets no tap even with local settings", async (t) => {
+test("managed enterprise transcription never decodes the tap, even with local settings", async (t) => {
   const { createManager } = await loadWithSettings(t, offlineLocal, {
     "/services/managedTranscription.ts": `
       export const getManagedTranscriptionResolution = () => ({ kind: "managed" });
@@ -164,7 +165,25 @@ test("managed enterprise transcription gets no tap even with local settings", as
   });
   const manager = createManager({ getWorkletBlobUrl: () => "blob:worklet" });
 
-  assert.equal(manager._startPcmTap(), null);
+  const tap = manager._startPcmTap();
+  tap?.close();
+  assert.equal(tap.decodesLocally, false);
+});
+
+test("a tap that only feeds the speech gate hands its PCM over, not a WAV to decode", async (t) => {
+  const AudioManager = await load(t);
+  const samples = new Int16Array([1, -2, 3, -4]);
+  const header = new Uint8Array(44);
+  const tapWav = new Blob([header, new Uint8Array(samples.buffer)], { type: "audio/wav" });
+  const { manager, handoff } = finalizingManager(AudioManager, {
+    decodesLocally: false,
+    stop: async () => tapWav,
+  });
+
+  await manager.finalizeBatchRecording(webm());
+
+  assert.equal("rawWav" in handoff().metadata, false);
+  assert.deepEqual(Array.from(handoff().metadata.speechGatePcm), [1, -2, 3, -4]);
 });
 
 function startingManager(AudioManager, { prepared, tap, events }) {

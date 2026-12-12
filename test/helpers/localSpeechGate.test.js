@@ -109,3 +109,109 @@ test("reads a quiet PCM16 chunk at the batch analyser's 8-bit resolution", async
   assert.ok(Math.abs(decision.peakRms - 0.0055243) < 1e-6, `peakRms ${decision.peakRms}`);
   assert.equal(decision.peakAmplitude, 0.0078125);
 });
+
+// ---- Dictation speech gate ---------------------------------------------------
+
+const loadGate = () => import("../../src/helpers/localSpeechGate.js");
+// Silero frames are 32 ms; probabilities per frame.
+const frames = (...runs) => runs.flatMap(([probability, count]) => Array(count).fill(probability));
+
+test("counts only speech segments of at least 250 ms", async () => {
+  const { measureSpeechMs } = await loadGate();
+
+  // 7 frames = 224 ms: a click or a fragment of a syllable.
+  assert.deepEqual(measureSpeechMs(frames([0.1, 10], [0.9, 7], [0.1, 10])), {
+    speechMs: 0,
+    segments: 0,
+  });
+  // 9 frames = 288 ms: a short word.
+  assert.deepEqual(measureSpeechMs(frames([0.1, 10], [0.9, 9], [0.1, 10])), {
+    speechMs: 288,
+    segments: 1,
+  });
+});
+
+test("a dip shorter than 100 ms does not split a segment", async () => {
+  const { measureSpeechMs } = await loadGate();
+
+  // 4 + 2 + 4 frames: the two quiet frames (64 ms) stay inside one 320 ms segment.
+  assert.deepEqual(measureSpeechMs(frames([0.9, 4], [0.1, 2], [0.9, 4], [0.1, 10])), {
+    speechMs: 320,
+    segments: 1,
+  });
+  // Frames between the two probability thresholds never close a segment.
+  assert.deepEqual(measureSpeechMs(frames([0.9, 4], [0.4, 10], [0.1, 10])), {
+    speechMs: 448,
+    segments: 1,
+  });
+});
+
+test("a segment still open at the end of the recording counts", async () => {
+  const { measureSpeechMs } = await loadGate();
+  assert.deepEqual(measureSpeechMs(frames([0.1, 5], [0.8, 10])), { speechMs: 320, segments: 1 });
+});
+
+test("decides ignore for a short recording or too little speech", async () => {
+  const { decideDictationGate } = await loadGate();
+
+  assert.deepEqual(decideDictationGate({ durationMs: 399, speechMs: null }), {
+    ignore: true,
+    reason: "too_short",
+    durationMs: 399,
+    speechMs: null,
+  });
+  assert.equal(
+    decideDictationGate({ durationMs: 2000, speechMs: 249 }).reason,
+    "too_little_speech"
+  );
+  assert.deepEqual(decideDictationGate({ durationMs: 2000, speechMs: 250 }), {
+    ignore: false,
+    reason: "speech",
+    durationMs: 2000,
+    speechMs: 250,
+  });
+  // Without a measurement the recording goes through.
+  assert.deepEqual(decideDictationGate({ durationMs: 2000, speechMs: null }), {
+    ignore: false,
+    reason: "detector_unavailable",
+    durationMs: 2000,
+    speechMs: null,
+  });
+});
+
+test("raises only quiet recordings, by at most 30 dB", async () => {
+  const { prepareSpeechDetectionFrames, DICTATION_GATE } = await loadGate();
+  const filled = (value) => new Int16Array(DICTATION_GATE.FRAME_SAMPLES * 2 + 100).fill(value);
+
+  const loud = prepareSpeechDetectionFrames(filled(16384));
+  assert.equal(loud.gain, 1);
+  assert.equal(loud.frames.length, 2, "a partial last frame is dropped");
+  assert.equal(loud.frames[0][0], 0.5);
+
+  const quiet = prepareSpeechDetectionFrames(filled(328)); // about -40 dBFS
+  assert.ok(Math.abs(quiet.gain - 0.1 / (328 / 32768)) < 1e-9);
+
+  assert.equal(prepareSpeechDetectionFrames(filled(3)).gain, DICTATION_GATE.MAX_GAIN);
+  assert.equal(prepareSpeechDetectionFrames(filled(0)).gain, 1);
+});
+
+test("measures with a fresh runner per recording and skips what it never checks", async () => {
+  const { measureDictationSpeech } = await loadGate();
+  let runners = 0;
+  const createRunner = () => {
+    runners += 1;
+    let index = 0;
+    return async () => (index++ >= 5 && index <= 15 ? 0.9 : 0.1);
+  };
+
+  const oneSecond = new Int16Array(16000).fill(100);
+  const first = await measureDictationSpeech(oneSecond, createRunner);
+  const second = await measureDictationSpeech(oneSecond, createRunner);
+  assert.deepEqual(first, second);
+  assert.equal(first.speechMs, 320);
+  assert.equal(runners, 2);
+
+  const tap = await measureDictationSpeech(new Int16Array(3200), createRunner);
+  assert.equal(tap.speechMs, null);
+  assert.equal(runners, 2, "a recording under the minimum never runs the model");
+});

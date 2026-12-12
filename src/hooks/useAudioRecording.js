@@ -1001,6 +1001,17 @@ export const useAudioRecording = (toast, options = {}) => {
         if (result.success) {
           dictationErrorGenerationRef.current += 1;
           dismissDictationError?.();
+          // The speech gate found nothing said: the pill just goes back to rest.
+          // Only the onboarding demo, which waits for an answer, hears of it.
+          if (result.ignored) {
+            window.electronAPI?.hideDictationPreview?.();
+            onDemoEventRef.current?.({
+              kind: demoKindRef.current,
+              status: "error",
+              message: t("hooks.audioRecording.noAudio.title"),
+            });
+            return;
+          }
           const transcribedText = result.text?.trim();
 
           if (!transcribedText) {
