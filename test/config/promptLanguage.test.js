@@ -147,28 +147,22 @@ for (const [language, heading, name, uiLanguage] of [
   ["sk", /^JAZYK VÝSTUPU: /, "slovenčina", "en"],
   ["en", /^OUTPUT LANGUAGE: /, "English", "de"],
 ]) {
-  test(`a ${language} meeting summary prompt ends with the ${language} output-language instruction`, async () => {
+  // The store-level check (what the app sends) is in actionProcessingChunked.test.js.
+  test(`the ${language} summary output-language instruction is worded in ${language} and names it`, async () => {
     const { getSummaryLanguageInstruction } = await load();
-    const { compileTemplatePrompt } = await import("../../src/helpers/templatePrompts.js");
-    const { BUILTIN_ACTIONS, GENERATE_NOTES_KEY } =
-      await import("../../src/helpers/builtinActions.js");
-    const action = BUILTIN_ACTIONS.find((entry) => entry.translationKey === GENERATE_NOTES_KEY);
-
     const instruction = getSummaryLanguageInstruction({ language, uiLanguage });
     assert.match(instruction, heading);
     assert.ok(instruction.includes(name), `${language} names the expected language`);
     assert.ok(instruction.includes("(- [ ])"), "keeps the checkbox syntax");
-    assert.doesNotMatch(instruction, /\{\{/);
-
-    // What actionProcessingStore sends: the compiled template, then the line.
-    const template = compileTemplatePrompt(
-      { prompt: action.prompt, sections: action.sections, translation_key: action.translationKey },
-      { isMeetingNote: true }
-    );
-    const systemPrompt = `${template}\n\n${instruction}`;
-    assert.ok(systemPrompt.endsWith(instruction));
+    assert.doesNotMatch(instruction, /\{\{|\n/);
   });
 }
+
+test("the screen-context suffix stays on the UI language's set", async (t) => {
+  const { appendScreenContextSuffix, useSettingsStore } = await load();
+  withSettings(t, useSettingsStore, { preferredLanguage: "cs" });
+  assert.equal(appendScreenContextSuffix("BASE", "en"), `BASE${EN.screenContextSuffix}`);
+});
 
 test("under auto-detect the summary instruction names no language and defers to the transcript", async () => {
   const { getSummaryLanguageInstruction } = await load();

@@ -918,3 +918,41 @@ test("a Czech recording's parts and merge all carry the Czech output-language li
   // The merge appends its addendum after the action prompt and its language line.
   assert.match(final.config.systemPrompt, /\nJAZYK VÝSTUPU: [^\n]*čeština/);
 });
+
+for (const [language, heading] of [
+  ["cs", "JAZYK VÝSTUPU: "],
+  ["sk", "JAZYK VÝSTUPU: "],
+  ["en", "OUTPUT LANGUAGE: "],
+]) {
+  test(`with ${language} dictation, templates and summary actions end with the ${language} output-language line`, async (t) => {
+    const { compileTemplatePrompt, compileSummaryActionPrompt } =
+      await import("../../src/helpers/templatePrompts.js");
+    const { getSummaryLanguageInstruction } =
+      await import("../../src/config/prompts/summaryLanguage.ts");
+    const { store, calls, updates } = await loadStore(t, {
+      budget: BIG_BUDGET,
+      storage: { preferredLanguage: language },
+    });
+    const instruction = getSummaryLanguageInstruction({ language });
+    assert.ok(instruction.startsWith(heading));
+    const meeting = { isMeetingNote: true };
+
+    run(store, 70, longMaterial(5));
+    await waitFor(() => updates.length === 1, "the template's save");
+    assert.equal(
+      calls.at(-1).config.systemPrompt,
+      `${compileTemplatePrompt(ACTION, meeting)}\n\n${instruction}`
+    );
+
+    const shorten = { id: 2, kind: "action", output: "summary", prompt: "Make it shorter." };
+    for (const fromSummary of [false, true]) {
+      run(store, 71 + Number(fromSummary), longMaterial(5), { fromSummary }, shorten);
+      await waitFor(() => updates.length === 2 + Number(fromSummary), "the action's save");
+      assert.equal(
+        calls.at(-1).config.systemPrompt,
+        `${compileSummaryActionPrompt(shorten, { fromSummary, ...meeting })}\n\n${instruction}`,
+        `summary action, fromSummary ${fromSummary}`
+      );
+    }
+  });
+}

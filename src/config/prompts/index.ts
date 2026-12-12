@@ -67,8 +67,20 @@ function promptText(key: keyof PromptBundle, locale: PromptLocale): string {
 
 export function resolvePrompt(kind: PromptKind, opts: ResolvePromptOptions): string {
   const custom = opts.promptTemplate ?? useSettingsStore.getState().customPrompts[kind];
-  const template = custom || getDefaultPromptText(kind, opts.uiLanguage, opts.language);
-  return applySubstitutions(template, opts);
+  // One set for the base text and the dictionary line alike.
+  const promptLocale = promptLocaleFor(kind, opts.uiLanguage, opts.language);
+  const template = custom || defaultPromptText(kind, promptLocale);
+  return applySubstitutions(template, opts, promptLocale);
+}
+
+function promptLocaleFor(kind: PromptKind, uiLanguage?: string, language?: string): PromptLocale {
+  const spoken = PROMPT_KINDS[kind].followsSpokenLanguage ? language : null;
+  return resolvePromptLanguage({ language: spoken, uiLanguage }).promptLocale;
+}
+
+function defaultPromptText(kind: PromptKind, promptLocale: PromptLocale): string {
+  const def = PROMPT_KINDS[kind];
+  return def.i18nKey ? promptText(def.i18nKey, promptLocale) : def.fallback;
 }
 
 /** The shipped default in the set dictation uses: the spoken language's, else the UI's. */
@@ -77,13 +89,7 @@ export function getDefaultPromptText(
   uiLanguage?: string,
   language?: string
 ): string {
-  const def = PROMPT_KINDS[kind];
-  if (!def.i18nKey) return def.fallback;
-  const spoken = def.followsSpokenLanguage ? language : null;
-  return promptText(
-    def.i18nKey,
-    resolvePromptLanguage({ language: spoken, uiLanguage }).promptLocale
-  );
+  return defaultPromptText(kind, promptLocaleFor(kind, uiLanguage, language));
 }
 
 // The cleanup prompt tells the model its input arrives between <transcript>
@@ -96,7 +102,8 @@ export function wrapCleanupTranscript(text: string): string {
 
 // Appended to the dictation-agent prompt only when a screenshot is attached.
 export function appendScreenContextSuffix(prompt: string, uiLanguage?: string): string {
-  const { promptLocale } = resolvePromptLanguage({ uiLanguage });
+  // The assistant prompts it joins stay on the UI language's set.
+  const { promptLocale } = resolvePromptLanguage({ language: null, uiLanguage });
   return prompt + promptText("screenContextSuffix", promptLocale);
 }
 
@@ -148,7 +155,11 @@ export function appendDictionarySuffix(
   return suffixed;
 }
 
-function applySubstitutions(template: string, opts: ResolvePromptOptions): string {
+function applySubstitutions(
+  template: string,
+  opts: ResolvePromptOptions,
+  promptLocale: PromptLocale
+): string {
   const name = opts.agentName?.trim() || "Assistant";
   let prompt = template.replace(/\{\{agentName\}\}/g, name);
 
@@ -156,24 +167,28 @@ function applySubstitutions(template: string, opts: ResolvePromptOptions): strin
     prompt = prompt.replace(/\{\{targetLanguage\}\}/g, opts.targetLanguageLabel);
   }
 
-  return appendLanguageAndDictionary(prompt, opts);
+  return appendLanguageAndDictionary(prompt, opts, promptLocale);
 }
 
 // The language line, then the dictionary lines, as every resolved prompt gets
 // them. Tuned cleanup models get the same lines after their own base line.
+// `promptLocale` is the set the dictionary line is worded in; left out, the
+// language the caller names picks it (translation names none: the UI's set).
 export function appendLanguageAndDictionary(
   prompt: string,
-  opts: Pick<ResolvePromptOptions, "language" | "cleanupScript" | "customDictionary" | "uiLanguage">
+  opts: Pick<
+    ResolvePromptOptions,
+    "language" | "cleanupScript" | "customDictionary" | "uiLanguage"
+  >,
+  promptLocale: PromptLocale = resolvePromptLanguage({
+    language: opts.language ?? null,
+    uiLanguage: opts.uiLanguage,
+  }).promptLocale
 ): string {
   const langInstruction =
     opts.language === "auto" && opts.cleanupScript
       ? cleanupScriptInstruction(opts.cleanupScript)
       : getLanguageInstruction(opts.language);
   const withLanguage = langInstruction ? `${prompt}\n\n${langInstruction}` : prompt;
-  // Only a language the caller names picks the set here (translation names none).
-  const { promptLocale } = resolvePromptLanguage({
-    language: opts.language ?? null,
-    uiLanguage: opts.uiLanguage,
-  });
   return appendDictionarySuffix(withLanguage, opts.customDictionary, promptLocale);
 }
