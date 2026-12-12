@@ -141,6 +141,23 @@ function thump(peakDb) {
   return toPeak(out, peakDb);
 }
 
+// A cue as a laptop microphone hears it from the laptop's own speakers: the
+// small speaker's distortion adds harmonics, and the room adds a reverb tail.
+function throughSpeakerAndRoom(track, seed) {
+  const drive = 2.5;
+  const distorted = track.map((v) => Math.tanh(drive * v) / Math.tanh(drive));
+  const next = rng(seed);
+  const reverb = new Float32Array(n(0.4));
+  for (let i = 0; i < reverb.length; i += 1) reverb[i] = next() * Math.exp(-i / n(0.08));
+  const out = new Float32Array(distorted.length + reverb.length);
+  for (let i = 0; i < distorted.length; i += 1) {
+    out[i] += distorted[i];
+    if (distorted[i] === 0) continue;
+    for (let j = 0; j < reverb.length; j += 1) out[i + j] += 0.02 * distorted[i] * reverb[j];
+  }
+  return out;
+}
+
 function place(target, track, atSeconds) {
   const start = n(atSeconds);
   for (let i = 0; i < track.length && start + i < target.length; i += 1)
@@ -245,6 +262,21 @@ const ignore = {
     chime([587.33, 440], -3),
     1.7
   ),
+  // The start cue alone, as it is captured: it plays once the recording runs.
+  "chime-start-only-2s": place(room(2), chime([523.25, 659.25], -24), 0.3),
+  "chime-start-speaker-and-room-2s": mix(
+    place(room(2), toPeak(throughSpeakerAndRoom(chime([523.25, 659.25], 0), 101), -12), 0.3),
+    fan(2, -48, 102)
+  ),
+  "chime-start-quiet-over-fan-2s": mix(
+    place(room(2), chime([523.25, 659.25], -40), 0.3),
+    fan(2, -46, 103)
+  ),
+  "chime-start-between-key-clicks-2s": place(
+    place(place(room(2), click(-8, 104), 0.05), chime([523.25, 659.25], -20), 0.2),
+    click(-8, 105),
+    1.8
+  ),
   // An accidental tap of the hotkey: the recording itself is too short.
   "tap-250ms-room": room(0.25, 71),
   "tap-250ms-speech-onset": spoken(speech("en-us", "hello").slice(0, n(0.15)), {
@@ -313,6 +345,19 @@ pass["sentence-cs-quiet-40db"] = spoken(speech("cs", sentences.cs), { peakDb: -4
   place(voice, click(-6, 94), voice.length / RATE - 0.2);
   pass["word-cs-jo-quiet-between-loud-clicks"] = voice;
 }
+// A word right after the start cue, and one spoken over it.
+{
+  const voice = spoken(speech("cs", "ano"), { lead: 0.6, trail: 0.5 });
+  pass["word-cs-ano-after-start-cue"] = place(voice, chime([523.25, 659.25], -20), 0.2);
+}
+{
+  const voice = spoken(speech("cs", "ano"), { lead: 0.35, trail: 0.5 });
+  pass["word-cs-ano-over-start-cue"] = place(
+    voice,
+    toPeak(throughSpeakerAndRoom(chime([523.25, 659.25], 0), 106), -12),
+    0.2
+  );
+}
 // Clipped, fast speech: the shortest a real one-word answer gets.
 pass["word-cs-jo-fast"] = spoken(speech("cs", "jo", { wpm: 320 }));
 pass["word-sk-hej-fast"] = spoken(speech("sk", "hej", { wpm: 320 }));
@@ -326,7 +371,7 @@ pass["word-cs-ne-fast"] = spoken(speech("cs", "ne", { wpm: 260 }));
 // Cases the gate is known to decide wrongly. The harness lists them without
 // failing, so a change that fixes one shows up in its table.
 const KNOWN_WRONG = {
-  ignore: ["chime-start-stop-2s", "chime-start-stop-loud-2s", "tone-440hz-loud-2s"],
+  ignore: [],
   pass: ["word-cs-jo-fast", "word-cs-jo-quiet-between-loud-clicks"],
 };
 

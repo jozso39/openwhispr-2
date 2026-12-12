@@ -1,7 +1,9 @@
 // ---- Dictation speech gate ---------------------------------------------------
 // One decision, made before any speech model or cleanup model runs, on the
 // recording's 16 kHz mono PCM: a dictation that is too short, or in which the
-// Silero voice detector hears too little speech, is ignored: no model runs and nothing is pasted, and its audio is kept as a discarded History entry tagged SILENCE_GATE.
+// Silero voice detector hears too little speech, is ignored: no model runs,
+// nothing is pasted, and its audio is kept as a discarded History entry tagged
+// SILENCE_GATE.
 // Speech time comes from Silero rather than energy because energy alone takes
 // fans, hum and key clicks for speech and rejects a quiet microphone
 // (test/helpers/dictationSpeechGateFixtures.test.js measures both).
@@ -28,6 +30,21 @@ export const DICTATION_GATE = Object.freeze({
   // at most MAX_GAIN.
   TARGET_PEAK: 0.1,
   MAX_GAIN: 31.6,
+  // The app's own start and stop cues (dictationCues.js START_NOTES and
+  // STOP_NOTES: two sine notes of 90 ms, 25 ms apart) reach the microphone,
+  // and Silero takes the start cue for a syllable. A frame holding at least
+  // CUE_TONE_SHARE of its energy within CUE_TONE_BINS bins (31.25 Hz each) of
+  // one cue note is that note; a frame next to one holding that share within
+  // both notes of the cue is where one note hands over to the other. Silero
+  // never reads those frames (its state would carry the cue into the frames
+  // after it) and they count as silence. Speech measured at most 0.75 for one
+  // note and 0.89 for a note pair.
+  CUE_NOTES: Object.freeze([Object.freeze([523.25, 659.25]), Object.freeze([587.33, 440])]),
+  CUE_TONE_BINS: 2,
+  // A small speaker clips the cue into harmonics, so a note's band covers its
+  // first CUE_HARMONICS harmonics.
+  CUE_HARMONICS: 3,
+  CUE_TONE_SHARE: 0.9,
   // Longer recordings are never checked: they are past any doubt of being a
   // stray press, and the measurement would cost more than it saves.
   MAX_CHECKED_MS: 240000,
@@ -38,18 +55,113 @@ const FRAME_MS = (DICTATION_GATE.FRAME_SAMPLES / DICTATION_GATE.SAMPLE_RATE) * 1
 export const pcm16DurationMs = (samples) =>
   ((samples?.length ?? 0) / DICTATION_GATE.SAMPLE_RATE) * 1000;
 
+let cueToneTables = null;
+
+// A Hann window, the DFT rows of every bin near a cue note, and the bins that
+// make up each note and each cue.
+function getCueToneTables() {
+  if (cueToneTables) return cueToneTables;
+  const {
+    FRAME_SAMPLES: size,
+    SAMPLE_RATE,
+    CUE_NOTES,
+    CUE_TONE_BINS,
+    CUE_HARMONICS,
+  } = DICTATION_GATE;
+  const window = new Float32Array(size);
+  for (let i = 0; i < size; i += 1) window[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size);
+  const binsNear = (frequency) => {
+    const bins = new Set();
+    for (let harmonic = 1; harmonic <= CUE_HARMONICS; harmonic += 1) {
+      const center = Math.round((frequency * harmonic * size) / SAMPLE_RATE);
+      for (let bin = center - CUE_TONE_BINS; bin <= center + CUE_TONE_BINS; bin += 1) bins.add(bin);
+    }
+    return [...bins];
+  };
+  const notes = CUE_NOTES.flat().map(binsNear);
+  const cues = CUE_NOTES.map((cue) => [...new Set(cue.flatMap(binsNear))]);
+  const rows = new Map();
+  for (const bin of new Set(notes.flat())) {
+    const cos = new Float32Array(size);
+    const sin = new Float32Array(size);
+    for (let i = 0; i < size; i += 1) {
+      cos[i] = Math.cos((2 * Math.PI * bin * i) / size);
+      sin[i] = Math.sin((2 * Math.PI * bin * i) / size);
+    }
+    rows.set(bin, { cos, sin });
+  }
+  cueToneTables = { window, rows, notes, cues };
+  return cueToneTables;
+}
+
+// The largest share of a frame's windowed energy around one cue note, and
+// around both notes of one cue: 1 for a pure cue note.
+function cueToneShares(samples, start, windowed, tables) {
+  const size = windowed.length;
+  let total = 0;
+  for (let i = 0; i < size; i += 1) {
+    windowed[i] = samples[start + i] * tables.window[i];
+    total += windowed[i] * windowed[i];
+  }
+  if (total <= 0) return { note: 0, cue: 0 };
+  const power = new Map();
+  for (const [bin, { cos, sin }] of tables.rows) {
+    let re = 0;
+    let im = 0;
+    for (let i = 0; i < size; i += 1) {
+      re += windowed[i] * cos[i];
+      im += windowed[i] * sin[i];
+    }
+    power.set(bin, (2 * (re * re + im * im)) / (size * total));
+  }
+  const share = (groups) =>
+    Math.max(...groups.map((bins) => bins.reduce((sum, bin) => sum + power.get(bin), 0)));
+  return { note: share(tables.notes), cue: share(tables.cues) };
+}
+
+// Which frames, on the grid Silero reads, are one of the app's cue notes.
+export function findCueFrames(samples) {
+  const size = DICTATION_GATE.FRAME_SAMPLES;
+  const tables = getCueToneTables();
+  const windowed = new Float32Array(size);
+  const shares = [];
+  for (let start = 0; start + size <= samples.length; start += size) {
+    shares.push(cueToneShares(samples, start, windowed, tables));
+  }
+  const isCue = shares.map(({ note }) => note >= DICTATION_GATE.CUE_TONE_SHARE);
+  for (let changed = true; changed;) {
+    changed = false;
+    shares.forEach(({ cue }, index) => {
+      if (isCue[index] || cue < DICTATION_GATE.CUE_TONE_SHARE) return;
+      if (!isCue[index - 1] && !isCue[index + 1]) return;
+      isCue[index] = true;
+      changed = true;
+    });
+  }
+  return isCue;
+}
+
 // The frames Silero reads, raised to TARGET_PEAK when the recording is quiet.
-export function prepareSpeechDetectionFrames(samples) {
+// Frames marked in `skip` (cue notes) neither set the peak nor are returned:
+// their place in `frames` is null.
+export function prepareSpeechDetectionFrames(samples, skip = []) {
+  const size = DICTATION_GATE.FRAME_SAMPLES;
   let peak = 0;
-  for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+  for (let start = 0; start + size <= samples.length; start += size) {
+    if (skip[start / size]) continue;
+    for (let i = start; i < start + size; i += 1) peak = Math.max(peak, Math.abs(samples[i]));
+  }
   const peakLevel = peak / 0x8000;
   const gain =
     peakLevel > 0
       ? Math.max(1, Math.min(DICTATION_GATE.MAX_GAIN, DICTATION_GATE.TARGET_PEAK / peakLevel))
       : 1;
   const frames = [];
-  const size = DICTATION_GATE.FRAME_SAMPLES;
   for (let start = 0; start + size <= samples.length; start += size) {
+    if (skip[start / size]) {
+      frames.push(null);
+      continue;
+    }
     const frame = new Float32Array(size);
     for (let i = 0; i < size; i += 1) frame[i] = (samples[start + i] / 0x8000) * gain;
     frames.push(frame);
@@ -128,13 +240,19 @@ export function describeDictationGateDecision({ reason, durationMs, speechMs }) 
 export async function measureDictationSpeech(samples, createRunner) {
   const durationMs = pcm16DurationMs(samples);
   if (durationMs < DICTATION_GATE.MIN_RECORDING_MS || durationMs > DICTATION_GATE.MAX_CHECKED_MS) {
-    return { durationMs, speechMs: null, segments: 0, gain: 1 };
+    return { durationMs, speechMs: null, segments: 0, gain: 1, cueFrames: 0 };
   }
-  const { frames, gain } = prepareSpeechDetectionFrames(samples);
+  const cueFrames = findCueFrames(samples);
+  const { frames, gain } = prepareSpeechDetectionFrames(samples, cueFrames);
   const run = await createRunner();
   const probabilities = [];
-  for (const frame of frames) probabilities.push(await run(frame));
-  return { durationMs, gain, ...measureSpeechMs(probabilities) };
+  for (const frame of frames) probabilities.push(frame ? await run(frame) : 0);
+  return {
+    durationMs,
+    gain,
+    cueFrames: cueFrames.filter(Boolean).length,
+    ...measureSpeechMs(probabilities),
+  };
 }
 
 // ---- Energy gate (live voice drafts and failed-over streams) -----------------

@@ -136,6 +136,7 @@ test(
             durationMs: decision.durationMs,
             speechMs: measured.speechMs,
             gain: measured.gain,
+            cueFrames: measured.cueFrames ?? 0,
             decision: `${got} (${decision.reason})`,
             expected,
             wrong: got !== expected,
@@ -148,13 +149,23 @@ test(
       }
     }
 
-    const header = ["set", "file", "duration ms", "speech ms", "gain", "decision", "result"];
+    const header = [
+      "set",
+      "file",
+      "duration ms",
+      "speech ms",
+      "gain",
+      "cue frames",
+      "decision",
+      "result",
+    ];
     const lines = rows.map((row) => [
       row.set,
       row.file,
       String(row.durationMs),
       row.speechMs === null ? "-" : String(row.speechMs),
       row.gain.toFixed(1),
+      String(row.cueFrames),
       row.decision,
       row.wrong ? (row.enforced ? "WRONG" : "known wrong") : "ok",
     ]);
@@ -177,5 +188,113 @@ test(
 
     const failures = enforced.filter((row) => row.wrong).map((row) => `${row.set}/${row.file}`);
     assert.deepEqual(failures, [], `wrong decisions: ${failures.join(", ")}`);
+  }
+);
+
+// The app's start and stop cues (dictationCues.js), as a laptop microphone can
+// hear them: any level, anywhere near the start, clean or clipped by a small
+// speaker into harmonics.
+const RATE = 16000;
+const seconds = (value) => Math.round(value * RATE);
+
+function cue(frequencies, peakDb, drive) {
+  const note = seconds(0.09);
+  const gap = seconds(0.025);
+  const out = new Float32Array(frequencies.length * (note + gap));
+  frequencies.forEach((frequency, k) => {
+    for (let i = 0; i < note; i += 1) {
+      const envelope = Math.min(1, i / seconds(0.015)) * Math.exp((-3 * i) / note);
+      out[k * (note + gap) + i] = envelope * Math.sin((2 * Math.PI * frequency * i) / RATE);
+    }
+  });
+  const shaped = drive ? out.map((v) => Math.tanh(drive * v) / Math.tanh(drive)) : out;
+  const peak = shaped.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+  return shaped.map((v) => (v / peak) * 10 ** (peakDb / 20));
+}
+
+function roomNoise(length, seed) {
+  let state = seed >>> 0;
+  const amplitude = 10 ** (-62 / 20) * Math.sqrt(3);
+  return Float32Array.from({ length }, () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return ((state / 4294967296) * 2 - 1) * amplitude;
+  });
+}
+
+function addAt(target, track, start) {
+  for (let i = 0; i < track.length && start + i < target.length; i += 1)
+    target[start + i] += track[i];
+  return target;
+}
+
+const toPcm16 = (track) =>
+  Int16Array.from(track, (v) => Math.max(-32768, Math.min(32767, Math.round(v * 32767))));
+
+test(
+  "the app's own cues never count as speech, and never hide a word next to them",
+  { skip: modelPath ? false : "silero_vad.onnx not found (see the comment at the top)" },
+  async () => {
+    const ort = require("onnxruntime-node");
+    const { createSileroRunnerFactory } = require("../../src/helpers/sileroVadRunner.js");
+    const { measureDictationSpeech, decideDictationGate } =
+      await import("../../src/helpers/localSpeechGate.js");
+    const createRunner = createSileroRunnerFactory(
+      ort,
+      await ort.InferenceSession.create(modelPath)
+    );
+    const decide = async (track) =>
+      decideDictationGate(await measureDictationSpeech(toPcm16(track), createRunner));
+
+    const heardAsSpeech = [];
+    let cues = 0;
+    for (const peakDb of [-36, -24, -12, -3]) {
+      for (const at of [0.02, 0.13, 0.3, 0.57]) {
+        for (const drive of [0, 6]) {
+          for (const withStop of [false, true]) {
+            const track = addAt(
+              roomNoise(seconds(2), cues + 1),
+              cue([523.25, 659.25], peakDb, drive),
+              seconds(at)
+            );
+            if (withStop) addAt(track, cue([587.33, 440], peakDb, drive), seconds(1.7));
+            const decision = await decide(track);
+            cues += 1;
+            if (!decision.ignore) {
+              heardAsSpeech.push(
+                `${peakDb} dB at ${at} s, drive ${drive}: ${decision.speechMs} ms`
+              );
+            }
+          }
+        }
+      }
+    }
+
+    const lost = [];
+    let words = 0;
+    for (const word of ["word-cs-ano", "word-cs-jo", "word-en-no"]) {
+      const bytes = fs.readFileSync(path.join(FIXTURES, "silence", "pass", `${word}.wav`));
+      const data = wavData(bytes);
+      const voice = Float32Array.from(
+        new Int16Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.length)),
+        (v) => v / 32768
+      );
+      // The word starts 0.4 s in; the cue ends up to 0.4 s before it or 0.15 s into it.
+      for (const peakDb of [-30, -12]) {
+        for (const lead of [-0.15, 0, 0.1, 0.25, 0.4]) {
+          const sound = cue([523.25, 659.25], peakDb, 0);
+          const track = addAt(Float32Array.from(voice), sound, seconds(0.4 - lead) - sound.length);
+          const decision = await decide(track);
+          words += 1;
+          if (decision.ignore) lost.push(`${word}, ${peakDb} dB, cue ending ${lead} s before`);
+        }
+      }
+    }
+
+    console.log(
+      `Cues heard as speech: ${heardAsSpeech.length} of ${cues}. ` +
+        `Words lost next to a cue: ${lost.length} of ${words}.`
+    );
+    assert.deepEqual(heardAsSpeech, []);
+    assert.deepEqual(lost, []);
   }
 );

@@ -215,3 +215,56 @@ test("measures with a fresh runner per recording and skips what it never checks"
   assert.equal(tap.speechMs, null);
   assert.equal(runners, 2, "a recording under the minimum never runs the model");
 });
+
+test("the gate knows the notes the app's cues play", async () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const { DICTATION_GATE } = await loadGate();
+  const source = fs.readFileSync(
+    path.join(__dirname, "..", "..", "src", "utils", "dictationCues.js"),
+    "utf8"
+  );
+  const notes = (name) =>
+    JSON.parse(source.match(new RegExp(`const ${name} = (\\[[^\\]]*\\]);`))[1]);
+  assert.deepEqual(DICTATION_GATE.CUE_NOTES, [notes("START_NOTES"), notes("STOP_NOTES")]);
+});
+
+test("cue notes are found and left out of detection; other sound is not", async () => {
+  const { findCueFrames, prepareSpeechDetectionFrames, measureDictationSpeech, DICTATION_GATE } =
+    await loadGate();
+  const size = DICTATION_GATE.FRAME_SAMPLES;
+  const pcm = new Int16Array(size * 20);
+  // Room noise, then a 523.25 Hz note over frames 5 to 7.
+  let state = 1;
+  for (let i = 0; i < pcm.length; i += 1) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    pcm[i] = Math.round(((state / 4294967296) * 2 - 1) * 30);
+  }
+  for (let i = size * 5; i < size * 8; i += 1) {
+    pcm[i] += Math.round(8000 * Math.sin((2 * Math.PI * 523.25 * i) / 16000));
+  }
+
+  const cue = findCueFrames(pcm);
+  assert.deepEqual(
+    cue.flatMap((isCue, index) => (isCue ? [index] : [])),
+    [5, 6, 7]
+  );
+
+  const { frames, gain } = prepareSpeechDetectionFrames(pcm, cue);
+  assert.deepEqual(
+    frames.flatMap((frame, index) => (frame ? [] : [index])),
+    [5, 6, 7]
+  );
+  assert.ok(gain > 1, "the cue does not set the peak");
+
+  const seen = [];
+  const measured = await measureDictationSpeech(pcm, () => async (frame) => {
+    seen.push(frame);
+    return 0.9;
+  });
+  assert.equal(seen.length, 17, "Silero never reads a cue frame");
+  assert.equal(measured.cueFrames, 3);
+
+  const noise = pcm.slice(0, size * 4);
+  assert.deepEqual(findCueFrames(noise), [false, false, false, false]);
+});
