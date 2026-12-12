@@ -19,6 +19,8 @@ export {
   appendPlainTextResponseSuffix,
   wrapCleanupTranscript,
 } from "./prompts/index";
+export { resolvePromptLanguage, type PromptLanguageInput } from "./prompts/index";
+export { getSummaryLanguageInstruction } from "./prompts/summaryLanguage";
 export { PROMPT_KINDS, PROMPT_KIND_LIST, type PromptKind } from "./prompts/registry";
 export function getCleanupSystemPrompt(
   agentName: string | null,

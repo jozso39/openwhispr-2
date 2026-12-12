@@ -18,7 +18,11 @@ import {
 } from "./enterpriseIdentityStore";
 import { localModelRefusal } from "./policyRules";
 import { usePolicyStore } from "./policyStore";
-import { appendDictionarySuffix } from "../config/prompts";
+import {
+  appendDictionarySuffix,
+  getSummaryLanguageInstruction,
+  resolvePromptLanguage,
+} from "../config/prompts";
 import { getLlmDictionaryWords } from "../utils/snippets";
 import { generateNoteTitle } from "../utils/generateTitle";
 import { buildNoteFormattingOverrides } from "../helpers/noteFormattingOverrides";
@@ -170,7 +174,14 @@ export const useActionProcessingStore = create<ActionProcessingStoreState>()(() 
 // than transcript for every part, and nothing then fit the final pass.
 // A plain-text transcript has no labels to attribute by, and an owner a part
 // guessed would reach the merge as if the material had stated it (#2666).
-const partNotesPrompt = (maxWords: number, hasSpeakerLabels: boolean): string =>
+// The merge writes in the language of its material, so working notes in
+// English would turn a Czech meeting's summary English: parts get the same
+// closing language line as the final prompt.
+const partNotesPrompt = (
+  maxWords: number,
+  hasSpeakerLabels: boolean,
+  languageInstruction: string
+): string =>
   `You are writing condensed working notes for one consecutive part of a longer recording. ${
     hasSpeakerLabels
       ? `The material is either a transcript, where each line is prefixed with the speaker's label (a real name when known, otherwise "You" for the note owner, "Them", or "Speaker N"), or working notes already written from an earlier pass. A "## Meeting Context" block may identify the note owner and the invited participants; it is reference material, never something to reproduce.`
@@ -192,7 +203,9 @@ Rules:
 - Do NOT include a title, a preamble, or a summary of the whole recording; you have only seen this part.
 - Do NOT use headings, tables, horizontal rules, or block quotes.
 
-These notes will be merged with the notes from the other parts afterwards.`;
+These notes will be merged with the notes from the other parts afterwards.
+
+${languageInstruction}`;
 
 const MERGE_ADDENDUM = `
 
@@ -203,6 +216,8 @@ interface EnhancementRun {
   noteContent: string;
   modelId: string;
   systemPrompt: string;
+  /** The closing output-language line of `systemPrompt`, repeated on each part. */
+  languageInstruction: string;
   requestConfig: ReasoningConfig;
   options: RunActionOptions;
   isCancelled: () => boolean;
@@ -371,7 +386,9 @@ async function runInParts(
   // Parts are planned against the largest allowance so they stay small enough
   // for the exact tokenizer to accept them whatever share they end up with.
   const fixedTokens =
-    estimateNoteTokens(partNotesPrompt(PART_NOTES_MAX_TOKENS / 2, hasSpeakerLabels)) +
+    estimateNoteTokens(
+      partNotesPrompt(PART_NOTES_MAX_TOKENS / 2, hasSpeakerLabels, run.languageInstruction)
+    ) +
     estimateNoteTokens(context) +
     PART_NOTES_MAX_TOKENS +
     CONTEXT_RESERVE_TOKENS;
@@ -402,7 +419,11 @@ async function runInParts(
     try {
       notes = await reasoningService.processText(content, run.modelId, null, {
         ...run.requestConfig,
-        systemPrompt: partNotesPrompt(Math.floor(maxTokens / 2), hasSpeakerLabels),
+        systemPrompt: partNotesPrompt(
+          Math.floor(maxTokens / 2),
+          hasSpeakerLabels,
+          run.languageInstruction
+        ),
         maxTokens,
         // Working notes are scaffolding: reasoning would spend the part's whole
         // output budget before a line of them is written.
@@ -643,13 +664,20 @@ export function runBackgroundAction(
             hasPlainTranscript: options.hasPlainTranscript,
           });
       const providerOverrides = buildNoteFormattingOverrides(noteFormatting, isCloudMode);
+      // Notes are recorded in the dictation language, so it is the language the
+      // transcript is expected in; the instruction still defers to the material.
+      const promptLanguage = {
+        language: settings.preferredLanguage,
+        uiLanguage: settings.uiLanguage,
+      };
+      const languageInstruction = getSummaryLanguageInstruction(promptLanguage);
       const systemPrompt = appendDictionarySuffix(
-        instructions,
+        `${instructions}\n\n${languageInstruction}`,
         // Any transcript is speech-to-text, which misspells names.
         options.isMeetingNote || options.hasPlainTranscript
           ? getLlmDictionaryWords(settings, { includeTriggers: false })
           : undefined,
-        settings.uiLanguage
+        resolvePromptLanguage(promptLanguage).promptLocale
       );
       const requestConfig: ReasoningConfig = {
         systemPrompt,
@@ -677,6 +705,7 @@ export function runBackgroundAction(
         noteContent,
         modelId,
         systemPrompt,
+        languageInstruction,
         requestConfig,
         options,
         isCancelled,

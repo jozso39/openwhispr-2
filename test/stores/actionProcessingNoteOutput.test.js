@@ -87,7 +87,10 @@ test("AI Summary generates from meeting or personal material with the detailed t
   const { BUILTIN_ACTIONS, GENERATE_NOTES_KEY, LEGACY_DETAILED_NOTES } =
     await import("../../src/helpers/builtinActions.js");
   const { compileTemplatePrompt } = await import("../../src/helpers/templatePrompts.js");
-  const { store, calls, updates } = await loadStore(t);
+  const { store, calls, updates, vite } = await loadStore(t);
+  const { getSummaryLanguageInstruction } = await vite.ssrLoadModule(
+    "/config/prompts/summaryLanguage.ts"
+  );
   const builtin = BUILTIN_ACTIONS.find((action) => action.translationKey === GENERATE_NOTES_KEY);
   const action = {
     ...builtin,
@@ -110,12 +113,15 @@ test("AI Summary generates from meeting or personal material with the detailed t
     );
     await waitFor(() => updates.some((update) => update.noteId === noteId), "summary save");
     assert.equal(calls.at(-1).text, input);
+    // The template, then the output-language line (auto-detect: no language named).
     assert.equal(
       calls.at(-1).config.systemPrompt,
       compileTemplatePrompt(
         { ...LEGACY_DETAILED_NOTES, translation_key: LEGACY_DETAILED_NOTES.translationKey },
         { isMeetingNote }
-      )
+      ) +
+        "\n\n" +
+        getSummaryLanguageInstruction({ language: "auto" })
     );
     assert.equal(updates.at(-1).payload.enhancement_template_id, GENERATE_NOTES_KEY);
   }
@@ -590,7 +596,10 @@ test("a summary action on a note without a summary writes one from the transcrip
   );
 
   await waitFor(() => updates.length > 0, "the note to be written");
-  assert.match(calls[0].config.systemPrompt, /no AI summary yet[\s\S]*Add supported detail\.$/);
+  assert.match(
+    calls[0].config.systemPrompt,
+    /no AI summary yet[\s\S]*Add supported detail\.\n\nOUTPUT LANGUAGE: [^\n]*$/
+  );
   assert.equal(calls[0].text, "## Meeting Transcript\nAlice: we ship Friday.");
   assert.equal(calls[0].config.requireCompleteOutput, undefined, "nothing to lose yet");
   assert.deepEqual(Object.keys(updates[0].payload), [

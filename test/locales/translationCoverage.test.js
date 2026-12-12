@@ -117,9 +117,12 @@ const ARABIC_NUMBER_NEUTRAL_TEMPLATES = {
     "عدد أحرف قاموسك: {{chars}}. لا تقرأ نماذج Groq وWhisper سوى بضع مئات من الأحرف الأخيرة منه، لذا تعمل القوائم الأقصر بشكل أفضل معها. أما النماذج الأخرى فتحصل على القائمة كاملة.",
 };
 
+// UI languages. A locale with only a prompt set (cs, sk: prompts follow the
+// spoken language, not the UI's) has no translation.json; its prompt keys are
+// checked in test/config/promptLanguage.test.js.
 const languages = fs
   .readdirSync(LOCALES)
-  .filter((entry) => fs.statSync(path.join(LOCALES, entry)).isDirectory());
+  .filter((entry) => fs.existsSync(path.join(LOCALES, entry, "translation.json")));
 
 const load = (lang, namespace) =>
   JSON.parse(fs.readFileSync(path.join(LOCALES, lang, `${namespace}.json`), "utf8"));

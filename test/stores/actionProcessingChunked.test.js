@@ -118,7 +118,8 @@ test("material that fits is one request with today's prompt and no budget read",
   assert.equal(calls.length, 1);
   assert.deepEqual(budgetCalls, []);
   assert.ok(calls[0].text.includes("## Meeting Transcript"));
-  assert.ok(calls[0].config.systemPrompt.endsWith("Summarize the meeting."));
+  // The action prompt, then only the output-language line.
+  assert.match(calls[0].config.systemPrompt, /Summarize the meeting\.\n\nOUTPUT LANGUAGE: [^\n]*$/);
   assert.equal(calls[0].config.maxTokens, 4096);
 });
 
@@ -792,10 +793,14 @@ test("a transcript in plain text gets its own prompt and the dictionary, and own
     { isMeetingNote: false }
   );
   await waitFor(() => updates.length === 3, "the personal note's save");
-  assert.equal(
-    calls.at(-1).config.systemPrompt,
-    compileTemplatePrompt(ACTION),
-    "a personal note is unchanged"
+  assert.ok(
+    calls.at(-1).config.systemPrompt.startsWith(compileTemplatePrompt(ACTION)),
+    "a personal note keeps its prompt"
+  );
+  assert.match(
+    calls.at(-1).config.systemPrompt.slice(compileTemplatePrompt(ACTION).length),
+    /^\n\nOUTPUT LANGUAGE: [^\n]*$/,
+    "and gets only the output-language line, no dictionary"
   );
 
   // A summary action on a note with no summary yet writes one from the material.
@@ -895,4 +900,21 @@ test("a long plain note keeps the translated refusal instead of being condensed"
   assert.equal(calls.length, 1);
   assert.deepEqual(budgetCalls, []);
   assert.equal(store.consumeErrorEvents()[0].message, "too big");
+});
+
+test("a Czech recording's parts and merge all carry the Czech output-language line", async (t) => {
+  const { store, calls, updates } = await loadStore(t, {
+    failFirst: true,
+    storage: { preferredLanguage: "cs" },
+  });
+  run(store, 90, longMaterial(400));
+  await waitFor(() => updates.length > 0, "save");
+
+  const parts = calls.slice(1, -1);
+  const final = calls.at(-1);
+  assert.ok(parts.length > 1, "the recording was split");
+  const czechLine = /\n\nJAZYK VÝSTUPU: [^\n]*čeština[^\n]*$/;
+  for (const part of parts) assert.match(part.config.systemPrompt, czechLine);
+  // The merge appends its addendum after the action prompt and its language line.
+  assert.match(final.config.systemPrompt, /\nJAZYK VÝSTUPU: [^\n]*čeština/);
 });

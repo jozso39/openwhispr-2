@@ -1,4 +1,5 @@
 import arPrompts from "./ar/prompts.json";
+import csPrompts from "./cs/prompts.json";
 import dePrompts from "./de/prompts.json";
 import enPrompts from "./en/prompts.json";
 import esPrompts from "./es/prompts.json";
@@ -7,6 +8,7 @@ import itPrompts from "./it/prompts.json";
 import jaPrompts from "./ja/prompts.json";
 import ptPrompts from "./pt/prompts.json";
 import ruPrompts from "./ru/prompts.json";
+import skPrompts from "./sk/prompts.json";
 import zhCNPrompts from "./zh-CN/prompts.json";
 import zhTWPrompts from "./zh-TW/prompts.json";
 
@@ -29,6 +31,10 @@ export const ru: PromptBundle = ruPrompts;
 export const ja: PromptBundle = jaPrompts;
 export const zhCN: PromptBundle = zhCNPrompts;
 export const zhTW: PromptBundle = zhTWPrompts;
+// Czech and Slovak have a prompt set and no UI translation: a prompt set is
+// picked by the language being spoken, which need not be a UI language.
+export const cs: PromptBundle = csPrompts;
+export const sk: PromptBundle = skPrompts;
 
 export const PROMPTS_BY_LOCALE = {
   en,
@@ -42,4 +48,20 @@ export const PROMPTS_BY_LOCALE = {
   ja,
   "zh-CN": zhCN,
   "zh-TW": zhTW,
+  cs,
+  sk,
 } as const;
+
+export type PromptLocale = keyof typeof PROMPTS_BY_LOCALE;
+
+const PROMPT_LOCALES = Object.keys(PROMPTS_BY_LOCALE) as PromptLocale[];
+
+/**
+ * The prompt set written in a language: its exact code first ("zh-CN"), then
+ * its base code ("cs-CZ" → cs). "auto" and languages without a set have none.
+ */
+export function findPromptLocale(language: string | null | undefined): PromptLocale | undefined {
+  const code = (language || "").trim().replace(/_/g, "-").toLowerCase();
+  const match = (candidate: string) => PROMPT_LOCALES.find((l) => l.toLowerCase() === candidate);
+  return match(code) ?? match(code.split("-")[0]);
+}
