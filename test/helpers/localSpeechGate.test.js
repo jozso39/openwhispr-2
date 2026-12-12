@@ -268,3 +268,24 @@ test("cue notes are found and left out of detection; other sound is not", async 
   const noise = pcm.slice(0, size * 4);
   assert.deepEqual(findCueFrames(noise), [false, false, false, false]);
 });
+
+test("stops reading once finished speech decides the recording", async () => {
+  const { measureDictationSpeech, DICTATION_GATE } = await loadGate();
+  let calls = 0;
+  // Speech over frames 5 to 19 (480 ms), then silence for the rest of 10 s.
+  const createRunner = () => {
+    let index = 0;
+    return async () => {
+      calls += 1;
+      const frame = index++;
+      return frame >= 5 && frame < 20 ? 0.9 : 0.05;
+    };
+  };
+  const tenSeconds = new Int16Array(160000).fill(100);
+  const measured = await measureDictationSpeech(tenSeconds, createRunner);
+  assert.equal(measured.speechMs, 480);
+  // The segment closes once 100 ms of silence follows it, on frame 24.
+  assert.equal(calls, 25);
+  assert.equal(measured.checkedMs, 800);
+  assert.ok(measured.speechMs >= DICTATION_GATE.MIN_SPEECH_MS);
+});

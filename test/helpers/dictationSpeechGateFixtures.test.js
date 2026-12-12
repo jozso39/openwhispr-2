@@ -137,6 +137,7 @@ test(
             speechMs: measured.speechMs,
             gain: measured.gain,
             cueFrames: measured.cueFrames ?? 0,
+            checkedMs: measured.checkedMs ?? 0,
             decision: `${got} (${decision.reason})`,
             expected,
             wrong: got !== expected,
@@ -154,6 +155,7 @@ test(
       "file",
       "duration ms",
       "speech ms",
+      "read ms",
       "gain",
       "cue frames",
       "decision",
@@ -164,6 +166,7 @@ test(
       row.file,
       String(row.durationMs),
       row.speechMs === null ? "-" : String(row.speechMs),
+      String(row.checkedMs),
       row.gain.toFixed(1),
       String(row.cueFrames),
       row.decision,
@@ -178,7 +181,9 @@ test(
       [
         `Dictation speech gate: min recording ${DICTATION_GATE.MIN_RECORDING_MS} ms, ` +
           `min speech ${DICTATION_GATE.MIN_SPEECH_MS} ms (Silero segments of at least ` +
-          `${DICTATION_GATE.MIN_SEGMENT_MS} ms), model ${modelPath}`,
+          `${DICTATION_GATE.MIN_SEGMENT_MS} ms), model ${modelPath}. ` +
+          `Silero stops reading once finished speech reaches the minimum ("read ms"), ` +
+          `so a passing file's speech ms is a lower bound.`,
         format(header),
         ...lines.map(format),
         `False accepts (ignore set passed): ${wrong("ignore")} of ${count("ignore")}. ` +

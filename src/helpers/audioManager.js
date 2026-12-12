@@ -1774,6 +1774,7 @@ class AudioManager {
     try {
       const tap = new PcmTap(this.getWorkletBlobUrl());
       tap.decodesLocally = Boolean(offlineLocal);
+      this._warmDictationSpeechDetector();
       return tap;
     } catch (e) {
       logger.debug("PCM tap unavailable", { error: e.message }, "audio");
@@ -2647,7 +2648,14 @@ class AudioManager {
         );
         if (Number.isFinite(result?.speechMs)) {
           measured = { durationMs, speechMs: result.speechMs };
-          detail = { segments: result.segments, gain: result.gain };
+          detail = {
+            segments: result.segments,
+            gain: result.gain,
+            cueFrames: result.cueFrames,
+            checkedMs: result.checkedMs,
+            loadMs: result.loadMs,
+            measureMs: result.measureMs,
+          };
         } else if (result?.error) {
           detail = { detectorError: result.error };
         }
@@ -2670,6 +2678,12 @@ class AudioManager {
       "audio"
     );
     return decision;
+  }
+
+  // Loads the gate's model while the user speaks, so the check at stop does not
+  // wait for it.
+  _warmDictationSpeechDetector() {
+    window.electronAPI?.warmDictationSpeechDetector?.()?.catch?.(() => {});
   }
 
   // A copy of the streamed PCM for the dictation speech gate, up to the longest
@@ -6359,6 +6373,7 @@ class AudioManager {
       this._streamingFailoverReason = null;
       this._streamingSpeechGateState = createLocalSpeechGateState();
       this._streamingGatePcm = { chunks: [], samples: 0 };
+      this._warmDictationSpeechDetector();
       this._activeStreamingSessionId = sessionId;
       providerName = this.getStreamingProviderName();
       this._activeStreamingProviderName = providerName;

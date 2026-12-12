@@ -514,6 +514,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
   saveTempAudio: (buffer) => ipcRenderer.invoke("save-temp-audio", buffer),
   deleteTempAudio: (tempPath) => ipcRenderer.invoke("delete-temp-audio", tempPath),
 
+  // Dictation speech gate (Silero VAD in the main process)
+  warmDictationSpeechDetector: () => ipcRenderer.invoke("warm-dictation-speech-detector"),
+  measureDictationSpeech: (pcm) => ipcRenderer.invoke("measure-dictation-speech", pcm),
+
   // Local Whisper functions (whisper.cpp)
   transcribeLocalWhisper: (audioBlob, options) =>
     ipcRenderer.invoke("transcribe-local-whisper", audioBlob, options),

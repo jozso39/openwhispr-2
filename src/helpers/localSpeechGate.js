@@ -170,11 +170,16 @@ export function prepareSpeechDetectionFrames(samples, skip = []) {
 }
 
 // Total speech in Silero's per-frame probabilities, in milliseconds.
-export function measureSpeechMs(probabilities) {
+// Turns Silero's per-frame probabilities into speech time, one frame at a
+// time. `closedMs` counts only finished segments, which later frames cannot
+// take back, so once it reaches MIN_SPEECH_MS the recording passes whatever
+// follows.
+export function createSpeechMeter() {
   const { SPEECH_PROBABILITY, SILENCE_PROBABILITY, MIN_SILENCE_MS, MIN_SEGMENT_MS } =
     DICTATION_GATE;
   let speechMs = 0;
   let segments = 0;
+  let frames = 0;
   let openedAt = -1;
   let quietSince = -1;
   const close = (end) => {
@@ -186,18 +191,33 @@ export function measureSpeechMs(probabilities) {
     openedAt = -1;
     quietSince = -1;
   };
-  probabilities.forEach((probability, index) => {
-    if (probability >= SPEECH_PROBABILITY) {
-      quietSince = -1;
-      if (openedAt < 0) openedAt = index;
-      return;
-    }
-    if (openedAt < 0 || probability >= SILENCE_PROBABILITY) return;
-    if (quietSince < 0) quietSince = index;
-    if ((index - quietSince) * FRAME_MS >= MIN_SILENCE_MS) close(quietSince);
-  });
-  if (openedAt >= 0) close(probabilities.length);
-  return { speechMs: Math.round(speechMs), segments };
+  return {
+    get closedMs() {
+      return speechMs;
+    },
+    push(probability) {
+      const index = frames;
+      frames += 1;
+      if (probability >= SPEECH_PROBABILITY) {
+        quietSince = -1;
+        if (openedAt < 0) openedAt = index;
+        return;
+      }
+      if (openedAt < 0 || probability >= SILENCE_PROBABILITY) return;
+      if (quietSince < 0) quietSince = index;
+      if ((index - quietSince) * FRAME_MS >= MIN_SILENCE_MS) close(quietSince);
+    },
+    finish() {
+      if (openedAt >= 0) close(frames);
+      return { speechMs: Math.round(speechMs), segments };
+    },
+  };
+}
+
+export function measureSpeechMs(probabilities) {
+  const meter = createSpeechMeter();
+  for (const probability of probabilities) meter.push(probability);
+  return meter.finish();
 }
 
 // `speechMs` null means the detector could not run; the recording then goes
@@ -240,18 +260,26 @@ export function describeDictationGateDecision({ reason, durationMs, speechMs }) 
 export async function measureDictationSpeech(samples, createRunner) {
   const durationMs = pcm16DurationMs(samples);
   if (durationMs < DICTATION_GATE.MIN_RECORDING_MS || durationMs > DICTATION_GATE.MAX_CHECKED_MS) {
-    return { durationMs, speechMs: null, segments: 0, gain: 1, cueFrames: 0 };
+    return { durationMs, speechMs: null, segments: 0, gain: 1, cueFrames: 0, checkedMs: 0 };
   }
   const cueFrames = findCueFrames(samples);
   const { frames, gain } = prepareSpeechDetectionFrames(samples, cueFrames);
   const run = await createRunner();
-  const probabilities = [];
-  for (const frame of frames) probabilities.push(frame ? await run(frame) : 0);
+  const meter = createSpeechMeter();
+  // Silero reads until enough finished speech decides the recording, so a long
+  // dictation costs about what its first sentence does.
+  let checkedFrames = 0;
+  for (const frame of frames) {
+    if (meter.closedMs >= DICTATION_GATE.MIN_SPEECH_MS) break;
+    meter.push(frame ? await run(frame) : 0);
+    checkedFrames += 1;
+  }
   return {
     durationMs,
     gain,
     cueFrames: cueFrames.filter(Boolean).length,
-    ...measureSpeechMs(probabilities),
+    checkedMs: Math.round(checkedFrames * FRAME_MS),
+    ...meter.finish(),
   };
 }
 

@@ -2792,6 +2792,22 @@ declare global {
       // Audio
 
       // Whisper operations (whisper.cpp)
+      warmDictationSpeechDetector?: () => Promise<{
+        available: boolean;
+        loadMs?: number;
+        error?: string;
+      }>;
+      measureDictationSpeech?: (pcm: ArrayBuffer) => Promise<{
+        durationMs?: number;
+        speechMs?: number | null;
+        segments?: number;
+        gain?: number;
+        cueFrames?: number;
+        checkedMs?: number;
+        loadMs?: number;
+        measureMs?: number;
+        error?: string;
+      }>;
       transcribeLocalWhisper: (audioBlob: Blob | ArrayBuffer, options?: any) => Promise<any>;
       checkWhisperInstallation: (verifyExecutable?: boolean) => Promise<WhisperCheckResult>;
       downloadWhisperModel: (modelName: string) => Promise<WhisperModelResult>;
