@@ -1,14 +1,14 @@
 {
-  "appId": "com.gizmolabs.openwhispr",
+  "appId": "com.openwispr2.app",
   "afterPack": "scripts/afterPack.js",
   "afterSign": "scripts/afterSign.js",
   "extraMetadata": {
     "windowsTrayIdentity": true
   },
-  "productName": "OpenWhispr",
+  "productName": "OpenWispr 2",
   "protocols": {
-    "name": "OpenWhispr Protocol",
-    "schemes": ["openwhispr"]
+    "name": "OpenWispr 2 Protocol",
+    "schemes": ["openwispr2"]
   },
   "directories": {
     "output": "dist"
@@ -182,11 +182,11 @@
     "extendInfo": {
       "LSUIElement": false,
       "CFBundleIconName": "openwhispr",
-      "NSMicrophoneUsageDescription": "OpenWhispr uses the microphone to capture your voice for transcription.",
-      "NSAudioCaptureUsageDescription": "OpenWhispr uses system audio to capture other participants' audio from calls and meetings.",
-      "NSAccessibilityUsageDescription": "OpenWhispr needs accessibility permissions to paste transcribed text into other applications.",
-      "NSCalendarsUsageDescription": "OpenWhispr reads your calendar to detect upcoming meetings and link meeting notes to events.",
-      "NSCalendarsFullAccessUsageDescription": "OpenWhispr reads your calendar to detect upcoming meetings and link meeting notes to events."
+      "NSMicrophoneUsageDescription": "OpenWispr 2 uses the microphone to capture your voice for transcription.",
+      "NSAudioCaptureUsageDescription": "OpenWispr 2 uses system audio to capture other participants' audio from calls and meetings.",
+      "NSAccessibilityUsageDescription": "OpenWispr 2 needs accessibility permissions to paste transcribed text into other applications.",
+      "NSCalendarsUsageDescription": "OpenWispr 2 reads your calendar to detect upcoming meetings and link meeting notes to events.",
+      "NSCalendarsFullAccessUsageDescription": "OpenWispr 2 reads your calendar to detect upcoming meetings and link meeting notes to events."
     }
   },
   "win": {
@@ -201,6 +201,7 @@
     }
   },
   "linux": {
+    "executableName": "open-whispr",
     "target": ["AppImage", "deb", "rpm", "tar.gz"],
     "icon": "src/assets/icon.png",
     "category": "Utility",
@@ -277,7 +278,7 @@
     "include": "resources/nsis/installer.nsh"
   },
   "dmg": {
-    "title": "OpenWhispr",
+    "title": "OpenWispr 2",
     "icon": "src/assets/icon.icns",
     "window": {
       "width": 540,
@@ -286,8 +287,8 @@
   },
   "publish": {
     "provider": "github",
-    "owner": "OpenWhispr",
-    "repo": "openwhispr",
+    "owner": "jozso39",
+    "repo": "openwhispr-2",
     "private": false,
     "releaseType": "draft"
   }

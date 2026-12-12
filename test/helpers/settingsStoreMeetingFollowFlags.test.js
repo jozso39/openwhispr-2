@@ -236,21 +236,22 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
     assert.equal(countWrites("meetingTranscriptionMode"), 1);
   });
 
-  // migrateProviderSettings derives the modes even on empty storage, so the
-  // copy now persists the defaults. Same values the store read before.
+  // migrateProviderSettings derives cloud modes even on empty storage and the copy
+  // persists them; OpenWispr 2 then replaces them once with the local defaults
+  // (localFirstDefaults.ts). The heal adds nothing after either.
   await t.test(
-    "a fresh install gets the default modes from the copy and nothing else",
+    "a fresh install gets the copied modes, then the local defaults, and nothing else",
     async () => {
       const { state } = await load({});
-      assert.equal(storage.getItem("meetingTranscriptionMode"), "openwhispr");
-      assert.equal(storage.getItem("noteFormattingMode"), "openwhispr");
-      assert.equal(storage.getItem("meetingUseLocalWhisper"), null);
+      assert.equal(storage.getItem("meetingTranscriptionMode"), "local");
+      assert.equal(storage.getItem("noteFormattingMode"), "local");
+      assert.equal(storage.getItem("meetingUseLocalWhisper"), "true");
       assert.equal(storage.getItem("meetingCloudTranscriptionMode"), null);
       assert.equal(storage.getItem("noteFormattingCloudMode"), null);
       assert.equal(storage.getItem("meetingFollowsTranscription"), "false", "latched empty");
-      assert.equal(state.meetingTranscriptionMode, "openwhispr");
-      assert.equal(countWrites("meetingTranscriptionMode"), 1, "the copy, nothing after it");
-      assert.equal(countWrites("noteFormattingMode"), 1);
+      assert.equal(state.meetingTranscriptionMode, "local");
+      assert.equal(countWrites("meetingTranscriptionMode"), 2, "the copy, then the local default");
+      assert.equal(countWrites("noteFormattingMode"), 2);
     }
   );
 

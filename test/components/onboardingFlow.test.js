@@ -752,3 +752,39 @@ test("a rotated token keeps a step that owns downloads up through the policy ref
   assert.equal(keeps({ lastResolvedAccountId: "someone-else" }), false, "another account reloads");
   assert.equal(keeps({ policyAccountId: null, lastResolvedAccountId: null }), false, "suspended");
 });
+
+test("OpenWispr 2 opens past the account step unless Cloud, Back or a device policy asks for it", async () => {
+  const { skipsAccountStep } = await load();
+  const fresh = {
+    stepId: "auth",
+    setupMode: null,
+    localOnly: false,
+    requireSignIn: false,
+    returnedToAuth: false,
+  };
+  assert.equal(skipsAccountStep(fresh), true);
+  // Only the account step is ever skipped.
+  assert.equal(skipsAccountStep({ ...fresh, stepId: "permissions" }), false);
+  // Choosing OpenWhispr Cloud is the deliberate way to the sign-in screen.
+  assert.equal(skipsAccountStep({ ...fresh, setupMode: "cloud" }), false);
+  // Back from permissions shows the account step rather than bouncing off it.
+  assert.equal(skipsAccountStep({ ...fresh, returnedToAuth: true }), false);
+  // A device that requires sign-in keeps its gate.
+  assert.equal(skipsAccountStep({ ...fresh, requireSignIn: true }), false);
+  // A local-only device skips it whatever else holds, as before.
+  assert.equal(
+    skipsAccountStep({ ...fresh, localOnly: true, setupMode: "cloud", returnedToAuth: true }),
+    true
+  );
+});
+
+test("OnboardingFlow continues past a skipped account step as a guest", () => {
+  const source = readFileSync("src/components/OnboardingFlow.tsx", "utf8");
+  assert.match(
+    source,
+    /if \(!skipAccountStep\) return;\s*setAuthPath\("guest"\);\s*goTo\("permissions"\);/
+  );
+  // Finishing as a guest is what keeps AppRouter's sign-in gate closed afterwards.
+  assert.match(source, /const skippedAuth = session\.authPath === "guest";/);
+  assert.match(source, /localStorage\.setItem\("authenticationSkipped", String\(skippedAuth\)\);/);
+});

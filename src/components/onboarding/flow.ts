@@ -236,6 +236,35 @@ export function resetOnboardingProgress(storage: OnboardingStorage): void {
   storage.setItem(LEGACY_ONBOARDING_STEP_KEY, "0");
 }
 
+/**
+ * OpenWispr 2 runs on this computer, so onboarding opens past the account step as
+ * a guest. The step still shows when the user asks for OpenWhispr Cloud (setup
+ * choice's Cloud card or local setup's Use cloud set setupMode "cloud"), comes
+ * Back to it, or a device policy requires signing in. A local-only device policy
+ * skips it whatever else holds, as it always has.
+ */
+export const ACCOUNT_STEP_SKIPPED_BY_DEFAULT = true;
+
+export function skipsAccountStep({
+  stepId,
+  setupMode,
+  localOnly,
+  requireSignIn,
+  returnedToAuth,
+}: {
+  stepId: OnboardingStepId;
+  setupMode: OnboardingSetupMode;
+  localOnly: boolean;
+  requireSignIn: boolean;
+  returnedToAuth: boolean;
+}): boolean {
+  if (stepId !== "auth") return false;
+  if (localOnly) return true;
+  return (
+    ACCOUNT_STEP_SKIPPED_BY_DEFAULT && !requireSignIn && !returnedToAuth && setupMode !== "cloud"
+  );
+}
+
 export function getOnboardingRoute(context: OnboardingRouteContext): OnboardingStepId[] {
   if (context.authPath === null) return ["auth"];
 

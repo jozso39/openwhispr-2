@@ -73,6 +73,7 @@ import {
   getStepAfterSkippingAssistantHotkey,
   isSetupDecisionStep,
   reconcileStepWithRoute,
+  skipsAccountStep,
   resetOnboardingProgress,
   resolveEnterpriseWorkspaceForOnboarding,
   shouldInitializeMacAccessibilityFeatures,
@@ -169,12 +170,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     clearSession,
   } = useOnboardingSession();
 
-  useEffect(() => {
-    if (!localOnly || session.currentStepId !== "auth") return;
-    setAuthPath("guest");
-    goTo("permissions");
-  }, [localOnly, session.currentStepId, setAuthPath, goTo]);
-
   const handleLogout = useCallback(async () => {
     await signOut();
     resetOnboardingProgress(localStorage);
@@ -183,6 +178,19 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   // Set by Back on the permissions step: a signed-in user who asked to return to
   // the auth step gets the welcome screen (where Log out lives), not auto-advance.
   const [returnedToAuth, setReturnedToAuth] = useState(false);
+
+  const skipAccountStep = skipsAccountStep({
+    stepId: session.currentStepId,
+    setupMode: session.setupMode,
+    localOnly,
+    requireSignIn,
+    returnedToAuth,
+  });
+  useEffect(() => {
+    if (!skipAccountStep) return;
+    setAuthPath("guest");
+    goTo("permissions");
+  }, [skipAccountStep, setAuthPath, goTo]);
 
   const { dictationHotkeyConfirmed, assistantHotkeyConfirmed } = session.resume;
   const [dictationHotkey, setDictationHotkey] = useState(() =>
