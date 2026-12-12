@@ -54,6 +54,9 @@ export const PROMPTS_BY_LOCALE = {
 
 export type PromptLocale = keyof typeof PROMPTS_BY_LOCALE;
 
+/** Sets i18n doesn't carry (it holds only the UI languages' prompts). */
+export const PROMPT_ONLY_LOCALES: ReadonlySet<PromptLocale> = new Set(["cs", "sk"]);
+
 const PROMPT_LOCALES = Object.keys(PROMPTS_BY_LOCALE) as PromptLocale[];
 
 /**

@@ -264,7 +264,8 @@ test("Salesforce tool labels, receipt copy, review instructions and errors exist
   const path = require("node:path");
   const locales = path.join(__dirname, "../../src/locales");
   for (const entry of fs.readdirSync(locales, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
+    // Prompt-only locales (cs, sk) have no UI translation.
+    if (!fs.existsSync(path.join(locales, entry.name, "translation.json"))) continue;
     const locale = entry.name;
     const doc = JSON.parse(fs.readFileSync(path.join(locales, locale, "translation.json"), "utf8"));
     for (const action of [

@@ -1,7 +1,8 @@
-import { normalizeUiLanguage } from "../../i18n";
+import i18n, { normalizeUiLanguage } from "../../i18n";
 import { useSettingsStore } from "../../stores/settingsStore";
 import {
   PROMPTS_BY_LOCALE,
+  PROMPT_ONLY_LOCALES,
   en as enPrompts,
   findPromptLocale,
   type PromptBundle,
@@ -59,10 +60,11 @@ export function resolvePromptLanguage(input: PromptLanguageInput = {}): {
   };
 }
 
-// Read from the bundles, not through i18n: i18n only carries the UI languages,
-// and a prompt set may exist for a language the UI isn't translated into.
+// The UI languages' sets are read through i18n, as before; a set for a spoken
+// language the UI isn't translated into is read from its bundle.
 function promptText(key: keyof PromptBundle, locale: PromptLocale): string {
-  return PROMPTS_BY_LOCALE[locale][key] ?? enPrompts[key];
+  if (PROMPT_ONLY_LOCALES.has(locale)) return PROMPTS_BY_LOCALE[locale][key];
+  return i18n.getFixedT(locale, "prompts")(key, { defaultValue: enPrompts[key] });
 }
 
 export function resolvePrompt(kind: PromptKind, opts: ResolvePromptOptions): string {
