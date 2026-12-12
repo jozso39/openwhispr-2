@@ -809,6 +809,7 @@
       "showInFolder": "Afficher dans le Finder",
       "showInFolderWindows": "Afficher dans l'Explorateur",
       "showInFolderLinux": "Afficher dans le gestionnaire de fichiers",
+      "saveAudioAs": "Enregistrer l'audio sous…",
       "retryTranscription": "Retranscrire",
       "retrying": "Retranscription en cours…",
       "retrySuccess": "Transcription mise à jour",
@@ -3136,7 +3137,7 @@
       "modelListUpdates": "Mises à jour de la liste des modèles",
       "modelListUpdatesDescription": "Consulte toutes les 15 minutes la liste publique des modèles d'OpenWhispr sur GitHub pour repérer les modèles nouveaux et retirés. Les changements prennent pleinement effet après un redémarrage.",
       "audioRetention": "Conservation de l'audio",
-      "audioRetentionDescription": "Stocke l'audio de dictée localement pour la retranscription et le téléchargement. Les fichiers audio de cet appareil sont automatiquement supprimés après la période de conservation, quel que soit le compte qui les a enregistrés. L'audio des réunions n'est jamais stocké.",
+      "audioRetentionDescription": "Stocke l'audio des dictées et des réunions localement pour la retranscription et le téléchargement. Les fichiers audio de cet appareil sont automatiquement supprimés après la période de conservation, quel que soit le compte qui les a enregistrés. Supprimer une note supprime ses enregistrements.",
       "audioRetentionDisabled": "Désactivé",
       "retentionDays_one": "{{count}} jour",
       "retentionDays_other": "{{count}} jours",
@@ -4925,6 +4926,7 @@
       },
       "muteMic": "Couper le microphone",
       "unmuteMic": "Réactiver le microphone",
+      "audioRecordings": "Enregistrements",
       "micMuted": "Microphone coupé"
     },
     "participants": {

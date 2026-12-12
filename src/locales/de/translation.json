@@ -809,6 +809,7 @@
       "showInFolder": "Im Finder anzeigen",
       "showInFolderWindows": "Im Explorer anzeigen",
       "showInFolderLinux": "Im Dateimanager anzeigen",
+      "saveAudioAs": "Audio speichern unter…",
       "retryTranscription": "Erneut transkribieren",
       "retrying": "Wird erneut transkribiert…",
       "retrySuccess": "Transkription aktualisiert",
@@ -3130,7 +3131,7 @@
       "modelListUpdates": "Aktualisierungen der Modellliste",
       "modelListUpdatesDescription": "Prüft alle 15 Minuten die öffentliche Modellliste von OpenWhispr auf GitHub auf neue und eingestellte Modelle. Änderungen werden nach einem Neustart vollständig wirksam.",
       "audioRetention": "Audio-Aufbewahrung",
-      "audioRetentionDescription": "Diktat-Audio lokal für erneute Transkription und Download speichern. Audiodateien auf diesem Gerät werden nach Ablauf der Aufbewahrungsfrist automatisch gelöscht, unabhängig davon, welches Konto sie aufgenommen hat. Meeting-Audio wird niemals gespeichert.",
+      "audioRetentionDescription": "Diktat- und Meeting-Audio lokal für erneute Transkription und Download speichern. Audiodateien auf diesem Gerät werden nach Ablauf der Aufbewahrungsfrist automatisch gelöscht, unabhängig davon, welches Konto sie aufgenommen hat. Beim Löschen einer Notiz werden ihre Aufnahmen gelöscht.",
       "audioRetentionDisabled": "Deaktiviert",
       "retentionDays_one": "{{count}} Tag",
       "retentionDays_other": "{{count}} Tage",
@@ -4917,6 +4918,7 @@
       },
       "muteMic": "Mikrofon stummschalten",
       "unmuteMic": "Mikrofon einschalten",
+      "audioRecordings": "Aufnahmen",
       "micMuted": "Mikrofon stummgeschaltet"
     },
     "participants": {

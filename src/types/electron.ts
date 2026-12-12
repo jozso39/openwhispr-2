@@ -2205,7 +2205,16 @@ declare global {
         | { success: false; error: string }
       >;
       getAudioPath: (id: number) => Promise<string | null>;
-      showAudioInFolder: (id: number) => Promise<{ success: boolean }>;
+      showAudioInFolder: (
+        ref: number | { noteId: number; fileName: string }
+      ) => Promise<{ success: boolean }>;
+      saveAudioAs: (
+        ref: number | { noteId: number; fileName: string }
+      ) => Promise<{ success: boolean; canceled?: boolean; path?: string; error?: string }>;
+      listNoteAudio: (
+        noteId: number
+      ) => Promise<Array<{ fileName: string; sizeBytes: number; recordedAt: number }>>;
+      onNoteAudioChanged?: (callback: (payload: { noteId?: number }) => void) => () => void;
       getAudioBuffer: (id: number) => Promise<ArrayBuffer | null>;
       deleteTranscriptionAudio: (id: number) => Promise<{ success: boolean }>;
       getAudioStorageUsage: () => Promise<{ fileCount: number; totalBytes: number }>;

@@ -4067,6 +4067,19 @@ class DatabaseManager {
     }
   }
 
+  // Every account's notes: meeting recordings are named by note id, and one
+  // whose note is in this set must survive a sign-out. Throws rather than
+  // answer with an empty set, which would read as "every note is gone".
+  getLiveNoteIds() {
+    if (!this.db) throw new Error("Database not initialized");
+    return new Set(
+      this.db
+        .prepare("SELECT id FROM notes WHERE deleted_at IS NULL")
+        .all()
+        .map((row) => row.id)
+    );
+  }
+
   getTranscriptionIdsWithAudio() {
     try {
       if (!this.db) throw new Error("Database not initialized");

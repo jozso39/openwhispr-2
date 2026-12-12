@@ -824,6 +824,7 @@
       "showInFolder": "Mostra nel Finder",
       "showInFolderWindows": "Mostra in Esplora file",
       "showInFolderLinux": "Mostra nel gestore file",
+      "saveAudioAs": "Salva audio come…",
       "retryTranscription": "Ritrascrivi",
       "retrying": "Ritrascrizione in corso…",
       "retrySuccess": "Trascrizione aggiornata",
@@ -2367,7 +2368,7 @@
       "lastSynced": "Ultima sincronizzazione {{time}}",
       "minutesAgo": "{{count}}m fa",
       "audioRetention": "Conservazione audio",
-      "audioRetentionDescription": "Salva l'audio di dettatura localmente per la ritrascrizione e il download. I file audio su questo dispositivo vengono eliminati automaticamente al termine del periodo di conservazione, qualunque sia l'account che li ha registrati. L'audio delle riunioni non viene mai salvato.",
+      "audioRetentionDescription": "Salva localmente l'audio di dettature e riunioni per la ritrascrizione e il download. I file audio su questo dispositivo vengono eliminati automaticamente al termine del periodo di conservazione, qualunque sia l'account che li ha registrati. Eliminando una nota si eliminano le sue registrazioni.",
       "audioRetentionDisabled": "Disattivato",
       "retentionDays_one": "{{count}} giorno",
       "retentionDays_other": "{{count}} giorni",
@@ -4335,6 +4336,7 @@
       },
       "muteMic": "Disattiva microfono",
       "unmuteMic": "Riattiva microfono",
+      "audioRecordings": "Registrazioni",
       "micMuted": "Microfono disattivato"
     },
     "participants": {

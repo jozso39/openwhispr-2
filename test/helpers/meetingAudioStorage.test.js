@@ -1,0 +1,258 @@
+// Meeting recordings kept beside their notes: the stereo timeline, the real
+// FFmpeg encode, the note link in the file name, the retention sweep and the
+// deletes that follow a note.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
+
+const { createDb } = require("./harness/db.js");
+const { setUserDataDir } = require("./harness/electronStub.js");
+const AudioStorageManager = require("../../src/helpers/audioStorage.js");
+const { noteIdFromMeetingFile } = AudioStorageManager;
+const {
+  MeetingAudioRecorder,
+  createStereoTimeline,
+} = require("../../src/helpers/meetingAudioRecorder.js");
+const { getFFmpegPath } = require("../../src/helpers/ffmpegUtils.js");
+
+const DAY_MS = 86400000;
+const BYTES_PER_MS = 48; // 24 kHz mono s16le
+
+function pcm(ms, value) {
+  const samples = (ms * BYTES_PER_MS) / 2;
+  const buffer = Buffer.alloc(samples * 2);
+  for (let i = 0; i < samples; i++) buffer.writeInt16LE(value, i * 2);
+  return buffer;
+}
+
+// [left, right] of each stereo frame.
+function frames(stereo) {
+  const out = [];
+  for (let i = 0; i < stereo.length; i += 4) {
+    out.push([stereo.readInt16LE(i), stereo.readInt16LE(i + 2)]);
+  }
+  return out;
+}
+
+function storageIn(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-meeting-audio-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  setUserDataDir(dir);
+  return new AudioStorageManager();
+}
+
+function backdate(filePath, ageMs) {
+  const at = new Date(Date.now() - ageMs);
+  fs.utimesSync(filePath, at, at);
+}
+
+function probeDurationSeconds(filePath) {
+  const ffprobe = spawnSync(getFFmpegPath(), ["-hide_banner", "-i", filePath], {
+    encoding: "utf8",
+  });
+  const match = /Duration: (\d+):(\d+):(\d+\.\d+)/.exec(ffprobe.stderr);
+  assert.ok(match, `FFmpeg reads a duration from the file: ${ffprobe.stderr}`);
+  const streams = /Audio: opus, 48000 Hz, stereo/.test(ffprobe.stderr);
+  assert.ok(streams, `the file holds one stereo Opus stream: ${ffprobe.stderr}`);
+  return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+}
+
+test("the timeline puts the mic on the left and system audio on the right", () => {
+  const timeline = createStereoTimeline();
+  timeline.write("mic", pcm(100, 1000), 0);
+  timeline.write("system", pcm(100, -2000), 0);
+  const out = frames(timeline.flush());
+  assert.equal(out.length, 2400);
+  assert.deepEqual(out[0], [1000, -2000]);
+  assert.deepEqual(out.at(-1), [1000, -2000]);
+});
+
+test("a pause in one channel is written as silence and keeps the other in place", () => {
+  const timeline = createStereoTimeline();
+  timeline.write("mic", pcm(100, 1000), 0);
+  timeline.write("mic", pcm(100, 1000), 1100); // 1 s pause
+  timeline.write("system", pcm(1200, 500), 0);
+  const out = frames(timeline.flush());
+  assert.equal(out.length, 1200 * 24);
+  assert.deepEqual(out[50 * 24], [1000, 500]);
+  assert.deepEqual(out[600 * 24], [0, 500], "the mic's pause is silence");
+  assert.deepEqual(out[1150 * 24], [1000, 500], "the mic resumes where it was captured");
+});
+
+test("a backlog delivered faster than real time takes back the pause it seemed to be", () => {
+  const timeline = createStereoTimeline();
+  timeline.write("mic", pcm(100, 1000), 0);
+  timeline.write("mic", pcm(100, 2000), 600); // looks like a 500 ms pause
+  timeline.write("mic", pcm(100, 3000), 300); // ...but the backlog arrives
+  const out = frames(timeline.flush());
+  // The pause shrinks to what capture time still allows: 100 ms of mic, 100 ms
+  // of silence, then the two chunks back to back.
+  assert.equal(out.length, 400 * 24);
+  assert.equal(out[150 * 24][0], 0);
+  assert.equal(out[250 * 24][0], 2000);
+  assert.equal(out[350 * 24][0], 3000);
+});
+
+test("a channel that never arrives does not hold the file back past the grace window", () => {
+  const timeline = createStereoTimeline();
+  timeline.write("mic", pcm(5000, 1000), 0);
+  const drained = frames(timeline.drain(5000, 2000));
+  assert.equal(drained.length, 3000 * 24);
+  assert.deepEqual(drained[0], [1000, 0]);
+  // Late system audio for the stretch already written goes after it.
+  timeline.write("system", pcm(100, 700), 0);
+  const rest = frames(timeline.flush());
+  assert.deepEqual(rest[0], [1000, 700]);
+});
+
+test("records a meeting as a playable stereo Ogg Opus file whose length matches", async (t) => {
+  const storage = storageIn(t);
+  const filePath = storage.createMeetingAudioPath(42, "3f2a9c1e-session");
+  let clock = 0;
+  const recorder = new MeetingAudioRecorder(filePath, { now: () => clock });
+  // 3 s of both channels in 100 ms chunks, the way capture delivers them.
+  for (let at = 0; at < 3000; at += 100) {
+    recorder.write("mic", pcm(100, 3000), at);
+    recorder.write("system", pcm(100, -3000), at);
+    clock = at + 100;
+  }
+  const result = await recorder.stop();
+  assert.equal(result.success, true);
+  assert.equal(result.durationMs, 3000);
+  const seconds = probeDurationSeconds(filePath);
+  assert.ok(Math.abs(seconds - 3) < 0.1, `duration ${seconds}s`);
+});
+
+test("a recording that never received a sample reports failure", async (t) => {
+  const storage = storageIn(t);
+  const recorder = new MeetingAudioRecorder(storage.createMeetingAudioPath(1, "empty"));
+  const result = await recorder.stop();
+  assert.equal(result.success, false);
+});
+
+test("a recording is linked to its note by name from its first sample", (t) => {
+  const storage = storageIn(t);
+  const filePath = storage.createMeetingAudioPath(42, "3f2a9c1e-session", new Date(2026, 11, 12));
+  assert.equal(path.dirname(filePath), storage.meetingAudioDir);
+  assert.match(
+    path.basename(filePath),
+    /^OpenWhispr-Meeting-2026-12-12-00-00-00-n42-3f2a9c1e\.ogg$/
+  );
+  assert.equal(noteIdFromMeetingFile(path.basename(filePath)), 42);
+
+  fs.writeFileSync(filePath, "ogg");
+  fs.writeFileSync(storage.createMeetingAudioPath(7, "other"), "ogg");
+  const listed = storage.listNoteAudio(42);
+  assert.deepEqual(
+    listed.map((recording) => recording.fileName),
+    [path.basename(filePath)]
+  );
+  assert.equal(storage.getNoteAudioPath(42, path.basename(filePath)), filePath);
+  assert.equal(storage.getNoteAudioPath(7, path.basename(filePath)), null, "not another note's");
+  assert.equal(storage.getNoteAudioPath(42, "../escape-n42-a.ogg"), null);
+});
+
+test("a meeting file never reads as a dictation's recording", (t) => {
+  const storage = storageIn(t);
+  fs.writeFileSync(storage.createMeetingAudioPath(5, "abc"), "ogg");
+  // Dictation 5's recording is not the meeting recording of note 5.
+  assert.equal(storage.getAudioPath(5), null);
+});
+
+test("the retention sweep deletes expired dictation and meeting audio and keeps the rest", (t) => {
+  const storage = storageIn(t);
+  const oldMeeting = storage.createMeetingAudioPath(1, "old");
+  const newMeeting = storage.createMeetingAudioPath(2, "new");
+  const oldDictation = path.join(storage.audioDir, "OpenWhispr-11.webm");
+  const newDictation = path.join(storage.audioDir, "OpenWhispr-12.webm");
+  for (const file of [oldMeeting, newMeeting, oldDictation, newDictation]) {
+    fs.writeFileSync(file, "audio");
+  }
+  backdate(oldMeeting, 8 * DAY_MS);
+  backdate(oldDictation, 8 * DAY_MS);
+  backdate(newMeeting, 6 * DAY_MS);
+
+  const cleared = [];
+  const result = storage.cleanupExpiredAudio(7, { clearAudioFlags: (ids) => cleared.push(...ids) });
+
+  assert.equal(result.deleted, 2);
+  assert.equal(fs.existsSync(oldMeeting), false);
+  assert.equal(fs.existsSync(oldDictation), false);
+  assert.equal(fs.existsSync(newMeeting), true);
+  assert.equal(fs.existsSync(newDictation), true);
+  assert.deepEqual(cleared, ["11"], "only the dictation's flag is cleared");
+  assert.equal(storage.getStorageUsage().fileCount, 2, "usage counts both kinds");
+});
+
+test("keep forever is a retention no recording outlives", async (t) => {
+  const { KEEP_AUDIO_FOREVER_DAYS, audioNeverExpires } =
+    await import("../../src/utils/audioRetention.js");
+  assert.equal(audioNeverExpires(KEEP_AUDIO_FOREVER_DAYS), true);
+  assert.equal(audioNeverExpires(90), false);
+  assert.ok(KEEP_AUDIO_FOREVER_DAYS > 0, "zero still means no audio is stored");
+
+  const {
+    applyRetentionSettings,
+    DEFAULT_RETENTION_SETTINGS,
+  } = require("../../src/helpers/retentionSettings.js");
+  const { settings } = applyRetentionSettings(DEFAULT_RETENTION_SETTINGS, {
+    audioRetentionDays: KEEP_AUDIO_FOREVER_DAYS,
+  });
+  assert.equal(settings.audioRetentionDays, KEEP_AUDIO_FOREVER_DAYS, "main accepts the value");
+
+  const storage = storageIn(t);
+  const meeting = storage.createMeetingAudioPath(3, "kept");
+  fs.writeFileSync(meeting, "ogg");
+  backdate(meeting, 5 * 365 * DAY_MS);
+  storage.cleanupExpiredAudio(KEEP_AUDIO_FOREVER_DAYS, null);
+  assert.equal(fs.existsSync(meeting), true);
+});
+
+test("deleting a note deletes its recordings and no other note's", (t) => {
+  const storage = storageIn(t);
+  const first = storage.createMeetingAudioPath(9, "one");
+  const second = storage.createMeetingAudioPath(9, "two");
+  const other = storage.createMeetingAudioPath(90, "keep");
+  for (const file of [first, second, other]) fs.writeFileSync(file, "ogg");
+
+  assert.equal(storage.deleteNoteAudio(9).deleted, 2);
+  assert.equal(fs.existsSync(first), false);
+  assert.equal(fs.existsSync(second), false);
+  assert.equal(fs.existsSync(other), true);
+});
+
+test("the sweep removes recordings whose note is gone, except the one being written", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const kept = db.saveNote("Kept", "content").note;
+  const deleted = db.saveNote("Deleted", "content").note;
+  const storage = new AudioStorageManager();
+
+  const keptFile = storage.createMeetingAudioPath(kept.id, "a");
+  const orphan = storage.createMeetingAudioPath(deleted.id, "b");
+  const recording = storage.createMeetingAudioPath(deleted.id + 100, "live");
+  for (const file of [keptFile, orphan, recording]) fs.writeFileSync(file, "ogg");
+  db.deleteNote(deleted.id);
+
+  const live = db.getLiveNoteIds();
+  assert.equal(live.has(kept.id), true);
+  assert.equal(live.has(deleted.id), false, "a tombstoned note is gone");
+  storage.deleteOrphanedMeetingAudio((noteId) => live.has(noteId), { exceptPath: recording });
+
+  assert.equal(fs.existsSync(keptFile), true);
+  assert.equal(fs.existsSync(orphan), false);
+  assert.equal(fs.existsSync(recording), true);
+});
+
+test("every path that deletes a note by id deletes its recordings", () => {
+  const source = fs.readFileSync(path.join(__dirname, "../../src/helpers/ipcHandlers.js"), "utf8");
+  const sites = [
+    /hardDeleteNote\(id, \{ expected \}\);\s*if \(result\?\.success\) \{\s*this\._deleteNoteAudio\(id\);/,
+    /for \(const noteId of result\.deletedNoteIds \?\? \[\]\) \{\s*this\._deleteNoteAudio\(noteId\);/,
+    /deleteNoteInternal\(id\) \{[\s\S]{0,300}this\._deleteNoteAudio\(id\);/,
+  ];
+  for (const site of sites) assert.match(source, site);
+});

@@ -110,6 +110,7 @@ import {
 } from "../stores/noteStore.js";
 import { syncService } from "../services/SyncService.js";
 import { formatBytes } from "../utils/formatBytes";
+import { KEEP_AUDIO_FOREVER_DAYS, audioNeverExpires } from "../utils/audioRetention.js";
 import { discardPendingLocalSetup } from "./onboarding/pendingLocalModels";
 import {
   clearMissingLocalModelSelections,
@@ -3369,6 +3370,7 @@ EOF`,
                     >
                       <option value={0}>{t("settingsPage.privacy.audioRetentionDisabled")}</option>
                       {enforcedAudioRetentionDays > 0 &&
+                        !audioNeverExpires(enforcedAudioRetentionDays) &&
                         !RETENTION_DAY_OPTIONS.includes(enforcedAudioRetentionDays) && (
                           <option value={enforcedAudioRetentionDays}>
                             {t("settingsPage.privacy.retentionDays", {
@@ -3385,6 +3387,9 @@ EOF`,
                           {t("settingsPage.privacy.retentionDays", { count: days })}
                         </option>
                       ))}
+                      <option value={KEEP_AUDIO_FOREVER_DAYS} disabled={audioRetentionCap !== null}>
+                        {t("settingsPage.privacy.transcriptRetentionForever")}
+                      </option>
                     </select>
                   </SettingsRow>
                 </SettingsPanelRow>

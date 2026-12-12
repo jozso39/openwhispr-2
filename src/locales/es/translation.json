@@ -833,6 +833,7 @@
       "showInFolder": "Mostrar en Finder",
       "showInFolderWindows": "Mostrar en Explorador",
       "showInFolderLinux": "Mostrar en gestor de archivos",
+      "saveAudioAs": "Guardar audio como…",
       "retryTranscription": "Volver a transcribir",
       "retrying": "Transcribiendo de nuevo…",
       "retrySuccess": "Transcripción actualizada",
@@ -2419,7 +2420,7 @@
       "lastSynced": "Última sincronización {{time}}",
       "minutesAgo": "hace {{count}}m",
       "audioRetention": "Retención de audio",
-      "audioRetentionDescription": "Almacena el audio de dictado localmente para volver a transcribir y descargar. Los archivos de audio de este dispositivo se eliminan automáticamente tras el periodo de retención, sea cual sea la cuenta que los grabó. El audio de las reuniones nunca se almacena.",
+      "audioRetentionDescription": "Almacena el audio de dictados y reuniones localmente para volver a transcribir y descargar. Los archivos de audio de este dispositivo se eliminan automáticamente tras el periodo de retención, sea cual sea la cuenta que los grabó. Al eliminar una nota se eliminan sus grabaciones.",
       "saveDiscarded": "Guardar dictados descartados",
       "saveDiscardedDescription": "Cuando cancelas un dictado con Escape, conserva su audio en el historial para poder recuperarlo. Requiere tener activadas la retención de datos y de audio.",
       "audioRetentionDisabled": "Desactivado",
@@ -4387,6 +4388,7 @@
       },
       "muteMic": "Silenciar micrófono",
       "unmuteMic": "Activar micrófono",
+      "audioRecordings": "Grabaciones",
       "micMuted": "Micrófono silenciado"
     },
     "participants": {

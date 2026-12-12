@@ -824,6 +824,7 @@
       "showInFolder": "在访达中显示",
       "showInFolderWindows": "在资源管理器中显示",
       "showInFolderLinux": "在文件管理器中显示",
+      "saveAudioAs": "将音频另存为…",
       "retryTranscription": "重新转录",
       "retrying": "正在重新转录…",
       "retrySuccess": "转录已更新",
@@ -2367,7 +2368,7 @@
       "lastSynced": "上次同步 {{time}}",
       "minutesAgo": "{{count}}分钟前",
       "audioRetention": "音频保留",
-      "audioRetentionDescription": "在本地存储听写音频以便重新转录和下载。此设备上的音频文件会在保留期过后自动删除，无论由哪个账户录制。会议音频绝不会被存储。",
+      "audioRetentionDescription": "在本地存储听写和会议音频以便重新转录和下载。此设备上的音频文件会在保留期过后自动删除，无论由哪个账户录制。删除笔记会同时删除其录音。",
       "audioRetentionDisabled": "已禁用",
       "retentionDays_one": "{{count}} 天",
       "retentionDays_other": "{{count}} 天",
@@ -4333,6 +4334,7 @@
       },
       "muteMic": "静音麦克风",
       "unmuteMic": "取消麦克风静音",
+      "audioRecordings": "录音",
       "micMuted": "麦克风已静音"
     },
     "participants": {

@@ -204,6 +204,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   mergeAudioSegments: (segments) => ipcRenderer.invoke("merge-audio-segments", segments),
   getAudioPath: (id) => ipcRenderer.invoke("get-audio-path", id),
   showAudioInFolder: (id) => ipcRenderer.invoke("show-audio-in-folder", id),
+  saveAudioAs: (ref) => ipcRenderer.invoke("save-audio-as", ref),
+  listNoteAudio: (noteId) => ipcRenderer.invoke("list-note-audio", noteId),
   getAudioBuffer: (id) => ipcRenderer.invoke("get-audio-buffer", id),
   deleteTranscriptionAudio: (id) => ipcRenderer.invoke("delete-transcription-audio", id),
   getAudioStorageUsage: () => ipcRenderer.invoke("get-audio-storage-usage"),
@@ -441,6 +443,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
   onNoteAdded: registerListener("note-added", (callback) => (_event, note) => callback(note)),
   onNoteUpdated: registerListener("note-updated", (callback) => (_event, note) => callback(note)),
   onNoteDeleted: registerListener("note-deleted", (callback) => (_event, data) => callback(data)),
+  onNoteAudioChanged: registerListener(
+    "note-audio-changed",
+    (callback) => (_event, data) => callback(data)
+  ),
   onNoteSynced: registerListener("note-synced", (callback) => (_event, note) => callback(note)),
   onFolderCreated: registerListener(
     "folder-created",

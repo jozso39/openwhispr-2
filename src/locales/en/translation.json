@@ -809,6 +809,7 @@
       "showInFolder": "Reveal in Finder",
       "showInFolderWindows": "Show in Explorer",
       "showInFolderLinux": "Show in File Manager",
+      "saveAudioAs": "Save audio as…",
       "retryTranscription": "Re-transcribe",
       "retrying": "Re-transcribing...",
       "retrySuccess": "Transcription updated",
@@ -3130,7 +3131,7 @@
       "leaderboardRequiresAccount": "Sign in to manage leaderboard participation.",
       "leaderboardRequiresHistory": "Turn on data retention before joining leaderboards.",
       "audioRetention": "Audio Retention",
-      "audioRetentionDescription": "Store dictation audio locally for re-transcription and download. Audio files on this device are deleted automatically after the retention period, whichever account recorded them. Meeting audio is never stored.",
+      "audioRetentionDescription": "Store dictation and meeting audio locally for re-transcription and download. Audio files on this device are deleted automatically after the retention period, whichever account recorded them. Deleting a note deletes its recordings.",
       "audioRetentionDisabled": "Disabled",
       "retentionDays_one": "{{count}} day",
       "retentionDays_other": "{{count}} days",
@@ -4917,6 +4918,7 @@
       },
       "muteMic": "Mute microphone",
       "unmuteMic": "Unmute microphone",
+      "audioRecordings": "Recordings",
       "micMuted": "Microphone muted"
     },
     "participants": {
