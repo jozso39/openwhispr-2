@@ -96,3 +96,65 @@ test("a profile that already holds routing settings is left to its own migration
   assert.equal(state.meetingTranscriptionMode, "openwhispr");
   assert.equal(state.cleanupMode, "openwhispr");
 });
+
+// What onboarding's Cloud card writes (OnboardingFlow handleSetupSelection("cloud")):
+// the deliberate switch must still reach every scope from the local defaults.
+test("choosing OpenWhispr Cloud from a fresh profile moves every scope to Cloud", async (t) => {
+  const { mod } = await loadStore(t);
+  const s = mod.useSettingsStore.getState();
+  s.setIsSignedIn(true);
+  s.setCloudTranscriptionForAllScopes({
+    useLocalWhisper: false,
+    cloudTranscriptionMode: "openwhispr",
+    cloudTranscriptionProvider: "openwhispr",
+  });
+  s.setCloudReasoningForAllScopes({
+    cleanupCloudMode: "openwhispr",
+    cleanupProvider: "openwhispr",
+  });
+
+  const state = mod.useSettingsStore.getState();
+  for (const [mode, useLocal] of TRANSCRIPTION_KEYS) {
+    assert.equal(state[mode], "openwhispr", mode);
+    assert.equal(state[useLocal], false, useLocal);
+  }
+  assert.equal(mod.selectIsCloudCleanupMode(state), true);
+  assert.equal(mod.selectIsCloudNoteFormattingMode(state), true);
+  assert.equal(mod.selectIsCloudTranslationMode(state), true);
+  assert.equal(mod.selectIsCloudChatAgentMode(state), true);
+  assert.equal(mod.selectIsCloudDictationAgentMode(state), true);
+});
+
+// What onboarding's BYOK route writes once a provider is picked.
+test("choosing a BYOK provider from a fresh profile routes every scope to it", async (t) => {
+  const { mod } = await loadStore(t);
+  const s = mod.useSettingsStore.getState();
+  s.setCloudTranscriptionForAllScopes({
+    useLocalWhisper: false,
+    cloudTranscriptionMode: "byok",
+    cloudTranscriptionProvider: "openai",
+    cloudTranscriptionModel: "gpt-4o-mini-transcribe",
+  });
+  s.setCloudReasoningForAllScopes({
+    cleanupCloudMode: "byok",
+    cleanupProvider: "openai",
+    cleanupModel: "gpt-5-mini",
+  });
+
+  const state = mod.useSettingsStore.getState();
+  for (const [mode, useLocal] of TRANSCRIPTION_KEYS) {
+    assert.equal(state[mode], "providers", mode);
+    assert.equal(state[useLocal], false, useLocal);
+  }
+  for (const scope of [
+    "dictationCleanup",
+    "noteFormatting",
+    "chatIntelligence",
+    "dictationAgent",
+  ]) {
+    const cfg = mod.selectResolvedLLMConfig(state, scope);
+    assert.equal(cfg.mode, "providers", `${scope} mode`);
+    assert.equal(cfg.provider, "openai", `${scope} provider`);
+    assert.equal(cfg.model, "gpt-5-mini", `${scope} model`);
+  }
+});
