@@ -4,8 +4,13 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const React = requireRepo("react");
 const { createRoot } = requireRepo("react-dom/client");
-const { createRendererServer, installBrowserGlobals, installHookDom, installMicCaptureGlobals } =
-  requireRepo("./test/lib/rendererTestHarness");
+const {
+  CLOUD_MEETING_STORAGE,
+  createRendererServer,
+  installBrowserGlobals,
+  installHookDom,
+  installMicCaptureGlobals,
+} = requireRepo("./test/lib/rendererTestHarness");
 
 async function setup(t) {
   let root;
@@ -59,7 +64,7 @@ async function setup(t) {
       };
     },
   };
-  installBrowserGlobals(t, { window: { electronAPI: api } });
+  installBrowserGlobals(t, { initialStorage: CLOUD_MEETING_STORAGE, window: { electronAPI: api } });
   installMicCaptureGlobals(t);
   const container = installHookDom(t);
   globalThis.document.visibilityState = "visible";

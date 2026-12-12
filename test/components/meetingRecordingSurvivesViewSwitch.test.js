@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const {
+  CLOUD_MEETING_STORAGE,
   createRendererServer,
   installBrowserGlobals,
   installHostDom,
@@ -184,6 +185,7 @@ async function setup(t) {
     onMeetingDiarizationComplete: capture("diarization"),
   };
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
     window: { electronAPI: api, setTimeout: (fn, ms) => setTimeout(fn, ms) },
   });
   installMicCaptureGlobals(t);

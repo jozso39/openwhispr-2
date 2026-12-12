@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const {
+  CLOUD_MEETING_STORAGE,
   addTeardown,
   createRendererServer,
   installBrowserGlobals,
@@ -116,10 +117,11 @@ async function installMuteHarness(t, { connection, withDom = false } = {}) {
     onMeetingSystemAudioDegraded: noopListener,
   };
   if (withDom) {
-    const window = await installHappyDom(t);
+    const window = await installHappyDom(t, { initialStorage: CLOUD_MEETING_STORAGE });
     window.electronAPI = api;
   } else {
     installBrowserGlobals(t, {
+      initialStorage: CLOUD_MEETING_STORAGE,
       window: { electronAPI: api, setTimeout: (fn, ms) => setTimeout(fn, ms) },
     });
   }

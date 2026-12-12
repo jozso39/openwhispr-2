@@ -8,6 +8,7 @@ const esTranslation = require("../../src/locales/es/translation.json");
 const { deferred } = require("../helpers/harness/deferred");
 const { registerUiTranslationBundles } = require("../lib/uiTranslationFixtures");
 const {
+  CLOUD_MEETING_STORAGE,
   createRendererServer,
   installBrowserGlobals,
   installHookDom,
@@ -82,6 +83,7 @@ async function setup(t, { language = "en" } = {}) {
     onMeetingAutoEndRequested: capture("autoEnd"),
   };
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
     window: { electronAPI: api, setTimeout: (fn, ms) => setTimeout(fn, ms) },
   });
   installMicCaptureGlobals(t);

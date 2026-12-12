@@ -4,7 +4,13 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const React = requireRepo("react");
 const { createRoot } = requireRepo("react-dom/client");
-const { createRendererServer, installBrowserGlobals, installHookDom, installMicCaptureGlobals } =
+const {
+  CLOUD_MEETING_STORAGE,
+  createRendererServer,
+  installBrowserGlobals,
+  installHookDom,
+  installMicCaptureGlobals,
+} =
   requireRepo("./test/lib/rendererTestHarness");
 
 // A Cloud note recording whose realtime-token request is refused used to toast
@@ -21,6 +27,7 @@ async function mountMeetingRecording(t, startResult) {
   });
   const noop = () => () => {};
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
     window: {
       electronAPI: {
         checkSystemAudioAccess: async () => ({

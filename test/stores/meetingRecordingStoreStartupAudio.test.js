@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  CLOUD_MEETING_STORAGE,
   createRendererServer,
   installBrowserGlobals,
   installMicCaptureGlobals,
@@ -32,6 +33,7 @@ for (const unresolvedPolicy of [false, true]) {
       throw new Error("unexpected capture");
     };
     installBrowserGlobals(t, {
+      initialStorage: CLOUD_MEETING_STORAGE,
       window: {
         electronAPI: {
           checkSystemAudioAccess: () => {
@@ -243,7 +245,10 @@ async function pendingStartup(
       worklets.push(this);
     }
   };
-  installBrowserGlobals(t, { window: { electronAPI: api, setTimeout } });
+  installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
+    window: { electronAPI: api, setTimeout },
+  });
   for (const [key, value] of Object.entries(settings)) localStorage.setItem(key, value);
   const vite = await createRendererServer(t, { cachePrefix: "ow-meeting-startup-audio-" });
   const store = await vite.ssrLoadModule("/stores/meetingRecordingStore.ts");
@@ -599,7 +604,10 @@ for (const [name, failure, expectedError] of [
       },
       meetingTranscriptionStop: stopMain,
     };
-    installBrowserGlobals(t, { window: { electronAPI: api, setTimeout } });
+    installBrowserGlobals(t, {
+      initialStorage: CLOUD_MEETING_STORAGE,
+      window: { electronAPI: api, setTimeout },
+    });
     const vite = await createRendererServer(t, { cachePrefix: "meeting-refused-setup-" });
     const store = await vite.ssrLoadModule("/stores/meetingRecordingStore.ts");
     const starting = store.startRecording(START_ARGS);
@@ -912,6 +920,7 @@ test("a failed startup clears an early Input 2 suggestion", async (t) => {
 test("cross-window storage events snap meetingMicChannel and sync hint dismissal", async (t) => {
   const listeners = new Map();
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
     window: {
       electronAPI: undefined,
       addEventListener: (type, fn) => {
@@ -984,6 +993,7 @@ test("automatic consent stays live while both prewarm and microphone selection a
     throw new Error("unexpected microphone capture");
   };
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
     window: {
       electronAPI: {
         meetingTranscriptionPrepare: () => ready.promise,
@@ -1054,6 +1064,7 @@ for (const nativeCapture of [false, true]) {
     };
     const strategy = nativeCapture ? "native" : "unsupported";
     installBrowserGlobals(t, {
+      initialStorage: CLOUD_MEETING_STORAGE,
       window: {
         electronAPI: {
           checkSystemAudioAccess: async () => ({
@@ -1117,6 +1128,7 @@ for (const automatic of [false, true]) {
         return acquire(...args);
       };
       installBrowserGlobals(t, {
+        initialStorage: CLOUD_MEETING_STORAGE,
         window: {
           electronAPI: {
             checkSystemAudioAccess: async () => ({
@@ -1191,7 +1203,7 @@ test("display capture latches consent while the prewarm still holds main's start
 
 test("consent lost before capture preparation never shows a recording state", async (t) => {
   installMicCaptureGlobals(t);
-  installBrowserGlobals(t, { window: { electronAPI: {} } });
+  installBrowserGlobals(t, { initialStorage: CLOUD_MEETING_STORAGE, window: { electronAPI: {} } });
   const vite = await createRendererServer(t, { cachePrefix: "meeting-auto-no-flash-" });
   const { startRecording, useMeetingRecordingStore } = await vite.ssrLoadModule(
     "/stores/meetingRecordingStore.ts"
@@ -1227,6 +1239,7 @@ test("every meeting start source waits for admission before requesting microphon
     captureRequests++;
   };
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
     window: {
       electronAPI: {
         checkMeetingRecordingStart: ({ noteId, sessionId }) => {
@@ -1275,6 +1288,7 @@ test("a duplicate shares the pending confirmation and a different note supersede
   let starts = 0;
   installMicCaptureGlobals(t);
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
     window: {
       electronAPI: {
         checkMeetingRecordingStart: ({ noteId, sessionId }) => {
@@ -1328,7 +1342,7 @@ async function noticeStartup(t) {
       return { success: false };
     },
   };
-  installBrowserGlobals(t, { window: { electronAPI: api } });
+  installBrowserGlobals(t, { initialStorage: CLOUD_MEETING_STORAGE, window: { electronAPI: api } });
   const vite = await createRendererServer(t, { cachePrefix: "meeting-notice-bridge-" });
   const { startRecording, useMeetingRecordingStore } = await vite.ssrLoadModule(
     "/stores/meetingRecordingStore.ts"
@@ -1480,6 +1494,7 @@ test("superseded prepareTranscription awaits meetingTranscriptionCancel before t
 
   installMicCaptureGlobals(t);
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
     window: {
       electronAPI: {
         meetingTranscriptionPrepare: () => {
