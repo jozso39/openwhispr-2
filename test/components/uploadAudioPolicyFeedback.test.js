@@ -47,7 +47,9 @@ function uploadInputs(tree) {
 }
 
 test("upload policy feedback names the disabled feature independently of recording and updates without a reload", async (t) => {
-  installBrowserGlobals(t);
+  // Uploads through OpenWhispr Cloud: a fresh OpenWispr 2 profile would upload to a
+  // local model that isn't downloaded, and show no inputs.
+  installBrowserGlobals(t, { initialStorage: { uploadTranscriptionMode: "openwhispr" } });
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
     cachePrefix: "ow-upload-policy-feedback-",
