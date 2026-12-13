@@ -1086,6 +1086,9 @@
   },
   "hooks": {
     "audioRecording": {
+      "noTextTarget": {
+        "notice": "Not pasted: no text field in focus"
+      },
       "cleanupSignedOut": "AI 清理使用 OpenWhispr Cloud，但你尚未登录。",
       "cleanupUnconfigured": "已开启 AI 清理，但尚未设置清理模型。",
       "errorTitles": {
@@ -2158,7 +2161,9 @@
         "autoPaste": "自动粘贴",
         "autoPasteDescription": "听写结束后自动将转录文本粘贴到当前活动的应用中",
         "keepInClipboard": "将转录内容保留在剪贴板",
-        "keepInClipboardDescription": "将听写文本保留在剪贴板中，以便在需要时手动粘贴"
+        "keepInClipboardDescription": "将听写文本保留在剪贴板中，以便在需要时手动粘贴",
+        "noTextFieldCard": "Show a card when no text field is focused",
+        "noTextFieldCardDescription": "When nothing you can type into has focus as a dictation finishes, show the text on a card next to the dictation pill instead of pasting it. The text is still saved to your history."
       },
       "startup": {
         "launchAtLogin": "登录时启动",

@@ -1086,6 +1086,9 @@
   },
   "hooks": {
     "audioRecording": {
+      "noTextTarget": {
+        "notice": "Not pasted: no text field in focus"
+      },
       "cleanupSignedOut": "AIクリーンアップはOpenWhispr Cloudを使用しますが、サインインしていません。",
       "cleanupUnconfigured": "AIクリーンアップはオンですが、クリーンアップモデルが設定されていません。",
       "errorTitles": {
@@ -2158,7 +2161,9 @@
         "autoPaste": "自動貼り付け",
         "autoPasteDescription": "ディクテーション完了後、文字起こしテキストをアクティブなアプリに自動的に貼り付けます",
         "keepInClipboard": "文字起こしをクリップボードに保持",
-        "keepInClipboardDescription": "必要に応じて手動で貼り付けできるよう、音声入力テキストをクリップボードに保持します"
+        "keepInClipboardDescription": "必要に応じて手動で貼り付けできるよう、音声入力テキストをクリップボードに保持します",
+        "noTextFieldCard": "Show a card when no text field is focused",
+        "noTextFieldCardDescription": "When nothing you can type into has focus as a dictation finishes, show the text on a card next to the dictation pill instead of pasting it. The text is still saved to your history."
       },
       "startup": {
         "launchAtLogin": "ログイン時に起動",

@@ -1086,6 +1086,9 @@
   },
   "hooks": {
     "audioRecording": {
+      "noTextTarget": {
+        "notice": "Not pasted: no text field in focus"
+      },
       "cleanupSignedOut": "ИИ-очистка использует OpenWhispr Cloud, но вы не вошли в аккаунт.",
       "cleanupUnconfigured": "ИИ-очистка включена, но модель очистки не настроена.",
       "errorTitles": {
@@ -2158,7 +2161,9 @@
         "autoPaste": "Автоматическая вставка",
         "autoPasteDescription": "Автоматически вставлять транскрибированный текст в активное приложение после завершения диктовки",
         "keepInClipboard": "Сохранять транскрипцию в буфере обмена",
-        "keepInClipboardDescription": "Сохранять надиктованный текст в буфере обмена для возможности ручной вставки при необходимости"
+        "keepInClipboardDescription": "Сохранять надиктованный текст в буфере обмена для возможности ручной вставки при необходимости",
+        "noTextFieldCard": "Show a card when no text field is focused",
+        "noTextFieldCardDescription": "When nothing you can type into has focus as a dictation finishes, show the text on a card next to the dictation pill instead of pasting it. The text is still saved to your history."
       },
       "startup": {
         "launchAtLogin": "Запускать при входе",

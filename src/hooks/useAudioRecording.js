@@ -66,6 +66,9 @@ const WAYLAND_CLIPBOARD_REASON_KEYS = {
 };
 const DEMO_AUDIO_LEVEL_INTERVAL_MS = 80;
 const EXCLUSIVE_MODE_STEPS_DURATION_MS = 15000;
+// How long a transcript that was not pasted stays on its card. The card is the
+// only place to read it outside history, and hovering it pauses the countdown.
+const UNPASTED_TRANSCRIPT_CARD_MS = 20000;
 
 function isDictationRecordingAllowed(policyState = usePolicyStore.getState()) {
   return (
@@ -1141,7 +1144,8 @@ export const useAudioRecording = (toast, options = {}) => {
           }
 
           const isStreaming = result.source?.includes("streaming");
-          const { autoPasteEnabled, keepTranscriptionInClipboard } = getSettings();
+          const { autoPasteEnabled, keepTranscriptionInClipboard, showCardWithoutTextField } =
+            getSettings();
 
           const persistencePromise = audioManagerRef.current
             .saveTranscription(result.text, result.rawText ?? result.text, {
@@ -1254,6 +1258,7 @@ export const useAudioRecording = (toast, options = {}) => {
               audioManagerRef.current.safePaste(result.text, {
                 ...(isStreaming ? { fromStreaming: true } : {}),
                 ...pasteOptions,
+                skipWithoutTextTarget: showCardWithoutTextField,
               })
             );
             if (
@@ -1276,6 +1281,17 @@ export const useAudioRecording = (toast, options = {}) => {
                 code: "ACCESSIBILITY_PERMISSION_REQUIRED",
                 clipboardFallback: true,
               });
+            } else if (pasteOutcome.reason === "no-text-target") {
+              // Nothing in the user's app takes text, so the paste was never
+              // sent and their clipboard is untouched unless they keep transcripts on it.
+              if (keepTranscriptionInClipboard) await keepInClipboard("no-text-target");
+              // A recording that started meanwhile owns the panel and its live preview.
+              if (generation === dictationErrorGenerationRef.current && !startLockRef.current) {
+                onShowTranscriptRef.current?.(result.text, {
+                  notice: t("hooks.audioRecording.noTextTarget.notice"),
+                  hideAfterMs: UNPASTED_TRANSCRIPT_CARD_MS,
+                });
+              }
             } else if (pasteOutcome.reason === "modifiers-held") {
               await reportHeldBackPaste(
                 "modifiers-held",

@@ -32,6 +32,8 @@ export function useLiveTranscriptPanel({
   const [phase, setPhase] = useState("listening");
   const [entrancePhase, setEntrancePhase] = useState("idle");
   const [manuallyCollapsed, setManuallyCollapsed] = useState(false);
+  // Why a final transcript is on the panel rather than in the user's app.
+  const [notice, setNotice] = useState("");
 
   const openRef = useRef(open);
   const suppressedRef = useRef(false);
@@ -39,6 +41,7 @@ export function useLiveTranscriptPanel({
   const closeTimerRef = useRef(null);
   const finalHideTimerRef = useRef(null);
   const finalHoldRef = useRef(false);
+  const finalHideMsRef = useRef(LIVE_TRANSCRIPT_FINAL_HIDE_MS);
   const phaseRef = useRef("listening");
   const openFrameRef = useRef(null);
   const openPromiseRef = useRef(null);
@@ -110,6 +113,8 @@ export function useLiveTranscriptPanel({
     };
     setText("");
     setMeasurementText("");
+    setNotice("");
+    finalHideMsRef.current = LIVE_TRANSCRIPT_FINAL_HIDE_MS;
   }, []);
 
   // Pending transcript text is rendered invisibly first. Its real wrapping is
@@ -295,7 +300,7 @@ export function useLiveTranscriptPanel({
       finalHideTimerRef.current = null;
       if (finalHoldRef.current || phaseRef.current !== "final" || !openRef.current) return;
       close({ clear: true });
-    }, LIVE_TRANSCRIPT_FINAL_HIDE_MS);
+    }, finalHideMsRef.current);
   }, [clearFinalHide, close]);
 
   const holdFinal = useCallback(
@@ -312,13 +317,17 @@ export function useLiveTranscriptPanel({
     [clearFinalHide, scheduleFinalHide]
   );
 
+  // `notice` says why the text is here; `hideAfterMs` replaces the short final
+  // flash for a transcript this panel is the only place to read.
   const showFinalText = useCallback(
-    (value) => {
+    (value, { notice: finalNotice = "", hideAfterMs = LIVE_TRANSCRIPT_FINAL_HIDE_MS } = {}) => {
       const finalText = typeof value === "string" ? value.trim() : "";
       if (!finalText) return;
       suppressedRef.current = false;
       setManuallyCollapsed(false);
       updateText(finalText, { immediate: true });
+      setNotice(finalNotice);
+      finalHideMsRef.current = hideAfterMs;
       setPhase("final");
       openPanel();
       scheduleFinalHide();
@@ -456,6 +465,7 @@ export function useLiveTranscriptPanel({
     phase,
     entrancePhase,
     manuallyCollapsed,
+    notice,
     openRef,
     requestHeight,
     close,

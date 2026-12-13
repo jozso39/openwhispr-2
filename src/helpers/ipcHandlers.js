@@ -5884,10 +5884,17 @@ class IPCHandlers {
       }
 
       // A raw paste lands exactly as given: no smart space, and no AutoLearn watching edits.
-      const { raw, ...pasteOptions } = options ?? {};
+      const { raw, skipWithoutTextTarget, ...pasteOptions } = options ?? {};
 
       const mainWindow = this.windowManager?.mainWindow;
       const targetPid = this.textEditMonitor?.lastTargetPid || null;
+
+      // Started before the activation below so the two overlap: a dictation
+      // with a text field in focus pastes no later than it did.
+      const noTextTarget =
+        skipWithoutTextTarget === true
+          ? this.clipboardManager.startTextTargetCheck(this.textEditMonitor, targetPid)
+          : null;
 
       // Activating the target by PID is more reliable than hide()'s implicit
       // focus hand-off for Chromium apps like Claude desktop and Brave (#668).
@@ -5943,6 +5950,7 @@ class IPCHandlers {
           webContents: event.sender,
           targetWindow,
           silentAccessibilityCheck: true,
+          ...(noTextTarget ? { noTextTarget } : {}),
         });
       } catch (error) {
         if (error?.code !== "ACCESSIBILITY_PERMISSION_REQUIRED" || error.clipboardCopied !== true) {

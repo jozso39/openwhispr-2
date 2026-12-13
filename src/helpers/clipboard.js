@@ -12,6 +12,11 @@ const { getCosmicActiveAppId } = require("./cosmicToplevel");
 const { PRIVACY_SETTINGS_URL, usesAppControlPicker } = require("./macAppControl");
 const { queryPostEventAccess } = require("./settingsWindowState");
 const { windowsPowerShellEnv } = require("./windowsPowerShell");
+const {
+  decidePasteTarget,
+  readFocusFacts,
+  startPasteTargetCheck,
+} = require("./pasteTargetDecision");
 
 const CACHE_TTL_MS = 30000;
 
@@ -325,6 +330,22 @@ class ClipboardManager {
     const words = normalized.split(/[^a-z0-9]+/);
     return TERMINAL_SIGNATURES.some((term) =>
       term.length > 2 ? normalized.includes(term) : words.includes(term)
+    );
+  }
+
+  /**
+   * macOS: starts checking whether the app with this pid has a text field in
+   * focus (see pasteTargetDecision.js). Returns the function `pasteText` takes
+   * as `noTextTarget`, or null when the check can't run, which pastes.
+   */
+  startTextTargetCheck(textEditMonitor, pid, timeoutMs) {
+    if (process.platform !== "darwin" || !pid) return null;
+    const resolved = textEditMonitor?.resolveBinary?.();
+    if (!resolved) return null;
+    return startPasteTargetCheck(
+      () => readFocusFacts(resolved, pid, timeoutMs),
+      (facts) => decidePasteTarget(facts, { isTerminal: (name) => this.isTerminalSignature(name) }),
+      (verdict) => debugLogger.debug("Paste target check", verdict, "clipboard")
     );
   }
 
@@ -1127,6 +1148,12 @@ class ClipboardManager {
     let originalPrimary = null;
 
     try {
+      if (options.isCancelled?.()) throw pasteCancelledError();
+      // Decided before the clipboard is read or written: a dictation with no
+      // text field to land in leaves the user's clipboard as it was.
+      if (options.noTextTarget && (await options.noTextTarget())) {
+        return { pasted: false, reason: "no-text-target", restoreComplete: Promise.resolve() };
+      }
       if (options.isCancelled?.()) throw pasteCancelledError();
       const shouldRestore = options.restoreClipboard !== false;
       originalClipboard = shouldRestore ? this._saveClipboard() : null;

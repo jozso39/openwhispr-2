@@ -2026,13 +2026,19 @@ declare global {
           allowClipboardFallback?: boolean;
           /** Paste exactly this text: no smart spacing, no AutoLearn. */
           raw?: boolean;
+          /** macOS: don't paste when nothing that takes text has focus (reason "no-text-target"). */
+          skipWithoutTextTarget?: boolean;
         }
       ) => Promise<
         | {
             success: true;
             pasted: boolean;
             reason?:
-              "modifiers-held" | "accessibility-missing" | "wl-copy-missing" | "wl-copy-failed";
+              | "modifiers-held"
+              | "accessibility-missing"
+              | "wl-copy-missing"
+              | "wl-copy-failed"
+              | "no-text-target";
           }
         | {
             success: false;
