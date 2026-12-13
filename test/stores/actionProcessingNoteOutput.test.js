@@ -87,7 +87,8 @@ test("AI Summary generates from meeting or personal material with the detailed t
   const { BUILTIN_ACTIONS, GENERATE_NOTES_KEY, LEGACY_DETAILED_NOTES } =
     await import("../../src/helpers/builtinActions.js");
   const { compileTemplatePrompt } = await import("../../src/helpers/templatePrompts.js");
-  const { store, calls, updates } = await loadStore(t);
+  const { store, calls, updates, vite } = await loadStore(t);
+  const { resolveSummaryLanguage } = await vite.ssrLoadModule("/config/prompts/summaryLanguage.ts");
   const builtin = BUILTIN_ACTIONS.find((action) => action.translationKey === GENERATE_NOTES_KEY);
   const action = {
     ...builtin,
@@ -110,12 +111,16 @@ test("AI Summary generates from meeting or personal material with the detailed t
     );
     await waitFor(() => updates.some((update) => update.noteId === noteId), "summary save");
     assert.equal(calls.at(-1).text, input);
+    // The template, then the output-language line (too little text to tell its
+    // language, dictation on auto: no language named).
     assert.equal(
       calls.at(-1).config.systemPrompt,
       compileTemplatePrompt(
         { ...LEGACY_DETAILED_NOTES, translation_key: LEGACY_DETAILED_NOTES.translationKey },
         { isMeetingNote }
-      )
+      ) +
+        "\n\n" +
+        resolveSummaryLanguage({ material: input, language: "auto" }).instruction
     );
     assert.equal(updates.at(-1).payload.enhancement_template_id, GENERATE_NOTES_KEY);
   }
@@ -209,6 +214,68 @@ test("a truncated summary is still saved rather than discarded", async (t) => {
 
   await waitFor(() => updates.length > 0, "the note to be written");
   assert.notEqual(calls[0].config.requireCompleteOutput, true);
+});
+
+test("editing a Czech summary names Czech, read from the note text it is given", async (t) => {
+  // An action on an existing summary gets no material, only the note text
+  // buildNoteRunInput wrote, with its English section labels.
+  const { store, calls, updates } = await loadStore(t);
+  const noteContent = [
+    "## Current Summary",
+    "## Shrnutí",
+    "- Košík a platby kartou jsou hotové, zbývá dodělat registraci zákazníků a napojení na sklad.",
+    "- Spuštění e-shopu se posouvá z 1. března na 15. března, abychom stihli testování.",
+    "- [ ] Opravit chybu v platbách do pátku — Jana",
+    "",
+    "## My Notes",
+    "Zeptat se Petra na termín napojení skladu.",
+  ].join("\n");
+  const shorten = { id: 2, kind: "action", output: "summary", prompt: "Make it shorter." };
+
+  store.runBackgroundAction(
+    10,
+    noteContent,
+    "hash",
+    shorten,
+    { modelId: "gpt-4.1", isCloudMode: true, isMeetingNote: true, fromSummary: true },
+    LABELS
+  );
+
+  await waitFor(() => updates.length > 0, "the note to be written");
+  assert.match(
+    calls[0].config.systemPrompt,
+    /\n\nJAZYK VÝSTUPU: [^\n]*Podklady jsou v jazyce: čeština\./
+  );
+});
+
+test("checkbox lines a model bent are saved as plain task lines", async (t) => {
+  const { store, updates } = await loadStore(t);
+  globalThis.__processTextResult = [
+    "## Akční body",
+    "*   `- [ ] Opravit chybu v platbách — Jana`",
+    "*   - [ ] Napojit sklad — Petr",
+    "*   [- ] Připravit kampaň — Tomáš",
+  ].join("\n");
+
+  store.runBackgroundAction(
+    9,
+    "some notes",
+    "hash",
+    ACTION,
+    { modelId: "gpt-4.1", isCloudMode: true, isMeetingNote: true },
+    LABELS
+  );
+
+  await waitFor(() => updates.length > 0, "the note to be written");
+  assert.equal(
+    updates[0].payload.enhanced_content,
+    [
+      "## Akční body",
+      "- [ ] Opravit chybu v platbách — Jana",
+      "- [ ] Napojit sklad — Petr",
+      "- [ ] Připravit kampaň — Tomáš",
+    ].join("\n")
+  );
 });
 
 test("a blank result is reported as an error and never saved as the enhanced note", async (t) => {
@@ -590,7 +657,10 @@ test("a summary action on a note without a summary writes one from the transcrip
   );
 
   await waitFor(() => updates.length > 0, "the note to be written");
-  assert.match(calls[0].config.systemPrompt, /no AI summary yet[\s\S]*Add supported detail\.$/);
+  assert.match(
+    calls[0].config.systemPrompt,
+    /no AI summary yet[\s\S]*Add supported detail\.\n\nOUTPUT LANGUAGE: [^\n]*$/
+  );
   assert.equal(calls[0].text, "## Meeting Transcript\nAlice: we ship Friday.");
   assert.equal(calls[0].config.requireCompleteOutput, undefined, "nothing to lose yet");
   assert.deepEqual(Object.keys(updates[0].payload), [
