@@ -3,7 +3,7 @@ const path = require("node:path");
 const { verifyEnvelope, MAX_ENVELOPE_BYTES } = require("../models/registryEnvelope.cjs");
 const { validateManifest, acceptCatalog } = require("../models/registrySchema.cjs");
 
-// OpenWispr 2 is a hard fork: it never reads upstream OpenWhispr's published catalog.
+// JožinWispr is a hard fork: it never reads upstream OpenWhispr's published catalog.
 // The bundled catalog is used unless the user turns Model list updates on, and then
 // the list comes from this fork's own model-registry-published branch.
 const REGISTRY_URL =

@@ -84,7 +84,7 @@ function githubReconnectResult(): ToolResult {
 // 1,000 each), so this one may be there after all: an install link would
 // send the user to fix what may not be broken.
 const REPO_UNLISTED_GUIDANCE =
-  "OpenWhispr couldn't read every repository the GitHub App is on, so it may be installed there after all. Ask the user to check the repository name.";
+  "JožinWispr couldn't read every repository the GitHub App is on, so it may be installed there after all. Ask the user to check the repository name.";
 
 const REPOSITORY_GUIDANCE: Readonly<Record<string, string>> = {
   no_repositories:

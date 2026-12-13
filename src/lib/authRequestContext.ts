@@ -288,7 +288,7 @@ export async function authContextFetch(
 ): Promise<Response> {
   await assertAuthRequestCurrent(init);
   // With no stored credential the server can only answer "no session", since cookies are
-  // never sent. OpenWispr 2 answers that itself, so a signed-out app never contacts the
+  // never sent. JožinWispr answers that itself, so a signed-out app never contacts the
   // sign-in server on its own; a sign-in stores a token, and the next check asks.
   if (isGetSessionRequest((init ?? {}) as AuthRequest) && !requestAuthorization(init)) {
     return new Response("null", {

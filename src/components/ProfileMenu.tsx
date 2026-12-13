@@ -25,7 +25,7 @@ interface ProfileMenuProps {
   onSignOut: () => void;
 }
 
-/** Upstream's signed-out "Sign in" button in the top bar; off in OpenWispr 2. */
+/** Upstream's signed-out "Sign in" button in the top bar; off in JožinWispr. */
 export const SIGNED_OUT_PROFILE_BUTTON = false;
 
 export default function ProfileMenu({
@@ -42,7 +42,7 @@ export default function ProfileMenu({
   // flashing Sign in.
   if (!isLoaded) return <span aria-hidden="true" className="h-8 w-8 shrink-0" />;
 
-  // OpenWispr 2 asks no one to sign in from the main window: signed out, the slot is
+  // JožinWispr asks no one to sign in from the main window: signed out, the slot is
   // empty, and sign-in stays in Settings → Account.
   if (!isSignedIn || !user) {
     if (!SIGNED_OUT_PROFILE_BUTTON) return null;
