@@ -87,8 +87,11 @@ export const DICTATION_GATE = Object.freeze({
   // past it. So the cue is left in, as when there is no mark, when the match or
   // the CUE_OTHER_SOUND_FRAMES after it hold another sound (what the cue's
   // notes leave unexplained, high-passed as above) within CUE_OTHER_SOUND_DB of
-  // the cue's own notes at their loudest. Measured on the app's captures: the
-  // cue alone reached -6.3 dB, a cough over it -5.2 dB, a quiet word 2.2 dB.
+  // the cue's own notes at their loudest. An impulse frame is not such a sound:
+  // a key click beside the cue would otherwise keep it in. Its decay frame
+  // still counts, since a word's first consonant can read as an impulse.
+  // Measured on the app's captures: the cue alone reached -6.3 dB, a cough
+  // over it -5.2 dB, a quiet word 2.2 dB.
   CUE_NOTE_MS: 90,
   CUE_GAP_MS: 25,
   CUE_WINDOW_BEFORE_MS: 50,
@@ -275,13 +278,14 @@ function cueOnlyFrames(samples, span) {
   for (let frame = last + 1; frame <= last + DICTATION_GATE.CUE_OTHER_SOUND_FRAMES; frame += 1) {
     if (frame < energies.length) checked.push(frame);
   }
+  const { impulses } = frameLevels(samples, 0);
   let cueLevel = 0;
   let otherLevel = 0;
   const unexplained = new Map();
   for (const frame of checked) {
     const share = Math.min(1, cueToneShares(filtered, frame * size, windowed, tables).startCue);
     unexplained.set(frame, energies[frame] * (1 - share));
-    otherLevel = Math.max(otherLevel, energies[frame] * (1 - share));
+    if (!impulses[frame]) otherLevel = Math.max(otherLevel, energies[frame] * (1 - share));
     if (inSpan.includes(frame)) cueLevel = Math.max(cueLevel, energies[frame] * share);
   }
   if (otherLevel > cueLevel * 10 ** (DICTATION_GATE.CUE_OTHER_SOUND_DB / 10)) return [];
@@ -355,9 +359,9 @@ export function findStartCueFrames(samples, startCueMs) {
   return cueOnlyFrames(samples, span);
 }
 
-// Each frame's peak (scaled to [0, 1]) and whether it is an impulse or the
-// decay just after one (see IMPULSE_SHARE).
-function frameLevels(samples) {
+// Each frame's peak (scaled to [0, 1]) and whether it is an impulse or one
+// of the tailFrames of decay just after one (see IMPULSE_SHARE).
+function frameLevels(samples, tailFrames = DICTATION_GATE.IMPULSE_TAIL_FRAMES) {
   const size = DICTATION_GATE.FRAME_SAMPLES;
   const width = (DICTATION_GATE.IMPULSE_MS / 1000) * DICTATION_GATE.SAMPLE_RATE;
   const peaks = [];
@@ -378,7 +382,7 @@ function frameLevels(samples) {
     peaks.push(peak);
     impulses.push(total > 0 && loudest / total >= DICTATION_GATE.IMPULSE_SHARE);
   }
-  const tail = DICTATION_GATE.IMPULSE_TAIL_FRAMES;
+  const tail = tailFrames;
   return {
     peaks,
     impulses: impulses.map((_, frame) =>

@@ -269,6 +269,58 @@ test("cue notes are found and left out of detection; other sound is not", async 
   assert.deepEqual(findCueFrames(noise), [false, false, false, false]);
 });
 
+test("the start cue is left in when another sound stands beside it, not for a click", async () => {
+  const { findStartCueFrames, DICTATION_GATE } = await loadGate();
+  const rate = DICTATION_GATE.SAMPLE_RATE;
+  const at = (ms) => Math.round((ms / 1000) * rate);
+  let state = 7;
+  const noise = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return (state / 4294967296) * 2 - 1;
+  };
+  // 1.2 s of room noise with the start cue at 150 ms: two 90 ms notes, 25 ms
+  // apart, marked 50 ms before it plays.
+  const build = (extra) => {
+    const pcm = new Float64Array(at(1200)).map(() => noise() * 30);
+    DICTATION_GATE.CUE_NOTES[0].forEach((frequency, k) => {
+      const start = at(150 + k * 115);
+      for (let i = 0; i < at(90); i += 1) {
+        const envelope = Math.min(1, i / at(15)) * Math.exp((-3 * i) / at(90));
+        pcm[start + i] += 1500 * envelope * Math.sin((2 * Math.PI * frequency * i) / rate);
+      }
+    });
+    extra(pcm);
+    return Int16Array.from(pcm, (v) => Math.max(-32768, Math.min(32767, Math.round(v))));
+  };
+  const cueEnd = at(150 + 115 + 90);
+
+  assert.ok(
+    findStartCueFrames(
+      build(() => {}),
+      100
+    ).length > 0,
+    "the cue alone is skipped"
+  );
+
+  // A word right after the cue: 120 ms of voiced sound about as loud as the cue.
+  const word = build((pcm) => {
+    for (let i = 0; i < at(120); i += 1) {
+      const t = i / rate;
+      pcm[cueEnd + i] +=
+        1200 *
+        Math.sin(Math.PI * (i / at(120))) *
+        (Math.sin(2 * Math.PI * 180 * t) + 0.6 * Math.sin(2 * Math.PI * 900 * t) + 0.3 * noise());
+    }
+  });
+  assert.deepEqual(findStartCueFrames(word, 100), [], "a word beside the cue keeps it in");
+
+  // A key click there instead: a loud 3 ms burst.
+  const click = build((pcm) => {
+    for (let i = 0; i < at(3); i += 1) pcm[cueEnd + at(10) + i] += 6000 * noise();
+  });
+  assert.ok(findStartCueFrames(click, 100).length > 0, "a click beside the cue does not");
+});
+
 test("stops reading once finished speech decides the recording", async () => {
   const { measureDictationSpeech, DICTATION_GATE } = await loadGate();
   let calls = 0;
