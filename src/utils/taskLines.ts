@@ -6,8 +6,9 @@
 // the plain form before the summary is saved. Lines inside code fences stay.
 
 const FENCE = /^\s*(```|~~~)/;
-// `*   \`- [ ] Action — Owner\``: the item quoted as code, with or without a bullet.
-const QUOTED_TASK = /^(\s*)(?:[-*+]\s+)?`\s*[-*+]\s*\[([ xX])\]\s+([^`]*?)\s*`\s*$/;
+// `*   \`- [ ] Action — Owner\` (by Friday)`: the item quoted as code, with or
+// without a bullet, and sometimes with more text after the closing backtick.
+const QUOTED_TASK = /^(\s*)(?:[-*+]\s+)?`\s*[-*+]\s*\[([ xX])\]\s+([^`]*?)\s*`(.*)$/;
 // `*   - [ ] Action`: a second bullet in front of the checkbox.
 const DOUBLE_BULLET_TASK = /^(\s*)[-*+]\s+[-*+]\s+\[([ xX])\]\s+/;
 // `*   [- ] Action` or `* [-] Action`: the dash inside the brackets.
@@ -15,7 +16,7 @@ const DASH_IN_BOX_TASK = /^(\s*)[-*+]\s+\[\s*-\s*\]\s+/;
 
 function normalizeLine(line: string): string {
   const quoted = line.match(QUOTED_TASK);
-  if (quoted) return `${quoted[1]}- [${quoted[2]}] ${quoted[3]}`;
+  if (quoted) return `${quoted[1]}- [${quoted[2]}] ${quoted[3]}${quoted[4].trimEnd()}`;
   return line
     .replace(DOUBLE_BULLET_TASK, (_, indent: string, mark: string) => `${indent}- [${mark}] `)
     .replace(DASH_IN_BOX_TASK, (_, indent: string) => `${indent}- [ ] `);

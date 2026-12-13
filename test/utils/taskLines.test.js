@@ -22,6 +22,11 @@ for (const [label, line, expected] of [
     "`- [ ] Send the proposal — Alice`",
     "- [ ] Send the proposal — Alice",
   ],
+  [
+    "backticks followed by more text",
+    "*   `- [ ] Doplniť napojenie na sklad — Peter` (do budúcej stredy)",
+    "- [ ] Doplniť napojenie na sklad — Peter (do budúcej stredy)",
+  ],
   ["a done item under a second bullet", "- * [x] Hotovo — Petr", "- [x] Hotovo — Petr"],
   ["an indented item", "  *   - [ ] Sub-task", "  - [ ] Sub-task"],
 ]) {

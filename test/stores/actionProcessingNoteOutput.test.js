@@ -216,6 +216,38 @@ test("a truncated summary is still saved rather than discarded", async (t) => {
   assert.notEqual(calls[0].config.requireCompleteOutput, true);
 });
 
+test("editing a Czech summary names Czech, read from the note text it is given", async (t) => {
+  // An action on an existing summary gets no material, only the note text
+  // buildNoteRunInput wrote, with its English section labels.
+  const { store, calls, updates } = await loadStore(t);
+  const noteContent = [
+    "## Current Summary",
+    "## Shrnutí",
+    "- Košík a platby kartou jsou hotové, zbývá dodělat registraci zákazníků a napojení na sklad.",
+    "- Spuštění e-shopu se posouvá z 1. března na 15. března, abychom stihli testování.",
+    "- [ ] Opravit chybu v platbách do pátku — Jana",
+    "",
+    "## My Notes",
+    "Zeptat se Petra na termín napojení skladu.",
+  ].join("\n");
+  const shorten = { id: 2, kind: "action", output: "summary", prompt: "Make it shorter." };
+
+  store.runBackgroundAction(
+    10,
+    noteContent,
+    "hash",
+    shorten,
+    { modelId: "gpt-4.1", isCloudMode: true, isMeetingNote: true, fromSummary: true },
+    LABELS
+  );
+
+  await waitFor(() => updates.length > 0, "the note to be written");
+  assert.match(
+    calls[0].config.systemPrompt,
+    /\n\nJAZYK VÝSTUPU: [^\n]*Podklady jsou v jazyce: čeština\./
+  );
+});
+
 test("checkbox lines a model bent are saved as plain task lines", async (t) => {
   const { store, updates } = await loadStore(t);
   globalThis.__processTextResult = [
