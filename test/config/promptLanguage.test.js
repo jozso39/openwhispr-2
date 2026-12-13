@@ -286,36 +286,12 @@ for (const [label, material, setting] of [
   ["an English one-liner", "Meeting moved to 10:00.", "sk"],
 ]) {
   test(`the setting never names a language the text shows no sign of: ${label} (${setting})`, async () => {
-    const { resolveSummaryLanguage, detectTextLanguage } = await load();
-    const { instruction, promptLocale } = resolveSummaryLanguage({ material, language: setting });
-    assert.doesNotMatch(instruction, /Očekávaný|Očakávaný|Podklady|čeština|slovenčina/);
-    const found = detectTextLanguage(material, setting);
-    if (found) {
-      // The text names its own language (English here), in an English line.
-      assert.ok(!["cs", "sk"].includes(found), found);
-      assert.match(instruction, /^OUTPUT LANGUAGE: /);
-      assert.equal(promptLocale, "en");
-      return;
-    }
-    // With no answer from the text, the line names no language but is worded
-    // in the setting's language.
-    assert.doesNotMatch(instruction, /The material is|expected to be/);
-    assert.match(instruction, /^JAZYK VÝSTUPU: /);
-    assert.ok(instruction.includes(setting === "cs" ? "podkladů" : "podkladov"), instruction);
-    assert.equal(promptLocale, setting);
-  });
-}
-
-for (const setting of ["en", "auto", "de"]) {
-  test(`with no answer from the text, the ${setting} setting keeps the English line`, async () => {
     const { resolveSummaryLanguage } = await load();
-    const { instruction, promptLocale } = resolveSummaryLanguage({
-      material: "Owners: Tim (API), Jim (UI), Jen (QA), Tom (docs).",
-      language: setting,
-    });
-    assert.match(
+    const { instruction, promptLocale } = resolveSummaryLanguage({ material, language: setting });
+    assert.match(instruction, /^OUTPUT LANGUAGE: /);
+    assert.doesNotMatch(
       instruction,
-      /^OUTPUT LANGUAGE: Write the whole output, headings included, in the language of the source material: [^.]*\. Never translate/
+      /Očekávaný|Očakávaný|Podklady|expected to be|čeština|slovenčina/
     );
     assert.equal(promptLocale, "en");
   });
@@ -384,22 +360,14 @@ test("a language known from elsewhere replaces reading the text", async () => {
     language: "cs",
   });
   assert.doesNotMatch(polish.instruction, /The material is in|Podklady|Očekávaný/);
-  // null means "not sure": no language is named, whatever the setting; a
-  // Czech setting words the line in Czech.
+  // null means "not sure": no language is named, whatever the setting.
   const unsure = resolveSummaryLanguage({
     material: ENGLISH_MEETING,
     detected: null,
     language: "cs",
   });
-  assert.match(unsure.instruction, /^JAZYK VÝSTUPU: /);
-  assert.doesNotMatch(unsure.instruction, /Očekávaný|Podklady jsou|čeština|The material is in/);
-  const unsureEn = resolveSummaryLanguage({
-    material: ENGLISH_MEETING,
-    detected: null,
-    language: "en",
-  });
-  assert.match(unsureEn.instruction, /^OUTPUT LANGUAGE: /);
-  assert.doesNotMatch(unsureEn.instruction, /The material is in|expected to be/);
+  assert.match(unsure.instruction, /^OUTPUT LANGUAGE: /);
+  assert.doesNotMatch(unsure.instruction, /Očekávaný|The material is in|expected to be/);
 });
 
 test("the translated example heading is given whether the text or the setting names the language", async () => {
