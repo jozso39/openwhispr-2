@@ -415,10 +415,14 @@ export function BrandMark({ className = "" }: { className?: string }) {
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <circle cx="512" cy="512" r="314" stroke="currentColor" strokeWidth="74" />
-      <path d="M512 383V641" stroke="currentColor" strokeWidth="74" strokeLinecap="round" />
-      <path d="M627 457V568" stroke="currentColor" strokeWidth="74" strokeLinecap="round" />
-      <path d="M397 457V568" stroke="currentColor" strokeWidth="74" strokeLinecap="round" />
+      <g stroke="currentColor" strokeWidth="77" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M425 146 L512 211 L599 146" />
+        <path d="M276 593V693" />
+        <path d="M394 519V767" />
+        <path d="M512 407V879" />
+        <path d="M630 519V767" />
+        <path d="M748 593V693" />
+      </g>
     </svg>
   );
 }
