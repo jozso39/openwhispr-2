@@ -252,9 +252,13 @@ export const ACCOUNT_STEP_SKIPPED_BY_DEFAULT = true;
  */
 export const GUESTS_SET_UP_LOCALLY = true;
 
-/** The setup mode a session takes once it becomes a guest's. */
+/**
+ * The setup mode a session takes once it becomes a guest's. A guest can't use Cloud,
+ * so one who asked for it and then went on without an account is set up locally.
+ */
 export function guestSetupMode(setupMode: OnboardingSetupMode): OnboardingSetupMode {
-  return setupMode ?? (GUESTS_SET_UP_LOCALLY ? "local" : null);
+  if (!GUESTS_SET_UP_LOCALLY) return setupMode;
+  return setupMode === null || setupMode === "cloud" ? "local" : setupMode;
 }
 
 export function skipsAccountStep({

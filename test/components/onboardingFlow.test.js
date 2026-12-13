@@ -137,7 +137,13 @@ test("a guest session takes the local setup mode, an account session keeps its o
   const { guestSetupMode } = await load();
   assert.equal(guestSetupMode(null), "local");
   assert.equal(guestSetupMode("byok"), "byok");
-  assert.equal(guestSetupMode("cloud"), "cloud");
+  // Asked for Cloud, then went on without an account: a guest can't use Cloud.
+  assert.equal(guestSetupMode("cloud"), "local");
+  const { getOnboardingRoute } = await load();
+  assert.equal(
+    getOnboardingRoute({ authPath: "guest", setupMode: "cloud", agentAllowed: true }).at(-1),
+    "local-setup"
+  );
 });
 
 test("a fresh install skips the account step as a guest unless policy or Cloud asks for it", async () => {

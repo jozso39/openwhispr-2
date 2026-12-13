@@ -1044,6 +1044,8 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   const renderStep = () => {
     switch (currentStepId) {
       case "auth":
+        // Skipped as a guest (the effect above moves on): never paint the sign-in screen.
+        if (skipAccountStep) return null;
         return (
           <div className="min-h-full w-full">
             <CompactAuthenticationFlow
