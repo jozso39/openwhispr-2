@@ -122,12 +122,15 @@ test(
     const session = await ort.InferenceSession.create(modelPath);
     const createRunner = createSileroRunnerFactory(ort, session);
 
+    // Cues are on by default, so the app marks the start cue in every
+    // recording, at its start (startCueMs 0): the gate looks for the cue there.
+    const measure = (samples) => measureDictationSpeech(samples, createRunner, { startCueMs: 0 });
     const rows = [];
     for (const set of SETS) {
       for (const expected of ["ignore", "pass"]) {
         for (const file of listAudio(path.join(set.dir, expected))) {
           const samples = readPcm16(file);
-          const measured = await measureDictationSpeech(samples, createRunner);
+          const measured = await measure(samples);
           const decision = decideDictationGate(measured);
           const got = decision.ignore ? "ignore" : "pass";
           rows.push({
@@ -144,7 +147,7 @@ test(
             enforced: set.enforced,
           });
           // Same audio, same decision.
-          const again = decideDictationGate(await measureDictationSpeech(samples, createRunner));
+          const again = decideDictationGate(await measure(samples));
           assert.deepEqual(again, decision, `${file} decided differently on a second run`);
         }
       }
@@ -247,8 +250,12 @@ test(
       ort,
       await ort.InferenceSession.create(modelPath)
     );
-    const decide = async (track) =>
-      decideDictationGate(await measureDictationSpeech(toPcm16(track), createRunner));
+    // startCueMs: where the hook marked the cue, 50 ms before it reaches the
+    // microphone.
+    const decide = async (track, startCueMs) =>
+      decideDictationGate(
+        await measureDictationSpeech(toPcm16(track), createRunner, { startCueMs })
+      );
 
     const heardAsSpeech = [];
     let cues = 0;
@@ -262,7 +269,7 @@ test(
               seconds(at)
             );
             if (withStop) addAt(track, cue([587.33, 440], peakDb, drive), seconds(1.7));
-            const decision = await decide(track);
+            const decision = await decide(track, at * 1000 - 50);
             cues += 1;
             if (!decision.ignore) {
               heardAsSpeech.push(
@@ -287,8 +294,9 @@ test(
       for (const peakDb of [-30, -12]) {
         for (const lead of [-0.15, 0, 0.1, 0.25, 0.4]) {
           const sound = cue([523.25, 659.25], peakDb, 0);
-          const track = addAt(Float32Array.from(voice), sound, seconds(0.4 - lead) - sound.length);
-          const decision = await decide(track);
+          const at = seconds(0.4 - lead) - sound.length;
+          const track = addAt(Float32Array.from(voice), sound, at);
+          const decision = await decide(track, (at / RATE) * 1000 - 50);
           words += 1;
           if (decision.ignore) lost.push(`${word}, ${peakDb} dB, cue ending ${lead} s before`);
         }
@@ -301,5 +309,62 @@ test(
     );
     assert.deepEqual(heardAsSpeech, []);
     assert.deepEqual(lost, []);
+  }
+);
+
+// The tester's two must-fix cases, rebuilt from the committed espeak-ng words
+// and synthetic sound (test/helpers/harness/dictationGateBattery.js): quiet
+// speech between the hotkey's loud clicks, which once set the level the gain
+// raised from; and the start cue at a low speaker volume over a room's rumble,
+// with the short presses a 250 ms minimum lets through to the detector.
+test(
+  "quiet speech beside loud clicks passes; a quiet cue over rumble and short presses do not",
+  { skip: modelPath ? false : "silero_vad.onnx not found (see the comment at the top)" },
+  async () => {
+    const battery = require("./harness/dictationGateBattery.js");
+    const ort = require("onnxruntime-node");
+    const { createSileroRunnerFactory } = require("../../src/helpers/sileroVadRunner.js");
+    const { measureDictationSpeech, decideDictationGate } =
+      await import("../../src/helpers/localSpeechGate.js");
+    const createRunner = createSileroRunnerFactory(
+      ort,
+      await ort.InferenceSession.create(modelPath)
+    );
+    const decide = async (track, startCueMs = 0) =>
+      decideDictationGate(
+        await measureDictationSpeech(battery.toPcm16(track), createRunner, { startCueMs })
+      );
+
+    const lost = [];
+    // Plain words: the fixtures already recorded next to a cue or a click would
+    // be scaled by that sound's peak, not the word's.
+    const words = listAudio(path.join(FIXTURES, "silence", "pass")).filter((file) =>
+      /^word-(?!.*(cue|click))/.test(path.basename(file))
+    );
+    let seed = 1;
+    for (const file of words) {
+      const voice = Float32Array.from(readPcm16(file), (v) => v / 32768);
+      for (const condition of ["quiet-35dB+hotkey-clicks-6dB", "quiet-35dB+hotkey-clicks-20dB"]) {
+        seed += 1;
+        const { track } = battery.CONDITIONS[condition](voice, seed);
+        if ((await decide(track)).ignore) lost.push(`${path.basename(file)}, ${condition}`);
+      }
+    }
+
+    const heard = [];
+    const silent = battery
+      .nonSpeech()
+      .filter(({ id }) => id.startsWith("cue-quiet-") || id.startsWith("short-"));
+    for (const { id, track, startCueMs } of silent) {
+      const decision = await decide(track, startCueMs);
+      if (!decision.ignore) heard.push(`${id} (${decision.speechMs} ms)`);
+    }
+
+    console.log(
+      `Quiet words lost beside clicks: ${lost.length} of ${words.length * 2}. ` +
+        `Quiet cues and short presses heard as speech: ${heard.length} of ${silent.length}.`
+    );
+    assert.deepEqual(lost, []);
+    assert.deepEqual(heard, []);
   }
 );

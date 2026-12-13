@@ -516,7 +516,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
 
   // Dictation speech gate (Silero VAD in the main process)
   warmDictationSpeechDetector: () => ipcRenderer.invoke("warm-dictation-speech-detector"),
-  measureDictationSpeech: (pcm) => ipcRenderer.invoke("measure-dictation-speech", pcm),
+  measureDictationSpeech: (pcm, options) =>
+    ipcRenderer.invoke("measure-dictation-speech", pcm, options),
 
   // Local Whisper functions (whisper.cpp)
   transcribeLocalWhisper: (audioBlob, options) =>

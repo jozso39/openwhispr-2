@@ -101,7 +101,7 @@ class DictationSpeechDetector {
 
   // 16 kHz mono PCM16 in, the gate's measurement out; `{ error }` whenever it
   // cannot measure, so the recording goes through.
-  measure(pcm) {
+  measure(pcm, options = {}) {
     const pcmBuffer =
       pcm instanceof ArrayBuffer
         ? pcm
@@ -117,7 +117,11 @@ class DictationSpeechDetector {
         const startedAt = Date.now();
         await this._ensureLoaded(modelPath);
         const loadedAt = Date.now();
-        const result = await onnxWorkerClient.request("vad.measure", { samplesBuffer: pcmBuffer });
+        const startCueMs = Number.isFinite(options?.startCueMs) ? options.startCueMs : null;
+        const result = await onnxWorkerClient.request("vad.measure", {
+          samplesBuffer: pcmBuffer,
+          startCueMs,
+        });
         return { ...result, loadMs: loadedAt - startedAt, measureMs: Date.now() - loadedAt };
       } catch (error) {
         debugLogger.warn("Dictation speech detector failed", { error: error?.message }, "audio");

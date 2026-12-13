@@ -284,10 +284,10 @@ async function vadLoad({ modelPath }) {
   return { ok: true };
 }
 
-async function vadMeasure({ samplesBuffer }) {
+async function vadMeasure({ samplesBuffer, startCueMs = null }) {
   if (!vadSession) throw new Error("vad session not loaded");
   const { measureDictationSpeech } = require("../helpers/localSpeechGate.js");
-  return measureDictationSpeech(new Int16Array(samplesBuffer), vadRunnerFactory);
+  return measureDictationSpeech(new Int16Array(samplesBuffer), vadRunnerFactory, { startCueMs });
 }
 
 async function vadUnload() {

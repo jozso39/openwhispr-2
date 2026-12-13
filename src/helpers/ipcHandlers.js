@@ -6091,8 +6091,8 @@ class IPCHandlers {
     ipcMain.handle("warm-dictation-speech-detector", () =>
       require("./dictationSpeechDetector").warm()
     );
-    ipcMain.handle("measure-dictation-speech", (_event, pcm) =>
-      require("./dictationSpeechDetector").measure(pcm)
+    ipcMain.handle("measure-dictation-speech", (_event, pcm, options) =>
+      require("./dictationSpeechDetector").measure(pcm, options)
     );
 
     handleProduct("transcribe-local-whisper", async (_event, audioBlob, options = {}) => {

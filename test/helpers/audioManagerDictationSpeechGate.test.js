@@ -122,8 +122,8 @@ test("a recording without speech reaches no model, ends ignored and keeps its au
     rule: "too_little_speech",
     durationMs: 2000,
     speechMs: 0,
-    minRecordingMs: 400,
-    minSpeechMs: 250,
+    minRecordingMs: 250,
+    minSpeechMs: 224,
   });
   assert.deepEqual(calls.audio, [
     { id: 1, bytes: RECORDING.size, durationMs: 2000, provider: null, model: null },
@@ -159,7 +159,7 @@ test("a tap of the hotkey is ignored without running the detector", async (t) =>
     measure: () => assert.fail("too short to measure"),
   });
 
-  await manager.processAudio(RECORDING, { durationSeconds: 0.3, speechGatePcm: pcm(0.3) });
+  await manager.processAudio(RECORDING, { durationSeconds: 0.2, speechGatePcm: pcm(0.2) });
   await settledSaves(calls, 1);
 
   assert.deepEqual(calls.measured, []);
@@ -167,10 +167,10 @@ test("a tap of the hotkey is ignored without running the detector", async (t) =>
   assert.deepEqual(calls.completed, [{ success: true, text: "", ignored: true }]);
   assert.deepEqual(JSON.parse(calls.rows[0].errorMessage), {
     rule: "too_short",
-    durationMs: 300,
+    durationMs: 200,
     speechMs: null,
-    minRecordingMs: 400,
-    minSpeechMs: 250,
+    minRecordingMs: 250,
+    minSpeechMs: 224,
   });
 });
 
@@ -235,4 +235,84 @@ test("a recording without PCM is not judged by the speech gate", async (t) => {
   await manager.processAudio(RECORDING, { durationSeconds: 2 });
 
   assert.equal(calls.transcribed, 1);
+});
+
+// Without the model the energy gate still skips a silent recording; that ends
+// as quietly as the speech gate's own ignore and keeps the audio.
+test("without the detector, a recording the energy gate skips ends quietly and is kept", async (t) => {
+  const { manager, calls } = await setup(t, { settings: { ...LOCAL_WHISPER, ...KEEP_AUDIO } });
+  manager._localSpeechGateState = {
+    windowCount: 40,
+    peakRms: 0.0005,
+    peakAmplitude: 0.002,
+    speechWindowCount: 0,
+    maxConsecutiveSpeechWindows: 0,
+  };
+
+  await manager.processAudio(RECORDING, { durationSeconds: 2, speechGatePcm: pcm(2) });
+  await settledSaves(calls, 1);
+
+  assert.equal(calls.transcribed, 0);
+  assert.deepEqual(calls.completed, [{ success: true, text: "", ignored: true }]);
+  assert.equal(calls.noAudio, 0);
+  assert.equal(calls.rows.length, 1);
+  assert.equal(calls.rows[0].status, "discarded");
+  assert.equal(JSON.parse(calls.rows[0].errorMessage).rule, "energy_silence");
+});
+
+// A speech model that writes nothing ends like the gate's ignore: no pill, and
+// the recording is kept with the ignored dictations.
+test("a recording the model transcribes to nothing ends quietly and is kept", async (t) => {
+  const { manager, calls } = await setup(t, {
+    settings: { ...LOCAL_WHISPER, ...KEEP_AUDIO },
+    measure: () => ({ durationMs: 2000, speechMs: 640, segments: 1, gain: 1 }),
+  });
+  manager.processWithLocalWhisper = async () => {
+    calls.transcribed += 1;
+    return { success: true, text: "  ", source: "local" };
+  };
+
+  await manager.processAudio(RECORDING, { durationSeconds: 2, speechGatePcm: pcm(2) });
+  await settledSaves(calls, 1);
+
+  assert.equal(calls.transcribed, 1);
+  assert.deepEqual(calls.completed, [{ success: true, text: "", ignored: true }]);
+  assert.equal(calls.rows.length, 1);
+  assert.deepEqual(JSON.parse(calls.rows[0].errorMessage), {
+    rule: "empty_transcript",
+    durationMs: 2000,
+    speechMs: 640,
+    minRecordingMs: 250,
+    minSpeechMs: 224,
+  });
+});
+
+// The hook marks the start cue as it plays it; the gate is told where in the
+// PCM copy that was, and only while cues are on.
+test("the start cue's place in the PCM copy reaches the detector", async (t) => {
+  for (const [audioCuesEnabled, expected] of [
+    [true, [{ startCueMs: 500 }]],
+    [false, [{}]],
+  ]) {
+    const options = [];
+    const { manager } = await setup(t, {
+      settings: { ...LOCAL_WHISPER, audioCuesEnabled },
+      measure: () => ({ durationMs: 2000, speechMs: 640, segments: 1, gain: 1 }),
+    });
+    const measure = globalThis.window.electronAPI.measureDictationSpeech;
+    globalThis.window.electronAPI.measureDictationSpeech = async (buffer, opts) => {
+      options.push(opts);
+      return measure(buffer);
+    };
+    manager._batchPcmTap = { capturedSamples: 8000 };
+    manager.markStartCue();
+    manager._batchPcmTap = null;
+
+    const startCueMs = manager._takeStartCueMs();
+    await manager._checkDictationSpeech(pcm(2), startCueMs);
+
+    assert.deepEqual(options, expected, `audioCuesEnabled ${audioCuesEnabled}`);
+    // Taken once: the next dictation starts without a mark.
+    assert.equal(manager._takeStartCueMs(), null);
+  }
 });

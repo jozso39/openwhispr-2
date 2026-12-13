@@ -2797,7 +2797,10 @@ declare global {
         loadMs?: number;
         error?: string;
       }>;
-      measureDictationSpeech?: (pcm: ArrayBuffer) => Promise<{
+      measureDictationSpeech?: (
+        pcm: ArrayBuffer,
+        options?: { startCueMs?: number }
+      ) => Promise<{
         durationMs?: number;
         speechMs?: number | null;
         segments?: number;

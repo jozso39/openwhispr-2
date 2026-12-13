@@ -64,6 +64,11 @@ export class PcmTap {
     this._chunks.push(chunk);
   }
 
+  // Samples captured so far: where in the copy something heard now lands.
+  get capturedSamples() {
+    return this._samples;
+  }
+
   // Feeds the recorder's stream, or moves the tap onto a replacement mic.
   attach(stream) {
     this._source?.disconnect();

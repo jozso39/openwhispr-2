@@ -907,6 +907,17 @@ function notifyUsageChanged() {
   });
 }
 
+// A finished dictation with no text, which the hook would answer with the
+// "didn't catch that" pill.
+const isEmptyDictationResult = (result) =>
+  Boolean(result?.success) && !(typeof result.text === "string" && result.text.trim());
+
+// A speech model that found nothing ends quietly, like a dictation the gate
+// ignored. A transcript dropped as an echo of the dictionary prompt does not:
+// the gate had heard speech in it, so it keeps its pill and its failed row for a
+// retry (#1547).
+const endsQuietly = (outcome, error) => outcome.noAudio && error?.code !== DICTIONARY_ECHO_CODE;
+
 class AudioManager {
   constructor() {
     this.mediaRecorder = null;
@@ -2019,6 +2030,7 @@ class AudioManager {
       // or the one built before the mic opened. A tap started now would miss
       // the opening, so an unusable pre-roll leaves the WebM path in charge.
       this._batchPcmTap = preRoll ? prepared.pcmTap : freshTap;
+      this._startCueMs = null;
       this._recordingSpool = this._startRecordingSpool();
       this.createBatchRecorder(micStream, preRoll);
       freshTap?.attach(micStream);
@@ -2209,6 +2221,7 @@ class AudioManager {
       showCleanup: this.shouldShowPreviewCleanupState(),
     });
     // A tap without the flag predates it and decodes locally.
+    const startCueMs = this._takeStartCueMs();
     const tapDecodesLocally = this._batchPcmTap?.decodesLocally !== false;
     const rawWavPromise = this._batchPcmTap?.stop();
     this._batchPcmTap = null;
@@ -2316,7 +2329,7 @@ class AudioManager {
         ...(previewStop?.streamed ? { streamedText: previewStop.text } : {}),
         ...(isTranscriptionPolicyRefusal(previewStop) ? { localPolicyRefusal: previewStop } : {}),
         ...(rawWav ? { rawWav } : {}),
-        ...(speechGatePcm ? { speechGatePcm } : {}),
+        ...(speechGatePcm ? { speechGatePcm, startCueMs } : {}),
       },
       processingPipeline
     );
@@ -2633,7 +2646,7 @@ class AudioManager {
   // The dictation speech gate's decision on a recording's 16 kHz PCM, or null
   // without PCM to judge. Silero runs in main (measure-dictation-speech); if it
   // cannot, the decision says detector_unavailable and lets the recording through.
-  async _checkDictationSpeech(samples) {
+  async _checkDictationSpeech(samples, startCueMs = null) {
     if (!samples?.length) return null;
     const durationMs = pcm16DurationMs(samples);
     let measured = { durationMs, speechMs: null };
@@ -2644,7 +2657,8 @@ class AudioManager {
     ) {
       try {
         const result = await window.electronAPI?.measureDictationSpeech?.(
-          samples.buffer.slice(samples.byteOffset, samples.byteOffset + samples.byteLength)
+          samples.buffer.slice(samples.byteOffset, samples.byteOffset + samples.byteLength),
+          Number.isFinite(startCueMs) ? { startCueMs } : {}
         );
         if (Number.isFinite(result?.speechMs)) {
           measured = { durationMs, speechMs: result.speechMs };
@@ -2671,6 +2685,7 @@ class AudioManager {
         reason: decision.reason,
         durationMs: decision.durationMs,
         speechMs: decision.speechMs,
+        startCueMs,
         ...detail,
         minRecordingMs: DICTATION_GATE.MIN_RECORDING_MS,
         minSpeechMs: DICTATION_GATE.MIN_SPEECH_MS,
@@ -2678,6 +2693,24 @@ class AudioManager {
       "audio"
     );
     return decision;
+  }
+
+  // The hook calls this as it plays the start cue. The cue reaches the
+  // microphone a little later, so the gate looks for it from this point of the
+  // recording's PCM copy (localSpeechGate.js, CUE_WINDOW_*).
+  markStartCue() {
+    this._startCueMs = null;
+    if (!getSettings().audioCuesEnabled) return;
+    const samples = this._batchPcmTap?.capturedSamples ?? this._streamingGatePcm?.samples;
+    if (Number.isFinite(samples)) {
+      this._startCueMs = Math.round((samples / DICTATION_GATE.SAMPLE_RATE) * 1000);
+    }
+  }
+
+  _takeStartCueMs() {
+    const startCueMs = this._startCueMs ?? null;
+    this._startCueMs = null;
+    return startCueMs;
   }
 
   // Loads the gate's model while the user speaks, so the check at stop does not
@@ -2711,6 +2744,7 @@ class AudioManager {
   // pill only leaves its processing state. Its audio is kept as a discarded
   // history entry (see _saveIgnoredDictation).
   _ignoreDictation(pipeline, dictationGate, audioBlob, analyticsOccurredAt) {
+    this._cancelActivationCapture(pipeline.activationCapture);
     if (!this._settleProcessingPipeline(pipeline)) return;
     this._saveIgnoredDictation(dictationGate, audioBlob, analyticsOccurredAt);
     this.onTranscriptionComplete?.({ success: true, text: "", ignored: true });
@@ -2736,6 +2770,21 @@ class AudioManager {
     );
   }
 
+  _dictationDurationMs(dictationGate, metadata) {
+    if (Number.isFinite(dictationGate?.durationMs)) return dictationGate.durationMs;
+    return Math.round((metadata?.durationSeconds ?? 0) * 1000);
+  }
+
+  _ignoreEmptyTranscript(pipeline, dictationGate, metadata, audioBlob) {
+    const decision = {
+      reason: "empty_transcript",
+      durationMs: this._dictationDurationMs(dictationGate, metadata),
+      speechMs: dictationGate?.speechMs ?? null,
+    };
+    logger.debug("Dictation transcribed to nothing", decision, "audio");
+    this._ignoreDictation(pipeline, decision, audioBlob, metadata.analyticsOccurredAt);
+  }
+
   async processAudio(audioBlob, metadata = {}, processingPipeline = null) {
     const pipeline = processingPipeline ?? this._startProcessingPipeline();
     if (processingPipeline && this._activeProcessingPipeline !== processingPipeline) return;
@@ -2758,7 +2807,10 @@ class AudioManager {
 
     // The dictation speech gate decides first, on the recording's own PCM.
     // Only when it cannot measure does the energy gate below decide, as before.
-    const dictationGate = await this._checkDictationSpeech(metadata.speechGatePcm);
+    const dictationGate = await this._checkDictationSpeech(
+      metadata.speechGatePcm,
+      metadata.startCueMs
+    );
     if (dictationGate?.ignore && !wasCancelled()) {
       this._ignoreDictation(pipeline, dictationGate, audioBlob, metadata.analyticsOccurredAt);
       return;
@@ -2785,8 +2837,16 @@ class AudioManager {
         },
         "audio"
       );
-      if (!this._settleProcessingPipeline(pipeline)) return;
-      this.onTranscriptionComplete?.({ success: true, text: "" });
+      // Ends as quietly as the speech gate's own ignore, and keeps the audio.
+      this._ignoreDictation(
+        pipeline,
+        {
+          reason: "energy_silence",
+          durationMs: this._dictationDurationMs(dictationGate, metadata),
+        },
+        audioBlob,
+        metadata.analyticsOccurredAt
+      );
       return;
     }
 
@@ -2919,6 +2979,12 @@ class AudioManager {
           : {}),
         ...this._takePendingResultExtras(),
       };
+      // The gate let it through and the speech model wrote nothing: no pill,
+      // and the audio is kept with the ignored dictations.
+      if (isEmptyDictationResult(result)) {
+        this._ignoreEmptyTranscript(pipeline, dictationGate, metadata, audioBlob);
+        return;
+      }
       // Settles once the result is delivered and saved; the recording's spool
       // waits for it, so a main process that hangs on the paste or the save
       // can't take the audio with it.
@@ -2988,6 +3054,12 @@ class AudioManager {
       );
 
       const outcome = transcriptionFailureOutcome(error);
+      // No pill; the recording is kept with the ignored dictations, where
+      // Recover retries it.
+      if (endsQuietly(outcome, error)) {
+        this._ignoreEmptyTranscript(pipeline, dictationGate, metadata, audioBlob);
+        return;
+      }
       noAudioDetected = outcome.noAudio;
       const keepsRecording = outcome.keepAudio && Boolean(this.lastAudioBlob);
       if (outcome.report) this.onError?.(limitRefusalReport(outcome.report, keepsRecording));
@@ -6373,6 +6445,7 @@ class AudioManager {
       this._streamingFailoverReason = null;
       this._streamingSpeechGateState = createLocalSpeechGateState();
       this._streamingGatePcm = { chunks: [], samples: 0 };
+      this._startCueMs = null;
       this._warmDictationSpeechDetector();
       this._activeStreamingSessionId = sessionId;
       providerName = this.getStreamingProviderName();
@@ -7421,13 +7494,14 @@ class AudioManager {
       const pipeline = this._startProcessingPipeline();
       pipeline.activationCapture = delivery.activationCapture;
       this._localSpeechGateState = this._streamingSpeechGateState;
+      const startCueMs = this._takeStartCueMs();
       const speechGatePcm = this._takeStreamingGatePcm();
       await this.processAudio(
         fallbackBlob,
         {
           durationSeconds,
           analyticsOccurredAt: analyticsOccurredAt.toISOString(),
-          ...(speechGatePcm ? { speechGatePcm } : {}),
+          ...(speechGatePcm ? { speechGatePcm, startCueMs } : {}),
         },
         pipeline
       );
@@ -7529,7 +7603,11 @@ class AudioManager {
     // it, but nothing it wrote is cleaned up, pasted or saved when the gate
     // finds no speech in the recording. Only the fallback recorder's audio is
     // kept; without it there is no file to keep.
-    const dictationGate = await this._checkDictationSpeech(this._takeStreamingGatePcm());
+    const startCueMs = this._takeStartCueMs();
+    const dictationGate = await this._checkDictationSpeech(
+      this._takeStreamingGatePcm(),
+      startCueMs
+    );
     if (wasCancelled()) return keepFencedTranscript();
     if (dictationGate?.ignore) {
       this._saveIgnoredDictation(dictationGate, fallbackBlob, analyticsOccurredAt.toISOString());
@@ -7655,6 +7733,7 @@ class AudioManager {
         );
         finalText = "";
         const outcome = transcriptionFailureOutcome(error);
+        if (endsQuietly(outcome, error)) return;
         failureReport = limitRefusalReport(
           outcome.report,
           outcome.keepAudio && Boolean(this.lastAudioBlob)
@@ -7924,6 +8003,7 @@ class AudioManager {
     // reads as silence for a retry, as batch does.
     const failBatchFallback = (error) => {
       const outcome = transcriptionFailureOutcome(error);
+      if (endsQuietly(outcome, error)) return;
       // A transcript the fallback produced before a later step failed is
       // reported and kept like the batch pipeline's.
       if (!failoverReason && outcome.report && !error.transcript) return;
@@ -8159,7 +8239,22 @@ class AudioManager {
     } else if (!finalText) {
       // Match the batch pipeline: settle processing first, then publish the
       // empty outcome so the warning cannot interrupt the thinking transition.
-      this.onTranscriptionComplete?.({ success: true, text: "" });
+      // A dictionary echo kept above for a retry keeps that warning; any other
+      // empty outcome ends quietly, its audio kept with the ignored dictations.
+      if (delivery.resultHandled) {
+        this.onTranscriptionComplete?.({ success: true, text: "" });
+      } else {
+        this._saveIgnoredDictation(
+          {
+            reason: "empty_transcript",
+            durationMs: Math.round((durationSeconds ?? 0) * 1000),
+            speechMs: dictationGate?.speechMs ?? null,
+          },
+          fallbackBlob,
+          analyticsOccurredAt.toISOString()
+        );
+        this.onTranscriptionComplete?.({ success: true, text: "", ignored: true });
+      }
     }
 
     if (this.shouldUseStreaming()) {
