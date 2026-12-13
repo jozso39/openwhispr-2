@@ -18,7 +18,8 @@ test("the upgrade CTA survives sign-out and is withheld while entitlement is unk
       ...overrides,
     });
 
-  assert.equal(decide({ isSignedIn: false }), "show");
+  // OpenWispr 2 pitches Pro to no one who is signed out.
+  assert.equal(decide({ isSignedIn: false }), "hide");
   assert.equal(decide({ authLoaded: false, isSignedIn: false }), "unknown");
   assert.equal(decide({ hasPaidAccess: null }), "unknown");
   assert.equal(decide({ hasPaidAccess: true }), "hide");

@@ -60,12 +60,13 @@ test("a session still loading shows neither Sign in nor an account", async (t) =
   assert.doesNotMatch(markup, /<button/);
 });
 
-test("signed out, the avatar offers Sign in", async (t) => {
+test("signed out, the top bar offers no Sign in (OpenWispr 2 needs no account)", async (t) => {
   const { render } = await loadProfileMenu(t);
 
   const markup = render({ isLoaded: true, isSignedIn: false, user: null });
 
-  assert.match(markup, /aria-label="common\.signIn"/);
+  assert.doesNotMatch(markup, /common\.signIn/);
+  assert.doesNotMatch(markup, /<button/);
 });
 
 const signedIn = {
