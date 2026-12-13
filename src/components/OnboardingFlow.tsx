@@ -1469,7 +1469,8 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
               <LocalSetupStep
                 plan={localSetupPlan}
                 onProceed={(handOff) => void proceedLocalSetup(handOff)}
-                onUseCloud={requestCloudSetup}
+                // A guest is set up locally and never sent to sign in from here.
+                onUseCloud={session.authPath === "guest" ? undefined : requestCloudSetup}
               />
             ) : (
               <LocalSetupStepPlaceholder

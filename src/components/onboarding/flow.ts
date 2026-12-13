@@ -245,6 +245,18 @@ export function resetOnboardingProgress(storage: OnboardingStorage): void {
  */
 export const ACCOUNT_STEP_SKIPPED_BY_DEFAULT = true;
 
+/**
+ * OpenWispr 2 sets a guest up on this computer: no Cloud / own-key / local choice,
+ * straight from the hotkey to the local setup step. Set to false to bring the
+ * setup choice back for guests; the account route is unchanged either way.
+ */
+export const GUESTS_SET_UP_LOCALLY = true;
+
+/** The setup mode a session takes once it becomes a guest's. */
+export function guestSetupMode(setupMode: OnboardingSetupMode): OnboardingSetupMode {
+  return setupMode ?? (GUESTS_SET_UP_LOCALLY ? "local" : null);
+}
+
 export function skipsAccountStep({
   stepId,
   setupMode,
@@ -276,7 +288,12 @@ export function getOnboardingRoute(context: OnboardingRouteContext): OnboardingS
         // finalizeOnboarding registers dictationHotkey either way, and skipping
         // these steps shipped users who neither granted the mic nor knew their
         // trigger key.
-        (["auth", "permissions", "dictation-hotkey", "setup-choice"] as OnboardingStepId[])
+        ([
+          "auth",
+          "permissions",
+          "dictation-hotkey",
+          ...(GUESTS_SET_UP_LOCALLY ? [] : ["setup-choice"]),
+        ] as OnboardingStepId[])
       : [
           ...ACCOUNT_ROUTE,
           ...(context.agentAllowed
@@ -289,9 +306,12 @@ export function getOnboardingRoute(context: OnboardingRouteContext): OnboardingS
     route.splice(route.indexOf("auth") + 1, 0, "required-models");
   }
 
-  if (context.setupMode && context.setupMode !== "cloud") {
+  // A guest session saved before it had a setup mode still ends on the local setup.
+  const setupMode =
+    context.authPath === "guest" ? guestSetupMode(context.setupMode) : context.setupMode;
+  if (setupMode && setupMode !== "cloud") {
     route.push(
-      ...SETUP_ROUTES[context.setupMode].filter(
+      ...SETUP_ROUTES[setupMode].filter(
         (stepId) => context.agentAllowed || !stepId.endsWith("assistant")
       )
     );
