@@ -11,15 +11,26 @@ function transcriptionIdFromFile(file) {
   return lastDash !== -1 ? basename.slice(lastDash + 1) : basename;
 }
 
+// Meeting recordings live in their own folder: every scan of the dictation
+// folder reads a file's last dash segment as a transcription id.
+const MEETING_AUDIO_EXTENSION = ".ogg";
+
+// "OpenWhispr-Meeting-...-n{noteId}-{session}.ogg"
+function noteIdFromMeetingFile(file) {
+  const match = /-n(\d+)-[A-Za-z0-9]+\.ogg$/.exec(file);
+  return match ? Number(match[1]) : null;
+}
+
 class AudioStorageManager {
   constructor() {
     this.audioDir = path.join(app.getPath("userData"), "audio");
+    this.meetingAudioDir = path.join(this.audioDir, "meetings");
     this.ensureAudioDir();
   }
 
   ensureAudioDir() {
     try {
-      fs.mkdirSync(this.audioDir, { recursive: true });
+      fs.mkdirSync(this.meetingAudioDir, { recursive: true });
     } catch (error) {
       debugLogger.error(
         "Failed to create audio directory",
@@ -29,19 +40,133 @@ class AudioStorageManager {
     }
   }
 
+  // Named in the user's own wall clock.
+  _localStamp(d) {
+    const pad = (n) => String(n).padStart(2, "0");
+    const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const time = `${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
+    return `${date}-${time}`;
+  }
+
   _buildFilename(transcriptionId, timestamp) {
     if (timestamp) {
-      // Named in the user's own wall clock, so the stored instant has to be
-      // resolved before it is read -- a bare SQLite timestamp is UTC, not local.
+      // The stored instant has to be resolved before it is read -- a bare
+      // SQLite timestamp is UTC, not local.
       const d = parseDbTimestamp(timestamp);
-      if (d) {
-        const pad = (n) => String(n).padStart(2, "0");
-        const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-        const time = `${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
-        return `OpenWhispr-${date}-${time}-${transcriptionId}.webm`;
-      }
+      if (d) return `OpenWhispr-${this._localStamp(d)}-${transcriptionId}.webm`;
     }
     return `OpenWhispr-${transcriptionId}.webm`;
+  }
+
+  // The note id is in the name from the first sample, so a recording cut short
+  // by a crash is still its note's.
+  // A take after the first (the encoder restarted mid-meeting) is tagged with
+  // its number, so two takes started in the same second never share a name.
+  createMeetingAudioPath(noteId, sessionId, startedAt = new Date(), take = 1) {
+    this.ensureAudioDir();
+    const session =
+      (String(sessionId)
+        .replace(/[^A-Za-z0-9]/g, "")
+        .slice(0, 8) || "rec") + (take > 1 ? `t${take}` : "");
+    return path.join(
+      this.meetingAudioDir,
+      `OpenWhispr-Meeting-${this._localStamp(startedAt)}-n${noteId}-${session}${MEETING_AUDIO_EXTENSION}`
+    );
+  }
+
+  // A recording whose note vanished mid-meeting goes on in a copy of the note:
+  // renamed to the copy's id, so it stays a live note's and the sweep keeps it.
+  moveMeetingAudioToNote(filePath, noteId) {
+    const fileName = path.basename(filePath);
+    if (
+      path.dirname(filePath) !== this.meetingAudioDir ||
+      noteIdFromMeetingFile(fileName) === null
+    ) {
+      return null;
+    }
+    const target = path.join(
+      this.meetingAudioDir,
+      fileName.replace(/-n\d+-([A-Za-z0-9]+\.ogg)$/, `-n${noteId}-$1`)
+    );
+    if (target !== filePath) fs.renameSync(filePath, target);
+    return target;
+  }
+
+  _meetingAudioFiles() {
+    try {
+      return fs
+        .readdirSync(this.meetingAudioDir)
+        .filter((file) => file.endsWith(MEETING_AUDIO_EXTENSION));
+    } catch {
+      return [];
+    }
+  }
+
+  // A note's recordings, oldest first (the name starts with the start time).
+  listNoteAudio(noteId) {
+    const recordings = [];
+    for (const fileName of this._meetingAudioFiles().sort()) {
+      if (noteIdFromMeetingFile(fileName) !== Number(noteId)) continue;
+      try {
+        const stats = fs.statSync(path.join(this.meetingAudioDir, fileName));
+        recordings.push({ fileName, sizeBytes: stats.size, recordedAt: stats.mtimeMs });
+      } catch {
+        // Deleted since the directory was read.
+      }
+    }
+    return recordings;
+  }
+
+  getNoteAudioPath(noteId, fileName) {
+    if (typeof fileName !== "string" || path.basename(fileName) !== fileName) return null;
+    if (noteIdFromMeetingFile(fileName) !== Number(noteId)) return null;
+    const filePath = path.join(this.meetingAudioDir, fileName);
+    return fs.existsSync(filePath) ? filePath : null;
+  }
+
+  _deleteMeetingAudioWhere(shouldDelete) {
+    let deleted = 0;
+    let kept = 0;
+    for (const file of this._meetingAudioFiles()) {
+      const filePath = path.join(this.meetingAudioDir, file);
+      try {
+        if (!shouldDelete(file, filePath)) {
+          kept++;
+          continue;
+        }
+        fs.unlinkSync(filePath);
+        deleted++;
+      } catch (error) {
+        debugLogger.error(
+          "Failed to delete meeting audio file",
+          { file, error: error.message },
+          "audio-storage"
+        );
+      }
+    }
+    return { deleted, kept };
+  }
+
+  // `exceptPaths` are the recording in progress: its writer still holds them,
+  // and a note deleted mid-meeting hands them to the note's copy.
+  deleteNoteAudio(noteId, { exceptPaths = [] } = {}) {
+    return this._deleteMeetingAudioWhere(
+      (file, filePath) =>
+        !exceptPaths.includes(filePath) && noteIdFromMeetingFile(file) === Number(noteId)
+    );
+  }
+
+  // Recordings whose note is gone by a path that never named them: a folder or
+  // space delete, a sync tombstone. `exceptPaths` are the recording in progress.
+  deleteOrphanedMeetingAudio(isLiveNote, { exceptPaths = [] } = {}) {
+    return this._deleteMeetingAudioWhere((file, filePath) => {
+      const noteId = noteIdFromMeetingFile(file);
+      return noteId !== null && !exceptPaths.includes(filePath) && !isLiveNote(noteId);
+    });
+  }
+
+  deleteAllMeetingAudio({ exceptPaths = [] } = {}) {
+    return this._deleteMeetingAudioWhere((_file, filePath) => !exceptPaths.includes(filePath));
   }
 
   saveAudio(transcriptionId, audioBuffer, timestamp) {
@@ -167,12 +292,27 @@ class AudioStorageManager {
         databaseManager.clearAudioFlags(expiredIds);
       }
 
+      // A recording in progress is being written, so its mtime is never old.
+      const meetings = this._deleteMeetingAudioWhere(
+        (_file, filePath) => fs.statSync(filePath).mtimeMs < cutoffMs
+      );
+
       debugLogger.info(
         "Audio cleanup complete",
-        { deleted: expiredIds.length, kept, retentionDays },
+        {
+          deleted: expiredIds.length,
+          kept,
+          meetingsDeleted: meetings.deleted,
+          meetingsKept: meetings.kept,
+          retentionDays,
+        },
         "audio-storage"
       );
-      return { deleted: expiredIds.length, kept };
+      return {
+        deleted: expiredIds.length + meetings.deleted,
+        kept: kept + meetings.kept,
+        meetingsDeleted: meetings.deleted,
+      };
     } catch (error) {
       debugLogger.error("Audio cleanup failed", { error: error.message }, "audio-storage");
       return { deleted: 0, kept: 0 };
@@ -214,7 +354,8 @@ class AudioStorageManager {
     return { deleted, failedIds: [...failedIds], failed };
   }
 
-  getStorageUsage({ exceptTranscriptionIds = [] } = {}) {
+  // `exceptMeetingPaths` are a meeting still being recorded, which Clear Audio keeps.
+  getStorageUsage({ exceptTranscriptionIds = [], exceptMeetingPaths = [] } = {}) {
     try {
       const except = new Set(exceptTranscriptionIds.map(String));
       const files = fs
@@ -229,7 +370,17 @@ class AudioStorageManager {
           // Skip files that can't be stat'd
         }
       }
-      return { fileCount: files.length, totalBytes };
+      const meetingFiles = this._meetingAudioFiles().filter(
+        (file) => !exceptMeetingPaths.includes(path.join(this.meetingAudioDir, file))
+      );
+      for (const file of meetingFiles) {
+        try {
+          totalBytes += fs.statSync(path.join(this.meetingAudioDir, file)).size;
+        } catch {
+          // Skip files that can't be stat'd
+        }
+      }
+      return { fileCount: files.length + meetingFiles.length, totalBytes };
     } catch (error) {
       debugLogger.error("Failed to get storage usage", { error: error.message }, "audio-storage");
       return { fileCount: 0, totalBytes: 0 };
@@ -238,3 +389,4 @@ class AudioStorageManager {
 }
 
 module.exports = AudioStorageManager;
+module.exports.noteIdFromMeetingFile = noteIdFromMeetingFile;

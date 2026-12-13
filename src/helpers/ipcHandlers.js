@@ -602,6 +602,8 @@ const {
 } = require("./speakerMerge");
 const { dropNoSpeechSegments } = require("./noSpeechSegments");
 const { SCRIBE_SILENCE_MARKER } = require("../utils/scribeSilence.js");
+const { audioNeverExpires } = require("../utils/audioRetention.js");
+const { MeetingAudioSession } = require("./meetingAudioRecorder");
 const {
   supportsWhisperSegments,
   timestampRequestFields,
@@ -2176,11 +2178,36 @@ class IPCHandlers {
         }
         if (analyticsPurged > 0) broadcastToWindows("analytics-changed");
       }
-      if (audioRetentionDays > 0) {
-        this.audioStorageManager.cleanupExpiredAudio(audioRetentionDays, this.databaseManager);
+      if (audioRetentionDays > 0 && !audioNeverExpires(audioRetentionDays)) {
+        const expired = this.audioStorageManager.cleanupExpiredAudio(
+          audioRetentionDays,
+          this.databaseManager
+        );
+        if (expired.meetingsDeleted > 0) broadcastToWindows("note-audio-changed", {});
       }
+      this._sweepOrphanedMeetingAudio();
     } catch (error) {
       debugLogger.error("Retention cleanup failed", { error: error.message }, "audio-storage");
+    }
+  }
+
+  // Deleting a note deletes its recordings. This catches the deletes that answer
+  // with notes moved or kept beside the deleted ones (a folder, a space) and the
+  // ones that name no note (a sync tombstone): whatever is no longer a live note's.
+  _sweepOrphanedMeetingAudio() {
+    try {
+      const liveNoteIds = this.databaseManager.getLiveNoteIds();
+      const { deleted } = this.audioStorageManager.deleteOrphanedMeetingAudio(
+        (noteId) => liveNoteIds.has(noteId),
+        { exceptPaths: this._meetingAudioInUse() }
+      );
+      if (deleted > 0) broadcastToWindows("note-audio-changed", {});
+    } catch (error) {
+      debugLogger.error(
+        "Could not delete recordings of deleted notes",
+        { error: error.message },
+        "audio-storage"
+      );
     }
   }
 
@@ -3475,12 +3502,49 @@ class IPCHandlers {
       return this.audioStorageManager.getAudioPath(id);
     });
 
-    ipcMain.handle("show-audio-in-folder", async (event, id) => {
-      if (!this.databaseManager.getTranscriptionById(id)) return { success: false };
-      const filePath = this.audioStorageManager.getAudioPath(id);
+    // `ref` is a dictation's id, or { noteId, fileName } for a note's recording.
+    const resolveStoredAudio = (ref) => {
+      if (ref && typeof ref === "object") {
+        if (!this.databaseManager.getNote(ref.noteId)) return null;
+        return this.audioStorageManager.getNoteAudioPath(ref.noteId, ref.fileName);
+      }
+      if (!this.databaseManager.getTranscriptionById(ref)) return null;
+      return this.audioStorageManager.getAudioPath(ref);
+    };
+
+    ipcMain.handle("show-audio-in-folder", async (event, ref) => {
+      const filePath = resolveStoredAudio(ref);
       if (!filePath) return { success: false };
       shell.showItemInFolder(filePath);
       return { success: true };
+    });
+
+    ipcMain.handle("save-audio-as", async (event, ref) => {
+      try {
+        const filePath = resolveStoredAudio(ref);
+        if (!filePath) return { success: false, error: "Audio not found" };
+        const { dialog } = require("electron");
+        const extension = path.extname(filePath).slice(1);
+        const result = await dialog.showSaveDialog({
+          defaultPath: path.basename(filePath),
+          filters: [{ name: "Audio", extensions: [extension] }],
+        });
+        if (result.canceled || !result.filePath) return { success: false, canceled: true };
+        await fs.promises.copyFile(filePath, result.filePath);
+        return { success: true, path: result.filePath };
+      } catch (error) {
+        debugLogger.error(
+          "Failed to save audio as a file",
+          { error: error.message },
+          "audio-storage"
+        );
+        return { success: false, error: error.message };
+      }
+    });
+
+    ipcMain.handle("list-note-audio", async (event, noteId) => {
+      if (!this.databaseManager.getNote(noteId)) return [];
+      return this.audioStorageManager.listNoteAudio(noteId);
     });
 
     ipcMain.handle("get-audio-buffer", async (event, id) => {
@@ -3511,6 +3575,7 @@ class IPCHandlers {
     ipcMain.handle("get-audio-storage-usage", async () => {
       return this.audioStorageManager.getStorageUsage({
         exceptTranscriptionIds: this.databaseManager.getOtherAccountTranscriptionIds(),
+        exceptMeetingPaths: this._meetingAudioInUse(),
       });
     });
 
@@ -3557,7 +3622,11 @@ class IPCHandlers {
         );
         return { deleted: result.deleted, failed: true };
       }
-      return { deleted: result.deleted, failed: result.failed };
+      const meetings = this.audioStorageManager.deleteAllMeetingAudio({
+        exceptPaths: this._meetingAudioInUse(),
+      });
+      if (meetings.deleted > 0) broadcastToWindows("note-audio-changed", {});
+      return { deleted: result.deleted + meetings.deleted, failed: result.failed };
     });
 
     ipcMain.handle("get-transcription-by-id", async (event, id) => {
@@ -4231,6 +4300,7 @@ class IPCHandlers {
       this._captureSubfolderDeletionNotes(id, snapshots);
       const result = this.databaseManager.deleteFolder(id);
       if (result?.success) {
+        this._sweepOrphanedMeetingAudio();
         this.notifyVectorChanges();
         this._mirrorRemovedFolder(result, snapshots);
         // Subfolders first, as the database deleted them. Each event names every
@@ -4695,6 +4765,7 @@ class IPCHandlers {
           }
           this._calendarAccountsChanged();
           this.audioStorageManager.deleteAudioForTranscriptions(result.deletedTranscriptionIds);
+          this._sweepOrphanedMeetingAudio();
           this.metaActivation?.purge(accountId);
           this.notifyVectorChanges();
           for (const noteId of result.deletedNoteIds) {
@@ -4751,6 +4822,7 @@ class IPCHandlers {
       const snapshots = this._captureMirrorDeletionNotes({ space_id: id });
       const result = this.databaseManager.purgeSpace(id, options);
       if (result?.success) {
+        this._sweepOrphanedMeetingAudio();
         if (!result.preservedForOtherAccounts) {
           // The purge row and the relocated notes' trigger rows drain together.
           this.databaseManager.addPendingVectorPurge(result.spaceId);
@@ -5209,6 +5281,7 @@ class IPCHandlers {
       const snapshots = this._captureMirrorDeletionNotes({ id });
       const result = this.databaseManager.hardDeleteNote(id, { expected });
       if (result?.success) {
+        this._deleteNoteAudio(id);
         this.notifyVectorChanges();
         this._asyncMirrorDelete(id, snapshots);
         setImmediate(() => broadcastToWindows("note-deleted", { id }));
@@ -5340,6 +5413,7 @@ class IPCHandlers {
       const snapshots = this._captureMirrorDeletionNotes({ folder_id: id });
       const result = this.databaseManager.hardDeleteFolder(id, options);
       if (result?.success) {
+        this._sweepOrphanedMeetingAudio();
         this.notifyVectorChanges();
         // Notes a pulled delete unfiled to their space's top level are among the
         // relocated notes, so _mirrorRemovedFolder writes them.
@@ -5385,6 +5459,7 @@ class IPCHandlers {
             broadcastToWindows("note-updated", note);
           }
           for (const noteId of result.deletedNoteIds ?? []) {
+            this._deleteNoteAudio(noteId);
             broadcastToWindows("note-deleted", { id: noteId });
           }
         });
@@ -7022,6 +7097,7 @@ class IPCHandlers {
         if (this.audioStorageManager.deleteAllAudio()?.failed === true) {
           errors.push("Audio delete: some files could not be removed");
         }
+        this.audioStorageManager.deleteAllMeetingAudio();
       } catch (e) {
         errors.push(`Audio delete: ${e.message}`);
       }
@@ -16542,6 +16618,9 @@ class IPCHandlers {
       const holdAt = capturedAt;
       const sarvam = meetingConnectionOptions?.provider === "sarvam-realtime";
       if (sarvam) capturedAt ??= captureStartFromDelivery(outboundBuffer, Date.now());
+      // The kept recording takes every real chunk as captured, before echo
+      // handling or the mic gate; it writes its own silence for a capture gap.
+      if (!synthetic) this._meetingAudio?.write(source, outboundBuffer, capturedAt);
       // Auto-end judges "is anyone audible" from the raw chunk of either
       // channel, before AEC/holdback/muting can swallow it.
       if (!synthetic) {
@@ -17168,6 +17247,36 @@ class IPCHandlers {
       onLimitReached: () => this.windowManager.sendToControlPanel("meeting-limit-reached"),
     });
 
+    // Every recording is kept as a file beside its note for as long as audio is
+    // kept at all, written while the meeting runs so a crash loses nothing.
+    const startMeetingAudioRecording = (noteId, sessionId) => {
+      const { dataRetentionEnabled, audioRetentionDays } = this._retentionSettings;
+      if (!Number.isInteger(noteId) || !dataRetentionEnabled || audioRetentionDays <= 0) return;
+      this._meetingAudio = this._lastMeetingAudio = new MeetingAudioSession({
+        storage: this.audioStorageManager,
+        noteId,
+        sessionId,
+        onChanged: (changedNoteId) =>
+          broadcastToWindows("note-audio-changed", { noteId: changedNoteId }),
+        onRestarted: (restartedNoteId) =>
+          broadcastToWindows("meeting-audio-restarted", { noteId: restartedNoteId }),
+        onStopped: (stoppedNoteId) =>
+          broadcastToWindows("meeting-audio-stopped", { noteId: stoppedNoteId }),
+      });
+    };
+
+    const finishMeetingAudioRecording = async ({ keep = true } = {}) => {
+      const session = this._meetingAudio;
+      if (!session) return;
+      this._meetingAudio = null;
+      await session.finish({ keep });
+      // A note that vanished mid-meeting with no copy made for it (the renderer
+      // says so): its audio stays out of the sweep until the app restarts.
+      const note = keep ? this.databaseManager.getNote(session.noteId) : null;
+      if (keep && (!note || note.deleted_at)) this._strandedMeetingAudio = session.filePaths;
+    };
+    this.finishMeetingAudioForQuit = () => finishMeetingAudioRecording();
+
     const meetingTranscriptionLifecycle = createMeetingTranscriptionLifecycle({
       onOwnerLost: (sessionId) => {
         if (policyMeetingStop?.sessionId === sessionId) stopMeetingReconnect();
@@ -17189,6 +17298,9 @@ class IPCHandlers {
           authGeneration,
           promise: null,
         };
+        // Opened before the connect, so the audio the renderer holds through it
+        // is in the file too.
+        startMeetingAudioRecording(transcriptionOptions.noteId, sessionId);
         let result;
         try {
           result = await startMeetingTranscription(
@@ -17202,6 +17314,7 @@ class IPCHandlers {
               result?.code === "MEETING_GEMINI_DISABLED" ||
               result?.code === "MEETING_GEMINI_UNAVAILABLE";
             this._meetingAdmission.end(sessionId, { restorePending });
+            void finishMeetingAudioRecording({ keep: false });
           }
         }
         if (result?.success) {
@@ -17221,9 +17334,10 @@ class IPCHandlers {
       stop: (sessionId, reason) => {
         this.meetingAuditLog?.recordingStopped({ sessionId, reason });
         void meetingUsageMeter.stop(sessionId);
-        return stopMeetingTranscription(sessionId, reason).finally(() =>
-          this._meetingAdmission.end(sessionId)
-        );
+        return stopMeetingTranscription(sessionId, reason).finally(() => {
+          this._meetingAdmission.end(sessionId);
+          void finishMeetingAudioRecording();
+        });
       },
       onError: (error, sessionId) => {
         debugLogger.error(
@@ -17312,6 +17426,17 @@ class IPCHandlers {
         return updated === true ? { success: true } : { success: false, reason: "stale-session" };
       }
     );
+
+    // The recording's note vanished and the recording went on in a copy (see
+    // copyRecordingNote): its file follows, or the sweep would take it with the old note.
+    ipcMain.handle("meeting-audio-move-to-note", (_event, fromNoteId, toNoteId) => {
+      const session = this._lastMeetingAudio;
+      if (session?.noteId !== fromNoteId || !Number.isInteger(toNoteId)) return false;
+      if (!this.databaseManager.getNote(toNoteId)) return false;
+      session.moveToNote(toNoteId);
+      broadcastToWindows("note-audio-changed", { noteId: toNoteId });
+      return true;
+    });
 
     ipcMain.handle("meeting-transcription-set-mic-muted", (event, sessionId, muted) => {
       const updated = this.meetingDetectionEngine?.setRecordingMicMuted(
@@ -22755,11 +22880,29 @@ class IPCHandlers {
     return result;
   }
 
+  // The latest meeting's files until it has settled on disk (kept past its stop
+  // because a copy made at the stop still moves them), and those of a meeting
+  // whose note vanished with no copy, until the app restarts.
+  _meetingAudioInUse() {
+    return [
+      ...(this._lastMeetingAudio?.protectedPaths ?? []),
+      ...(this._strandedMeetingAudio ?? []),
+    ];
+  }
+
+  _deleteNoteAudio(noteId) {
+    const { deleted } = this.audioStorageManager.deleteNoteAudio(noteId, {
+      exceptPaths: this._meetingAudioInUse(),
+    });
+    if (deleted > 0) broadcastToWindows("note-audio-changed", { noteId });
+  }
+
   deleteNoteInternal(id) {
     const snapshots = this._captureMirrorDeletionNotes({ id });
     const result = this.databaseManager.deleteNote(id);
     if (result?.success) {
       this._diarizationClusterDurationsByNote?.delete(id);
+      this._deleteNoteAudio(id);
       setImmediate(() => broadcastToWindows("note-deleted", { id }));
       this.notifyVectorChanges();
       this._asyncMirrorDelete(id, snapshots);

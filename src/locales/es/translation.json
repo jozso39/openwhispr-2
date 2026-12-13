@@ -833,6 +833,7 @@
       "showInFolder": "Mostrar en Finder",
       "showInFolderWindows": "Mostrar en Explorador",
       "showInFolderLinux": "Mostrar en gestor de archivos",
+      "saveAudioAs": "Guardar audio como…",
       "retryTranscription": "Volver a transcribir",
       "retrying": "Transcribiendo de nuevo…",
       "retrySuccess": "Transcripción actualizada",
@@ -2419,10 +2420,11 @@
       "lastSynced": "Última sincronización {{time}}",
       "minutesAgo": "hace {{count}}m",
       "audioRetention": "Retención de audio",
-      "audioRetentionDescription": "Almacena el audio de dictado localmente para volver a transcribir y descargar. Los archivos de audio de este dispositivo se eliminan automáticamente tras el periodo de retención, sea cual sea la cuenta que los grabó. El audio de las reuniones nunca se almacena.",
+      "audioRetentionDescription": "Almacena el audio de dictados y reuniones localmente para volver a transcribir y descargar. Los archivos de audio de este dispositivo se eliminan automáticamente tras el periodo de retención, sea cual sea la cuenta que los grabó. Al eliminar una nota se eliminan sus grabaciones.",
       "saveDiscarded": "Guardar dictados descartados",
       "saveDiscardedDescription": "Cuando cancelas un dictado con Escape, conserva su audio en el historial para poder recuperarlo. Requiere tener activadas la retención de datos y de audio.",
       "audioRetentionDisabled": "Desactivado",
+      "audioRetentionDisabledNote": "No se guarda audio nuevo. El audio que ya está en este dispositivo se conserva hasta que lo borres.",
       "retentionDays_one": "{{count}} día",
       "retentionDays_other": "{{count}} días",
       "audioStorageUsage": "Uso de almacenamiento",
@@ -2430,7 +2432,9 @@
       "audioStorageHistoryFiles": "{{count}} archivos en este historial, {{size}}",
       "audioStorageHistoryEmpty": "No hay archivos de audio en este historial",
       "clearHistoryAudio": "Eliminar audio",
-      "clearAllAudioConfirm": "¿Eliminar todos los archivos de audio almacenados? Esta acción no se puede deshacer."
+      "clearAllAudioConfirm": "¿Eliminar todos los archivos de audio almacenados? Esta acción no se puede deshacer.",
+      "clearAllAudioConfirmDescription": "Se eliminarán {{count}} archivos de audio ({{size}}) de este dispositivo, incluidas las grabaciones de reuniones. Una reunión no se puede volver a grabar.",
+      "clearAllAudioConfirmDescription_one": "Se eliminará 1 archivo de audio ({{size}}) de este dispositivo. Si es la grabación de una reunión, la reunión no se puede volver a grabar."
     },
     "prompts": {
       "description": "Visualiza, personaliza y prueba el prompt de sistema unificado que impulsa la corrección de texto y la detección de instrucciones",
@@ -4387,6 +4391,7 @@
       },
       "muteMic": "Silenciar micrófono",
       "unmuteMic": "Activar micrófono",
+      "audioRecordings": "Grabaciones",
       "micMuted": "Micrófono silenciado"
     },
     "participants": {
@@ -4527,8 +4532,19 @@
       "signInExpired": "Tu sesión ha caducado, así que la grabación de notas no puede renovar su conexión y podría detenerse. Vuelve a iniciar sesión cuando termine esta grabación.",
       "systemAudioSilent": {
         "title": "Aún no se detecta el audio de la reunión",
-        "description": "Hasta ahora solo tu micrófono ha captado sonido. ¿Estás en una videollamada? Comprueba que el audio de la reunión se reproduce en este equipo y no está silenciado. ¿Estás grabando en persona? Puedes ignorar este aviso: tu micrófono capta la sala."
+        "description": "Hasta ahora solo tu micrófono ha captado sonido. ¿Estás en una videollamada? Comprueba que el audio de la reunión se reproduce en este equipo y no está silenciado. ¿Estás grabando en persona? Puedes ignorar este aviso: tu micrófono capta la sala.",
+        "descriptionMac": "Hasta ahora solo tu micrófono ha captado sonido. ¿Estás en una videollamada? Comprueba que el audio de la reunión se reproduce en este equipo y que OpenWhispr está activado en Ajustes del Sistema → Privacidad y seguridad → Grabación de pantalla y audio del sistema. ¿Grabas en persona? Puedes ignorar este aviso.",
+        "openSettings": "Abrir Ajustes del Sistema"
       },
+      "audioRestarted": {
+        "title": "El audio de la reunión se reinició",
+        "description": "La grabadora de audio se detuvo, así que el resto de esta reunión se guarda como otra grabación en esta nota. El audio guardado hasta ahora se conserva."
+      },
+      "audioStopped": {
+        "title": "El audio de la reunión ya no se está guardando",
+        "description": "La grabadora de audio se sigue deteniendo, así que el resto de esta reunión no tendrá grabación. El audio guardado hasta ahora se conserva y la transcripción en vivo continúa."
+      },
+      "recordingCopyFailed": "Se eliminó la nota de esta grabación y no se pudo crear una nueva, así que la transcripción no se guardará. El audio grabado hasta ahora se queda en este dispositivo hasta que OpenWhispr se reinicie.",
       "micInput2": {
         "title": "Puede que tu micrófono esté en la Entrada 2",
         "description": "La Entrada 1 está en silencio mientras la Entrada 2 capta voz. ¿Cambiar la grabación de notas a la Entrada 2?",

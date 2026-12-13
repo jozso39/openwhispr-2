@@ -824,6 +824,7 @@
       "showInFolder": "在访达中显示",
       "showInFolderWindows": "在资源管理器中显示",
       "showInFolderLinux": "在文件管理器中显示",
+      "saveAudioAs": "将音频另存为…",
       "retryTranscription": "重新转录",
       "retrying": "正在重新转录…",
       "retrySuccess": "转录已更新",
@@ -2367,8 +2368,9 @@
       "lastSynced": "上次同步 {{time}}",
       "minutesAgo": "{{count}}分钟前",
       "audioRetention": "音频保留",
-      "audioRetentionDescription": "在本地存储听写音频以便重新转录和下载。此设备上的音频文件会在保留期过后自动删除，无论由哪个账户录制。会议音频绝不会被存储。",
+      "audioRetentionDescription": "在本地存储听写和会议音频以便重新转录和下载。此设备上的音频文件会在保留期过后自动删除，无论由哪个账户录制。删除笔记会同时删除其录音。",
       "audioRetentionDisabled": "已禁用",
+      "audioRetentionDisabledNote": "不会保存新的音频。此设备上已有的音频会一直保留，直到你清除。",
       "retentionDays_one": "{{count}} 天",
       "retentionDays_other": "{{count}} 天",
       "audioStorageUsage": "存储用量",
@@ -2377,6 +2379,7 @@
       "audioStorageHistoryEmpty": "此历史记录中没有音频文件",
       "clearHistoryAudio": "清除音频",
       "clearAllAudioConfirm": "删除所有已存储的音频文件？此操作无法撤销。",
+      "clearAllAudioConfirmDescription": "这将从此设备删除 {{count}} 个音频文件（{{size}}），包括会议录音。会议无法重新录制。",
       "saveDiscarded": "保存已放弃的听写",
       "saveDiscardedDescription": "用 Escape 取消听写时，将其音频保留在历史记录中以便恢复。需开启数据和音频保留。"
     },
@@ -4333,6 +4336,7 @@
       },
       "muteMic": "静音麦克风",
       "unmuteMic": "取消麦克风静音",
+      "audioRecordings": "录音",
       "micMuted": "麦克风已静音"
     },
     "participants": {
@@ -4473,8 +4477,19 @@
       "signInExpired": "登录已过期，笔记录音无法更新连接，可能会中断。请在本次录音结束后重新登录。",
       "systemAudioSilent": {
         "title": "尚未检测到会议音频",
-        "description": "到目前为止，只有您的麦克风采集到声音。正在进行视频通话？请检查会议音频是否正在此电脑上播放且未被静音。正在进行现场录音？您可以忽略此提示——您的麦克风会采集房间内的声音。"
+        "description": "到目前为止，只有您的麦克风采集到声音。正在进行视频通话？请检查会议音频是否正在此电脑上播放且未被静音。正在进行现场录音？您可以忽略此提示——您的麦克风会采集房间内的声音。",
+        "descriptionMac": "目前只有麦克风录到了声音。正在视频通话？请检查会议音频是否在这台电脑上播放，以及是否已在“系统设置”→“隐私与安全性”→“录屏与系统录音”中打开 OpenWhispr。在现场录音？可以忽略此提示。",
+        "openSettings": "打开系统设置"
       },
+      "audioRestarted": {
+        "title": "会议音频已重新开始录制",
+        "description": "音频录制器已停止，因此本次会议的其余部分将作为此笔记中的另一段录音保存。已保存的音频会保留。"
+      },
+      "audioStopped": {
+        "title": "会议音频已不再保存",
+        "description": "音频录制器一再停止，因此本次会议的其余部分将没有录音。已保存的音频会保留，实时转写会继续。"
+      },
+      "recordingCopyFailed": "此录音的笔记已被删除，且无法为它创建新笔记，因此转写不会被保存。目前录下的音频会保留在此设备上，直到 OpenWhispr 重新启动。",
       "micInput2": {
         "title": "您的麦克风可能接在输入 2",
         "description": "输入 1 没有声音，而输入 2 检测到语音。要将笔记录音切换到输入 2 吗？",

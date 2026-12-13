@@ -2650,6 +2650,8 @@ if (gotSingleInstanceLock) {
       // The windows haven't closed yet, so a live meeting still ends as app-quit;
       // a stop the exit cuts short is written from its marker at the next launch.
       ipcHandlers?.stopMeetingStartsForQuit?.();
+      // Best effort: the encoder finishes the meeting's file once its input closes.
+      void ipcHandlers?.finishMeetingAudioForQuit?.();
       meetingAuditLog?.closeOpenSession();
       performSyncTeardown();
       sidecarRegistry.shutdownAll().catch(() => {});
@@ -2670,6 +2672,11 @@ if (gotSingleInstanceLock) {
                 .then(() => meetingAuditLog?.closeOpenSession?.())
             : meetingAuditLog?.closeOpenSession?.();
         })(),
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ]),
+      // A live meeting's audio: the last seconds the encoder still holds.
+      Promise.race([
+        ipcHandlers?.finishMeetingAudioForQuit?.(),
         new Promise((resolve) => setTimeout(resolve, 1500)),
       ]),
       Promise.race([

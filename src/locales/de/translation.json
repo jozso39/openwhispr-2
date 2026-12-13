@@ -809,6 +809,7 @@
       "showInFolder": "Im Finder anzeigen",
       "showInFolderWindows": "Im Explorer anzeigen",
       "showInFolderLinux": "Im Dateimanager anzeigen",
+      "saveAudioAs": "Audio speichern unter…",
       "retryTranscription": "Erneut transkribieren",
       "retrying": "Wird erneut transkribiert…",
       "retrySuccess": "Transkription aktualisiert",
@@ -3130,8 +3131,9 @@
       "modelListUpdates": "Aktualisierungen der Modellliste",
       "modelListUpdatesDescription": "Prüft alle 15 Minuten die öffentliche Modellliste von OpenWhispr auf GitHub auf neue und eingestellte Modelle. Änderungen werden nach einem Neustart vollständig wirksam.",
       "audioRetention": "Audio-Aufbewahrung",
-      "audioRetentionDescription": "Diktat-Audio lokal für erneute Transkription und Download speichern. Audiodateien auf diesem Gerät werden nach Ablauf der Aufbewahrungsfrist automatisch gelöscht, unabhängig davon, welches Konto sie aufgenommen hat. Meeting-Audio wird niemals gespeichert.",
+      "audioRetentionDescription": "Diktat- und Meeting-Audio lokal für erneute Transkription und Download speichern. Audiodateien auf diesem Gerät werden nach Ablauf der Aufbewahrungsfrist automatisch gelöscht, unabhängig davon, welches Konto sie aufgenommen hat. Beim Löschen einer Notiz werden ihre Aufnahmen gelöscht.",
       "audioRetentionDisabled": "Deaktiviert",
+      "audioRetentionDisabledNote": "Neues Audio wird nicht gespeichert. Audio, das bereits auf diesem Gerät ist, bleibt, bis du es löschst.",
       "retentionDays_one": "{{count}} Tag",
       "retentionDays_other": "{{count}} Tage",
       "audioStorageUsage": "Speicherverbrauch",
@@ -3140,6 +3142,8 @@
       "audioStorageHistoryEmpty": "Keine Audiodateien in diesem Verlauf",
       "clearHistoryAudio": "Audio löschen",
       "clearAllAudioConfirm": "Alle gespeicherten Audiodateien löschen? Dies kann nicht rückgängig gemacht werden.",
+      "clearAllAudioConfirmDescription": "Dadurch werden {{count}} Audiodateien ({{size}}) von diesem Gerät gelöscht, Meeting-Aufnahmen eingeschlossen. Ein Meeting lässt sich nicht erneut aufnehmen.",
+      "clearAllAudioConfirmDescription_one": "Dadurch wird 1 Audiodatei ({{size}}) von diesem Gerät gelöscht. Ist es eine Meeting-Aufnahme, lässt sich das Meeting nicht erneut aufnehmen.",
       "dataRetention": "Datenaufbewahrung",
       "dataRetentionDescription": "Transkriptionen und Audio lokal im Verlauf speichern. Wenn deaktiviert, werden Transkriptionen eingefügt, aber nicht gespeichert.",
       "transcriptRetention": "Transkript-Aufbewahrung",
@@ -4917,6 +4921,7 @@
       },
       "muteMic": "Mikrofon stummschalten",
       "unmuteMic": "Mikrofon einschalten",
+      "audioRecordings": "Aufnahmen",
       "micMuted": "Mikrofon stummgeschaltet"
     },
     "participants": {
@@ -5057,8 +5062,19 @@
       "signInExpired": "Deine Anmeldung ist abgelaufen, daher kann die Notizaufnahme ihre Verbindung nicht erneuern und stoppt möglicherweise. Melde dich nach dem Ende dieser Aufnahme erneut an.",
       "systemAudioSilent": {
         "title": "Noch kein Meeting-Ton erkannt",
-        "description": "Bisher hat nur Ihr Mikrofon Ton aufgenommen. Sie sind in einem Videoanruf? Prüfen Sie, ob der Meeting-Ton auf diesem Computer wiedergegeben wird und nicht stummgeschaltet ist. Sie nehmen vor Ort auf? Dann können Sie diesen Hinweis ignorieren – Ihr Mikrofon nimmt den Raum auf."
+        "description": "Bisher hat nur Ihr Mikrofon Ton aufgenommen. Sie sind in einem Videoanruf? Prüfen Sie, ob der Meeting-Ton auf diesem Computer wiedergegeben wird und nicht stummgeschaltet ist. Sie nehmen vor Ort auf? Dann können Sie diesen Hinweis ignorieren – Ihr Mikrofon nimmt den Raum auf.",
+        "descriptionMac": "Bisher hat nur dein Mikrofon Ton aufgenommen. In einem Videoanruf? Prüfe, ob der Meeting-Ton auf diesem Computer abgespielt wird und ob OpenWhispr unter Systemeinstellungen → Datenschutz & Sicherheit → Bildschirm- & Systemaudioaufnahme aktiviert ist. Aufnahme vor Ort? Dann kannst du das ignorieren.",
+        "openSettings": "Systemeinstellungen öffnen"
       },
+      "audioRestarted": {
+        "title": "Meeting-Audio neu gestartet",
+        "description": "Die Audioaufnahme wurde beendet, daher wird der Rest dieses Meetings als weitere Aufnahme in dieser Notiz gespeichert. Das bisher gespeicherte Audio bleibt erhalten."
+      },
+      "audioStopped": {
+        "title": "Meeting-Audio wird nicht mehr gespeichert",
+        "description": "Die Audioaufnahme bricht immer wieder ab, daher hat der Rest dieses Meetings keine Aufnahme. Das bisher gespeicherte Audio bleibt erhalten, und die Live-Transkription läuft weiter."
+      },
+      "recordingCopyFailed": "Die Notiz dieser Aufnahme wurde gelöscht, und es konnte keine neue Notiz dafür erstellt werden, daher wird das Transkript nicht gespeichert. Das bisher aufgenommene Audio bleibt auf diesem Gerät, bis OpenWhispr neu startet.",
       "micInput2": {
         "title": "Ihr Mikrofon ist möglicherweise an Eingang 2",
         "description": "Eingang 1 ist stumm, während Eingang 2 Sprache aufnimmt. Notizaufnahme auf Eingang 2 umstellen?",

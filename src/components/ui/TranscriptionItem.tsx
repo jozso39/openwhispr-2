@@ -12,6 +12,7 @@ import {
   Copy,
   Trash2,
   FileText,
+  Download,
   FolderOpen,
   RotateCcw,
   Loader2,
@@ -50,6 +51,7 @@ interface TranscriptionItemProps {
   onCopy: (text: string) => void;
   onDelete: (id: number) => void;
   onShowAudioInFolder?: (id: number) => void;
+  onSaveAudioAs?: (id: number) => void;
   onRetryTranscription?: (id: number, options?: { isRecover?: boolean }) => Promise<void>;
   onOpenSettings?: (section?: string) => void;
 }
@@ -59,6 +61,7 @@ export default function TranscriptionItem({
   onCopy,
   onDelete,
   onShowAudioInFolder,
+  onSaveAudioAs,
   onRetryTranscription,
   onOpenSettings,
 }: TranscriptionItemProps) {
@@ -143,6 +146,12 @@ export default function TranscriptionItem({
         label: t("controlPanel.history.viewRawTranscript"),
         onSelect: () => setIsExpanded((expanded) => !expanded),
       },
+    hasAudio && {
+      key: "save-audio",
+      icon: Download,
+      label: t("controlPanel.history.saveAudioAs"),
+      onSelect: () => onSaveAudioAs?.(item.id),
+    },
     hasAudio && {
       key: "folder",
       icon: FolderOpen,

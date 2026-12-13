@@ -3178,6 +3178,7 @@ function startRecordingRescue(lostNoteId: number): Promise<number | null> {
       { error: (error as Error).message, noteId: lostNoteId },
       "meeting"
     );
+    reportMeetingError("recordingCopyFailed");
     return null;
   });
   const rescue = { lostNoteId, promise };
@@ -3227,9 +3228,19 @@ async function copyRecordingNote(lostNoteId: number): Promise<number | null> {
   let saved = ownPrivate ? await save(ownPrivate.id) : null;
   if (!saved?.success) saved = await save(null);
   const copy = saved?.success ? saved.note : undefined;
-  if (!copy) return null;
+  if (!copy) {
+    logger.error(
+      "A recording's note vanished; its copy could not be saved",
+      { noteId: lostNoteId },
+      "meeting"
+    );
+    reportMeetingError("recordingCopyFailed");
+    return null;
+  }
 
   recordingNoteCopies.set(lostNoteId, copy.id);
+  // The kept audio file goes with the recording, or cleanup takes it with the old note.
+  void api?.moveMeetingAudioToNote?.(lostNoteId, copy.id)?.catch(() => false);
   const state = useMeetingRecordingStore.getState();
   if (state.recordingNoteId === lostNoteId) {
     // The copy holds none of the note's earlier transcript, so neither does the recording.

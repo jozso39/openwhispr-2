@@ -36,6 +36,7 @@ interface HistoryViewProps {
   onOpenSettings: (section?: string) => void;
   onOpenIntegrations: () => void;
   onShowAudioInFolder: (id: number) => void;
+  onSaveAudioAs: (id: number) => void;
   onRetryTranscription: (id: number, options?: { isRecover?: boolean }) => Promise<void>;
   showDiscarded: boolean;
   onToggleDiscarded: () => void;
@@ -55,6 +56,7 @@ function HistoryView({
   onOpenSettings,
   onOpenIntegrations,
   onShowAudioInFolder,
+  onSaveAudioAs,
   onRetryTranscription,
   showDiscarded,
   onToggleDiscarded,
@@ -235,6 +237,7 @@ function HistoryView({
                         onCopy={copyToClipboard}
                         onDelete={deleteTranscription}
                         onShowAudioInFolder={onShowAudioInFolder}
+                        onSaveAudioAs={onSaveAudioAs}
                         onRetryTranscription={onRetryTranscription}
                         onOpenSettings={(section) => onOpenSettings(section ?? "transcription")}
                       />

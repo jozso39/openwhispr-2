@@ -809,6 +809,7 @@
       "showInFolder": "Afficher dans le Finder",
       "showInFolderWindows": "Afficher dans l'Explorateur",
       "showInFolderLinux": "Afficher dans le gestionnaire de fichiers",
+      "saveAudioAs": "Enregistrer l'audio sous…",
       "retryTranscription": "Retranscrire",
       "retrying": "Retranscription en cours…",
       "retrySuccess": "Transcription mise à jour",
@@ -3136,8 +3137,9 @@
       "modelListUpdates": "Mises à jour de la liste des modèles",
       "modelListUpdatesDescription": "Consulte toutes les 15 minutes la liste publique des modèles d'OpenWhispr sur GitHub pour repérer les modèles nouveaux et retirés. Les changements prennent pleinement effet après un redémarrage.",
       "audioRetention": "Conservation de l'audio",
-      "audioRetentionDescription": "Stocke l'audio de dictée localement pour la retranscription et le téléchargement. Les fichiers audio de cet appareil sont automatiquement supprimés après la période de conservation, quel que soit le compte qui les a enregistrés. L'audio des réunions n'est jamais stocké.",
+      "audioRetentionDescription": "Stocke l'audio des dictées et des réunions localement pour la retranscription et le téléchargement. Les fichiers audio de cet appareil sont automatiquement supprimés après la période de conservation, quel que soit le compte qui les a enregistrés. Supprimer une note supprime ses enregistrements.",
       "audioRetentionDisabled": "Désactivé",
+      "audioRetentionDisabledNote": "Aucun nouvel audio n'est enregistré. L'audio déjà présent sur cet appareil est conservé jusqu'à ce que vous l'effaciez.",
       "retentionDays_one": "{{count}} jour",
       "retentionDays_other": "{{count}} jours",
       "audioStorageUsage": "Espace utilisé",
@@ -3146,6 +3148,8 @@
       "audioStorageHistoryEmpty": "Aucun fichier audio dans cet historique",
       "clearHistoryAudio": "Supprimer l'audio",
       "clearAllAudioConfirm": "Supprimer tous les fichiers audio stockés ? Cette action est irréversible.",
+      "clearAllAudioConfirmDescription": "Cela supprime {{count}} fichiers audio ({{size}}) de cet appareil, enregistrements de réunions compris. Une réunion ne peut pas être enregistrée à nouveau.",
+      "clearAllAudioConfirmDescription_one": "Cela supprime 1 fichier audio ({{size}}) de cet appareil. S'il s'agit de l'enregistrement d'une réunion, elle ne peut pas être enregistrée à nouveau.",
       "dataRetention": "Conservation des données",
       "dataRetentionDescription": "Stocker les transcriptions et l'audio localement dans votre historique. Lorsque désactivé, les transcriptions sont collées mais pas enregistrées.",
       "transcriptRetention": "Conservation des transcriptions",
@@ -4925,6 +4929,7 @@
       },
       "muteMic": "Couper le microphone",
       "unmuteMic": "Réactiver le microphone",
+      "audioRecordings": "Enregistrements",
       "micMuted": "Microphone coupé"
     },
     "participants": {
@@ -5065,8 +5070,19 @@
       "signInExpired": "Votre session a expiré : l'enregistrement de notes ne peut pas renouveler sa connexion et risque de s'arrêter. Reconnectez-vous une fois cet enregistrement terminé.",
       "systemAudioSilent": {
         "title": "Aucun son de réunion détecté pour le moment",
-        "description": "Seul votre microphone a capté du son jusqu'à présent. Vous êtes en visioconférence ? Vérifiez que le son de la réunion est diffusé sur cet ordinateur et qu'il n'est pas coupé. Vous enregistrez en présentiel ? Vous pouvez ignorer ce message : votre microphone capte la salle."
+        "description": "Seul votre microphone a capté du son jusqu'à présent. Vous êtes en visioconférence ? Vérifiez que le son de la réunion est diffusé sur cet ordinateur et qu'il n'est pas coupé. Vous enregistrez en présentiel ? Vous pouvez ignorer ce message : votre microphone capte la salle.",
+        "descriptionMac": "Seul votre micro a capté du son jusqu'ici. En visioconférence ? Vérifiez que l'audio de la réunion est lu sur cet ordinateur et qu'OpenWhispr est activé dans Réglages Système → Confidentialité et sécurité → Enregistrement de l'écran et de l'audio système. Enregistrement en présentiel ? Vous pouvez ignorer ce message.",
+        "openSettings": "Ouvrir Réglages Système"
       },
+      "audioRestarted": {
+        "title": "L'audio de la réunion a redémarré",
+        "description": "L'enregistreur audio s'est arrêté : la suite de cette réunion est enregistrée comme un autre enregistrement dans cette note. L'audio déjà enregistré est conservé."
+      },
+      "audioStopped": {
+        "title": "L'audio de la réunion n'est plus enregistré",
+        "description": "L'enregistreur audio s'arrête sans cesse : la suite de cette réunion n'aura pas d'enregistrement. L'audio déjà enregistré est conservé et la transcription en direct continue."
+      },
+      "recordingCopyFailed": "La note de cet enregistrement a été supprimée et une nouvelle note n'a pas pu être créée, donc la transcription ne sera pas enregistrée. L'audio déjà enregistré reste sur cet appareil jusqu'au redémarrage d'OpenWhispr.",
       "micInput2": {
         "title": "Votre microphone est peut-être sur l’entrée 2",
         "description": "L’entrée 1 est silencieuse alors que l’entrée 2 capte de la voix. Passer l’enregistrement de notes sur l’entrée 2 ?",
