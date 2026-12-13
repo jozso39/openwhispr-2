@@ -123,6 +123,7 @@ import {
 import type { EnterpriseSetupMode } from "../types/enterpriseIdentity";
 import { bindInferenceRouteSetupMode, getManagedScopeResolution } from "./enterpriseIdentityStore";
 import { syncAfterLocalWrite } from "../services/syncAfterLocalWrite";
+import { applyLocalFirstDefaults, isFreshProfile } from "./localFirstDefaults";
 
 let _ReasoningService: typeof import("../services/ReasoningService").default | null = null;
 
@@ -617,6 +618,7 @@ const BOOLEAN_SETTINGS = new Set([
   "isSignedIn",
   "autoPasteEnabled",
   "keepTranscriptionInClipboard",
+  "showCardWithoutTextField",
   "dataRetentionEnabled",
   "saveDiscardedTranscriptions",
   "noteFilesEnabled",
@@ -748,6 +750,10 @@ function migrateProviderSettings() {
 
   localStorage.setItem("_providerSettingsMigrated", "1");
 }
+
+// Read before the first migration that derives a mode: afterwards every profile
+// holds one. See localFirstDefaults.ts.
+const startsLocalFirst = isBrowser && isFreshProfile(localStorage);
 
 migrateProviderSettings();
 
@@ -1044,6 +1050,10 @@ function migrateLLMScopeKeys() {
 
 migrateLLMScopeKeys();
 
+// After the last migration that writes a mode, so a new install keeps none of the
+// OpenWhispr Cloud modes they derive from an empty profile.
+if (startsLocalFirst) applyLocalFirstDefaults(localStorage);
+
 // The Voice Assistant scope shipped unseeded — empty provider and model, mode
 // defaulting to cloud — while the assistant panel answered on the Chat scope.
 // The assistant now answers on the Voice Assistant scope, so a profile that never
@@ -1276,6 +1286,7 @@ export interface SettingsState
   showTranscriptionPreview: boolean;
   autoPasteEnabled: boolean;
   keepTranscriptionInClipboard: boolean;
+  showCardWithoutTextField: boolean;
   noteFilesEnabled: boolean;
   noteFilesPath: string;
 
@@ -1629,6 +1640,7 @@ export interface SettingsState
   setShowTranscriptionPreview: (value: boolean) => void;
   setAutoPasteEnabled: (value: boolean) => void;
   setKeepTranscriptionInClipboard: (value: boolean) => void;
+  setShowCardWithoutTextField: (value: boolean) => void;
   setNoteFilesEnabled: (value: boolean) => void;
   setNoteFilesPath: (value: string) => void;
   setIsSignedIn: (value: boolean) => void;
@@ -2135,6 +2147,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   showTranscriptionPreview: readBoolean("showTranscriptionPreview", false),
   autoPasteEnabled: readBoolean("autoPasteEnabled", true),
   keepTranscriptionInClipboard: readBoolean("keepTranscriptionInClipboard", false),
+  showCardWithoutTextField: readBoolean("showCardWithoutTextField", true),
   noteFilesEnabled: readBoolean("noteFilesEnabled", false),
   noteFilesPath: readString("noteFilesPath", ""),
   isSignedIn: readBoolean("isSignedIn", false),
@@ -3040,6 +3053,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   setShowTranscriptionPreview: createBooleanSetter("showTranscriptionPreview"),
   setAutoPasteEnabled: createBooleanSetter("autoPasteEnabled"),
   setKeepTranscriptionInClipboard: createBooleanSetter("keepTranscriptionInClipboard"),
+  setShowCardWithoutTextField: createBooleanSetter("showCardWithoutTextField"),
   setNoteFilesEnabled: createBooleanSetter("noteFilesEnabled"),
   setNoteFilesPath: createStringSetter("noteFilesPath"),
 

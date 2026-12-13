@@ -30,7 +30,8 @@ function capturePanelTimers(t) {
     globalThis.setTimeout = originalSetTimeout;
     globalThis.clearTimeout = originalClearTimeout;
   });
-  return () => timers.findLast((timer) => timer.delay === FINAL_HIDE_MS && !timer.cancelled);
+  return (delay = FINAL_HIDE_MS) =>
+    timers.findLast((timer) => timer.delay === delay && !timer.cancelled);
 }
 
 async function mountLiveTranscript(t, initialProps = {}) {
@@ -243,4 +244,73 @@ test("hovering a final transcript pauses its active hide countdown and leaving r
 
   await React.act(async () => resumedHideTimer.callback());
   assert.equal(getPanel().openRef.current, false);
+});
+
+const UNPASTED_CARD_MS = 20000;
+const showUnpasted = (panel) =>
+  React.act(async () =>
+    panel.showFinalText("dictated with nothing focused", {
+      notice: "Not pasted",
+      hideAfterMs: UNPASTED_CARD_MS,
+    })
+  );
+
+test("a transcript that was not pasted opens the panel with its notice and a longer countdown", async (t) => {
+  const { getPanel } = await mountLiveTranscript(t);
+  const getHideTimer = capturePanelTimers(t);
+
+  await showUnpasted(getPanel());
+
+  assert.equal(getPanel().openRef.current, true);
+  assert.equal(getPanel().phase, "final");
+  assert.equal(getPanel().notice, "Not pasted");
+  assert.equal(getHideTimer(), undefined, "the short final flash must not close the card");
+  const hideTimer = getHideTimer(UNPASTED_CARD_MS);
+  assert.ok(hideTimer);
+
+  await React.act(async () => hideTimer.callback());
+  assert.equal(getPanel().openRef.current, false);
+});
+
+test("the pointer over an unpasted transcript pauses its countdown, and leaving restarts it in full", async (t) => {
+  const { getPanel } = await mountLiveTranscript(t);
+  const getHideTimer = capturePanelTimers(t);
+
+  await showUnpasted(getPanel());
+  const firstTimer = getHideTimer(UNPASTED_CARD_MS);
+  getPanel().holdFinal(true);
+  assert.equal(firstTimer.cancelled, true);
+  assert.equal(getHideTimer(UNPASTED_CARD_MS), undefined);
+
+  getPanel().holdFinal(false);
+  const resumedTimer = getHideTimer(UNPASTED_CARD_MS);
+  assert.ok(resumedTimer);
+  assert.equal(getPanel().openRef.current, true);
+});
+
+test("closing an unpasted transcript dismisses it and cancels its countdown", async (t) => {
+  const { getPanel } = await mountLiveTranscript(t);
+  const getHideTimer = capturePanelTimers(t);
+
+  await showUnpasted(getPanel());
+  await React.act(async () => getPanel().close({ suppress: true }));
+
+  assert.equal(getPanel().openRef.current, false);
+  assert.equal(getHideTimer(UNPASTED_CARD_MS), undefined);
+});
+
+test("the next dictation drops the notice and the longer countdown", async (t) => {
+  const { getPanel, rerender } = await mountLiveTranscript(t);
+  const getHideTimer = capturePanelTimers(t);
+
+  await showUnpasted(getPanel());
+  await rerender({ isRecording: true });
+  assert.equal(getPanel().notice, "");
+  assert.equal(getHideTimer(UNPASTED_CARD_MS), undefined);
+
+  await rerender({ isRecording: false });
+  await React.act(async () => getPanel().showFinalText("a pasted dictation's transcript"));
+  assert.equal(getPanel().notice, "");
+  assert.ok(getHideTimer(), "an ordinary final keeps the short flash");
+  assert.equal(getHideTimer(UNPASTED_CARD_MS), undefined);
 });

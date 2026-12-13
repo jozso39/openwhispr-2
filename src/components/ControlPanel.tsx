@@ -16,6 +16,7 @@ import { useDialogs } from "../hooks/useDialogs";
 import { useSignOut } from "../hooks/useSignOut";
 import { useHotkey } from "../hooks/useHotkey";
 import { useToast } from "./ui/useToast";
+import { useStoredAudioActions } from "../hooks/useStoredAudioActions";
 import { useUpdater } from "../hooks/useUpdater";
 import { updatePolicyMessageKey } from "../utils/updatePolicyMessage";
 import { recordingRecorderName } from "../utils/noteRecorder";
@@ -843,25 +844,7 @@ export default function ControlPanel({
     });
   }, [isSignedIn, showConfirmDialog, showAlertDialog, toast, t]);
 
-  const showAudioInFolder = useCallback(
-    async (id: number) => {
-      try {
-        const result = await window.electronAPI.showAudioInFolder(id);
-        if (!result?.success) {
-          toast({
-            title: t("controlPanel.history.audioNotFound"),
-            variant: "destructive",
-          });
-        }
-      } catch {
-        toast({
-          title: t("controlPanel.history.audioNotFound"),
-          variant: "destructive",
-        });
-      }
-    },
-    [toast, t]
-  );
+  const { saveAudioAs, showAudioInFolder } = useStoredAudioActions();
 
   const retryTranscription = useCallback(
     async (id: number, options?: { isRecover?: boolean }) => {
@@ -1545,6 +1528,7 @@ export default function ControlPanel({
                   deleteTranscription={deleteTranscription}
                   clearAllTranscriptions={clearAllTranscriptions}
                   onShowAudioInFolder={showAudioInFolder}
+                  onSaveAudioAs={saveAudioAs}
                   onRetryTranscription={retryTranscription}
                   showDiscarded={showDiscarded}
                   onToggleDiscarded={toggleShowDiscarded}

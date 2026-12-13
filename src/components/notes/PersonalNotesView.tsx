@@ -93,7 +93,6 @@ import {
   lockSegmentSpeaker,
   setSessionDiarizationEnabled,
   setSessionExpectedCount,
-  markRecordingNoteDeletedByUser,
   rescueRecordingNote,
 } from "../../stores/meetingRecordingStore";
 import { useNotesOnboarding } from "../../hooks/useNotesOnboarding";
@@ -883,16 +882,9 @@ export default function PersonalNotesView({
       if (shouldCancelPendingSavesForDelete(draftRef.current?.noteId ?? null, id)) {
         cancelPendingSaves(id);
       }
-      // Deleting the note being recorded deletes its transcript too, rather than saving it
-      // to a copy as a delete made elsewhere would.
-      const unmark = markRecordingNoteDeletedByUser(id);
-      try {
-        const result = await window.electronAPI.deleteNote(id);
-        if (!result?.success) unmark();
-      } catch (error) {
-        unmark();
-        throw error;
-      }
+      // Deleting the note being recorded lets the recording go on in a copy, as a delete
+      // made elsewhere does: its transcript and audio can't be recorded again.
+      await window.electronAPI.deleteNote(id);
     },
     [cancelPendingSaves, handleClearPendingSummary]
   );

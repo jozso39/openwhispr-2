@@ -564,7 +564,8 @@ export function LocalSetupStep({
               progress={downloads.rows[row.id]}
               started={downloads.started}
               switchable={row.id !== "dictation"}
-              cloudAllowed={plan.cloudAllowed}
+              // Cloud is advice only where this step can lead there (onUseCloud).
+              cloudAllowed={plan.cloudAllowed && Boolean(onUseCloud)}
               onToggle={() => row.id !== "dictation" && toggle(row.id)}
               onRetry={() => downloads.retry(row.id)}
             />

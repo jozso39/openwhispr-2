@@ -110,7 +110,7 @@ const SPEECH_MOCKS = {
     export const updateDisplayName = name => globalThis.__settingsPageOwner.updateDisplayName(name);
     export const changePassword = values => globalThis.__settingsPageOwner.changePassword(values);
   `,
-  "/hooks/useDialogs": `const noop = () => {}; const showAlertDialog = value => globalThis.__settingsPageOwner.alerts.push(value); export const useDialogs = () => ({ confirmDialog: {}, alertDialog: {}, showConfirmDialog: noop, showAlertDialog, hideConfirmDialog: noop, hideAlertDialog: noop });`,
+  "/hooks/useDialogs": `const noop = () => {}; const showAlertDialog = value => globalThis.__settingsPageOwner.alerts.push(value); export const useDialogs = () => ({ confirmDialog: {}, alertDialog: {}, showConfirmDialog: value => globalThis.__settingsPageOwner.confirms.push(value), showAlertDialog, hideConfirmDialog: noop, hideAlertDialog: noop });`,
   "/ui/HotkeyListInput": `
     import React from "react";
     export function HotkeyListInput(props) {
@@ -191,6 +191,7 @@ async function mountSettingsPageOwner(
       hotkeyMounts: 0,
       hotkeyDisposed: 0,
       alerts: [],
+      confirms: [],
     });
     observed.agentWrite = async () => ({ success: true });
     observed.translationWrite = async () => ({ success: true });

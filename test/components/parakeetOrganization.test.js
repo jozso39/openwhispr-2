@@ -244,7 +244,8 @@ test("adding Orukeet preserves fresh-install transcription modes and existing ba
   const state = useSettingsStore.getState();
   for (const prefix of ["", "meeting", "upload"]) {
     const key = (name) => (prefix ? prefix + name[0].toUpperCase() + name.slice(1) : name);
-    assert.equal(state[key("useLocalWhisper")], false);
+    // OpenWispr 2 starts local (src/stores/localFirstDefaults.ts), on Whisper.
+    assert.equal(state[key("useLocalWhisper")], true);
     assert.equal(state[key("localTranscriptionProvider")], "whisper");
     assert.equal(state[key("parakeetModel")], "");
   }

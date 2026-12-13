@@ -4,7 +4,7 @@
       "sectionTitle": "言語",
       "sectionDescription": "インターフェースと文字起こしの言語を個別に設定",
       "uiLabel": "インターフェース言語",
-      "uiDescription": "OpenWhispr のインターフェースで使用する言語を選択",
+      "uiDescription": "JožinWispr のインターフェースで使用する言語を選択",
       "transcriptionLabel": "文字起こし言語",
       "transcriptionDescription": "より正確な文字起こしのために話す言語を選択",
       "chineseScriptLabel": "中国語の字体（ディクテーション）",
@@ -70,12 +70,12 @@
     },
     "openControlPanel": "コントロールパネルを開く",
     "hideControlPanel": "コントロールパネルを非表示",
-    "quit": "OpenWhispr を終了",
-    "tooltip": "OpenWhispr - 音声ディクテーション"
+    "quit": "JožinWispr を終了",
+    "tooltip": "JožinWispr - 音声ディクテーション"
   },
   "menu": {
-    "appLabel": "OpenWhispr",
-    "quit": "OpenWhispr を終了",
+    "appLabel": "JožinWispr",
+    "quit": "JožinWispr を終了",
     "speech": "スピーチ",
     "settings": "設定...",
     "help": "ヘルプ",
@@ -94,8 +94,8 @@
       "message": "ブラウザでリンクを開けませんでした:\n{{url}}\n\nエラー: {{error}}"
     },
     "loadFailure": {
-      "title": "OpenWhispr の読み込みに失敗しました",
-      "message": "OpenWhispr の UI を読み込めませんでした。",
+      "title": "JožinWispr の読み込みに失敗しました",
+      "message": "JožinWispr の UI を読み込めませんでした。",
       "detail": {
         "window": "ウィンドウ: {{windowName}}",
         "error": "エラー {{errorCode}}: {{errorDescription}}",
@@ -106,17 +106,17 @@
   },
   "startup": {
     "error": {
-      "title": "OpenWhispr 起動エラー",
+      "title": "JožinWispr 起動エラー",
       "message": "アプリケーションの起動に失敗しました:\n\n{{error}}\n\nこの問題を報告してください。"
     },
     "globeHotkey": {
       "title": "Globe ホットキーが使用できません",
-      "message": "OpenWhispr は Globe キーのホットキーを有効にできませんでした。",
+      "message": "JožinWispr は Globe キーのホットキーを有効にできませんでした。",
       "details": {
         "unknown": "Globe リスナーの起動中に不明なエラーが発生しました。",
         "fallback": "Globe キーのショートカットは無効のままになります。既存のキーボードショートカットは引き続き使用できます。",
         "devHint": "`npm run compile:globe` を実行し、アプリを再ビルドしてリスナーバイナリを再生成してください。",
-        "reinstallHint": "OpenWhispr を再インストールするか、問題が解決しない場合はサポートにお問い合わせください。"
+        "reinstallHint": "JožinWispr を再インストールするか、問題が解決しない場合はサポートにお問い合わせください。"
       }
     }
   },
@@ -134,13 +134,13 @@
       "holdNeedsReleaseKey": "ホールドして話すには、macOS が離したことを検知できるキーが必要です。Globe、右 Option のような右側のキー、または修飾キー付きのショートカットです。タップならどのキーでも使えます。",
       "holdNeedsRegularKey": "ホールドを使うには、Control+Alt+Space のようにショートカットに通常のキーを追加してください。デスクトップは修飾キーだけを押し続けていることを検知できません。",
       "holdNeedsGnomePortal": "ホールドを使うには、GNOME 48 以降に含まれるグローバルショートカットポータルが必要です。タップはポータルがなくても使えます。",
-      "holdKeyNotRecognized": "ホールドを使うには、別のショートカットを選んでください。OpenWhispr のキーリスナーは \"{{hotkey}}\" のキーの一つを認識できません。タップならこのショートカットでも使えます。",
+      "holdKeyNotRecognized": "ホールドを使うには、別のショートカットを選んでください。JožinWispr のキーリスナーは \"{{hotkey}}\" のキーの一つを認識できません。タップならこのショートカットでも使えます。",
       "registrationFailed": "\"{{hotkey}}\" を登録できませんでした。別のアプリケーションで使用されている可能性があります。",
       "windowsKeyListenerMissing": "\"{{hotkey}}\" には Windows のキーリスナーが必要ですが、このインストールにはありません。通常のキーを使うショートカットを選んでください。",
       "updateFailedCheckFormat": "「{{hotkey}}」へのホットキーの更新に失敗しました。形式が正しいか確認してください。",
       "trySuggestions": "お試しください: {{suggestions}}",
       "slotConflict": "このホットキーは既に{{slot}}で使用されています。",
-      "cosmicConfigReadOnly": "OpenWhispr は COSMIC のショートカット設定を保存できませんでした。~/.config/cosmic に書き込み権限があるか確認してください。"
+      "cosmicConfigReadOnly": "JožinWispr は COSMIC のショートカット設定を保存できませんでした。~/.config/cosmic に書き込み権限があるか確認してください。"
     }
   },
   "systemSettings": {
@@ -188,8 +188,8 @@
     "close": "閉じる"
   },
   "windows": {
-    "pttUnavailable": "OpenWhispr のキーリスナーを利用できません。",
-    "listenerBlocked": "Windows が OpenWhispr のキーリスナーをブロックしました。ウイルス対策ソフトが原因の場合があります。OpenWhispr を再起動するまで、音声入力は \"{{hotkey}}\" をタップモードで使用し、ホールドと修飾キーのみのショートカットは無効になります。"
+    "pttUnavailable": "JožinWispr のキーリスナーを利用できません。",
+    "listenerBlocked": "Windows が JožinWispr のキーリスナーをブロックしました。ウイルス対策ソフトが原因の場合があります。JožinWispr を再起動するまで、音声入力は \"{{hotkey}}\" をタップモードで使用し、ホールドと修飾キーのみのショートカットは無効になります。"
   },
   "common": {
     "continue": "続ける",
@@ -247,13 +247,13 @@
     "managedDeviceAndWorkspace": "管理対象デバイスとワークスペース",
     "deviceLocalOnly": "このデバイスではローカル処理のみを使用します。以前ログインしたアカウントでもクラウド機能は利用できません。",
     "deviceSignInRequired": "組織により、このデバイスではログインが必要です。",
-    "devicePolicyInvalid": "デバイスポリシーを読み取れないか、無効です。管理者にお問い合わせください。修正されるまで OpenWhispr は使用できません。",
+    "devicePolicyInvalid": "デバイスポリシーを読み取れないか、無効です。管理者にお問い合わせください。修正されるまで JožinWispr は使用できません。",
     "deviceWorkspaceUnavailable": "このデバイスではローカル処理が必要ですが、保存されたアカウントのワークスペースポリシーを取得できません。ログアウトしてそのアカウントを使わずに続行するか、管理者にお問い合わせください。"
   },
   "onboarding": {
     "rehaul": {
       "permissions": {
-        "title": "3 分で OpenWhispr を設定",
+        "title": "3 分で JožinWispr を設定",
         "microphoneDescription": "録音中だけ音声を聞き取ります。",
         "accessibilityDescription": "どのアプリにもテキストを貼り付けます。",
         "systemAudioTitle": "システムオーディオ",
@@ -266,7 +266,7 @@
         "title": "どの言語を話しますか？",
         "titleLineOne": "どの言語を",
         "titleLineTwo": "話しますか？",
-        "description": "当てはまるものをすべて選択してください。OpenWhisprが言語の切り替えをより正確に認識できるようになります。"
+        "description": "当てはまるものをすべて選択してください。JožinWisprが言語の切り替えをより正確に認識できるようになります。"
       },
       "dictationHotkey": {
         "title": "ディクテーション用のショートカットを選びましょう",
@@ -276,9 +276,9 @@
         "activation": "タップかホールド？"
       },
       "assistantHotkey": {
-        "title": "OpenWhispr Assistant を設定",
+        "title": "JožinWispr Assistant を設定",
         "titleLineOne": "セットアップ",
-        "titleLineTwo": "OpenWhispr Assistant",
+        "titleLineTwo": "JožinWispr Assistant",
         "description": "画面を理解し、深く考え、文章を整えて操作までこなす AI のショートカット。",
         "highlights": {
           "models": {
@@ -310,15 +310,15 @@
         "title": "最初のディクテーションを試す",
         "titleLineOne": "最初の",
         "titleLineTwo": "ディクテーションを試す",
-        "description": "{{hotkey}} を押して話し始めてください。OpenWhispr が音声をテキストに変換します。",
-        "founder": "こんにちは、創業者のゲイブです。OpenWhispr を試してくれてありがとう！",
-        "prompt": "下のボックスをクリックしてショートカットを押し、教えてください。OpenWhispr に何をしてほしいですか？",
-        "placeholder": "ここをクリックしてからショートカットを押してください。OpenWhispr はどんなテキスト欄にも入力します。"
+        "description": "{{hotkey}} を押して話し始めてください。JožinWispr が音声をテキストに変換します。",
+        "founder": "こんにちは、創業者のゲイブです。JožinWispr を試してくれてありがとう！",
+        "prompt": "下のボックスをクリックしてショートカットを押し、教えてください。JožinWispr に何をしてほしいですか？",
+        "placeholder": "ここをクリックしてからショートカットを押してください。JožinWispr はどんなテキスト欄にも入力します。"
       },
       "assistantDemo": {
-        "title": "OpenWhispr Assistant を使ってみる",
+        "title": "JožinWispr Assistant を使ってみる",
         "titleLineOne": "ご紹介します",
-        "titleLineTwo": "OpenWhispr Assistant",
+        "titleLineTwo": "JožinWispr Assistant",
         "email": {
           "subject": "来週コーヒーでも？",
           "senderName": "マリア・アルバレス",
@@ -339,19 +339,19 @@
         },
         "scenarios": {
           "calendarScreen": {
-            "description": "{{hotkey}} を押して返したい内容を話してください。OpenWhispr が画面を読み取り、カレンダーを確認して、空き時間入りの返信に仕上げます。",
+            "description": "{{hotkey}} を押して返したい内容を話してください。JožinWispr が画面を読み取り、カレンダーを確認して、空き時間入りの返信に仕上げます。",
             "prompt": "「ぜひ話したいと返信して、来週空いている時間をいくつか伝えて」と話してみてください。"
           },
           "screen": {
-            "description": "{{hotkey}} を押して返したい内容を話してください。うまく言い回せなくても、OpenWhispr が画面のメールを読んで返信を書きます。",
+            "description": "{{hotkey}} を押して返したい内容を話してください。うまく言い回せなくても、JožinWispr が画面のメールを読んで返信を書きます。",
             "prompt": "「今は要点だけ共有しよう、あとサラも入れてと返信して」と話してみてください。"
           },
           "calendar": {
-            "description": "{{hotkey}} を押して返したい内容を話してください。OpenWhispr がカレンダーの空き時間を確認し、ざっくりした一言を送れるメールに整えます。",
+            "description": "{{hotkey}} を押して返したい内容を話してください。JožinWispr がカレンダーの空き時間を確認し、ざっくりした一言を送れるメールに整えます。",
             "prompt": "「マリアにローンチの件ぜひ話したいと返信して、来週の空いている時間をいくつか伝えて」と話してみてください。"
           },
           "general": {
-            "description": "{{hotkey}} を押して返したい内容を話してください。うまく言い回せなくても、OpenWhispr が短い一言を送れるメールに整えます。",
+            "description": "{{hotkey}} を押して返したい内容を話してください。うまく言い回せなくても、JožinWispr が短い一言を送れるメールに整えます。",
             "prompt": "「アレックスに、今は要点だけ共有してサラも入れてと返信して」と話してみてください。"
           }
         }
@@ -363,13 +363,13 @@
         "typing": "入力中…"
       },
       "notes": {
-        "title": "ボットなしで会議を録音 — OpenWhispr Notes",
+        "title": "ボットなしで会議を録音 — JožinWispr Notes",
         "titleLineOne": "ボットなしでミーティングを録音",
-        "titleLineTwoPrefix": "OpenWhispr の",
+        "titleLineTwoPrefix": "JožinWispr の",
         "titleLineTwoBrand": "Notes",
-        "description": "OpenWhispr は会話をわかりやすいノートに変換します。ミーティングボットが通話に参加することはありません。",
+        "description": "JožinWispr は会話をわかりやすいノートに変換します。ミーティングボットが通話に参加することはありません。",
         "hero": {
-          "description": "ミーティングを録音すれば、OpenWhispr が会話をわかりやすく整理されたノートに変換します。",
+          "description": "ミーティングを録音すれば、JožinWispr が会話をわかりやすく整理されたノートに変換します。",
           "chat": "ミーティングノートとチャット",
           "transcript": "全文の文字起こしを確認",
           "speakers": "誰が何を話したかを確認"
@@ -385,8 +385,8 @@
         }
       },
       "setupChoice": {
-        "title": "OpenWhispr のセットアップを選択",
-        "titleLineOne": "OpenWhispr の",
+        "title": "JožinWispr のセットアップを選択",
+        "titleLineOne": "JožinWispr の",
         "titleLineTwo": "セットアップを選択",
         "description": "働き方に合った方法を選んでください。",
         "unavailable": {
@@ -394,7 +394,7 @@
           "description": "ワークスペースのポリシーでは、文字起こしと AI の完全なセットアップが許可されていません。管理者にお問い合わせください。"
         },
         "cloud": {
-          "title": "OpenWhispr Cloud",
+          "title": "JožinWispr Cloud",
           "description": "最速かつ最も正確な音声文字起こし。",
           "continue": "無料で続ける",
           "signIn": "無料でサインイン",
@@ -431,7 +431,7 @@
             "device": "音声は100%このPC内で処理され外部に出ません",
             "offline": "セットアップ後はどこでもオフラインで動作",
             "free": "業界最高水準のローカルモデルが完全無料",
-            "flagshipModels": "OpenWhispr Ribbon 1、Cohere Transcribe 2 など多数"
+            "flagshipModels": "JožinWispr Ribbon 1、Cohere Transcribe 2 など多数"
           },
           "tradeoffs": {
             "space": "最低{{minimumSpace}} GBの空き容量が必要",
@@ -562,7 +562,7 @@
           "downloading": "ダウンロード中",
           "proceed": "次へ進む",
           "noSpace": "空き容量が不足しています",
-          "useCloud": "代わりに OpenWhispr Cloud を使う"
+          "useCloud": "代わりに JožinWispr Cloud を使う"
         },
         "retry": "再試行",
         "retryRow": "{{row}}を再試行",
@@ -607,14 +607,14 @@
       "accessibilityTitle": "アクセシビリティ",
       "accessibilityDescription": "完成したテキストを、今使っているアプリ（ドキュメント、メール、チャット）に直接入力します。",
       "testAndGrant": "テストして許可",
-      "requiredForApp": "OpenWhispr の動作に必要です",
+      "requiredForApp": "JožinWispr の動作に必要です",
       "microphoneRequired": "マイクへのアクセスが必要です",
       "openSystemSettings": "システム設定を開く",
       "systemAudioTitle": "システムオーディオ",
       "systemAudioDescription": "会議レコーダーが通話の相手側の音声（会議、講義、ポッドキャストなど）を聴けるようにします。後から設定で有効にできます。",
       "optional": "任意",
       "recommended": "推奨",
-      "accessibilityTroubleshooting": "システム設定 → アクセシビリティで、OpenWhisprのスイッチをオフにしてから再度オンにしてください。OpenWhisprがリストに表示されていない場合は、+ をクリックしてアプリケーションフォルダから追加してください。それでも解決しませんか？support@openwhispr.com までメールでお問い合わせください。"
+      "accessibilityTroubleshooting": "システム設定 → アクセシビリティで、JožinWisprのスイッチをオフにしてから再度オンにしてください。JožinWisprがリストに表示されていない場合は、+ をクリックしてアプリケーションフォルダから追加してください。それでも解決しませんか？support@openwhispr.com までメールでお問い合わせください。"
     },
     "transcription": {
       "title": "文字起こし設定",
@@ -634,18 +634,18 @@
       "textareaPlaceholder": "ここをクリックしてホットキーでディクテーション..."
     },
     "connectivity": {
-      "title": "このネットワークから OpenWhispr Cloud に接続できません",
+      "title": "このネットワークから JožinWispr Cloud に接続できません",
       "body": "{{cause}} ローカルエンジンに切り替えるか、続行して後でもう一度お試しください。",
       "useLocal": "ローカルエンジンを使う",
       "continue": "そのまま続行"
     },
     "useCase": {
-      "title": "OpenWhispr をどのように使いますか？",
-      "titleLineOne": "OpenWhisprを",
+      "title": "JožinWispr をどのように使いますか？",
+      "titleLineOne": "JožinWisprを",
       "titleLineTwo": "どう使いますか？",
       "description": "当てはまるものをすべて選んでください。それに合わせてセットアップします。",
       "noteLabel": "他に伝えておきたいことはありますか？",
-      "notePlaceholder": "OpenWhispr の使い方を教えてください（任意）",
+      "notePlaceholder": "JožinWispr の使い方を教えてください（任意）",
       "proceedToSetup": "設定に進む",
       "options": {
         "dictation": {
@@ -678,13 +678,13 @@
     "meeting": {
       "title": "会議メモ",
       "description": "会議を記録して要約します",
-      "autoDetect": "OpenWhispr は会議中であることを自動的に検出し、メモの開始を提案します。あなたの操作なしに録音されることはありません。",
+      "autoDetect": "JožinWispr は会議中であることを自動的に検出し、メモの開始を提案します。あなたの操作なしに録音されることはありません。",
       "hotkeyLabel": "会議ホットキー",
       "hotkeyHint": "任意 — 会議中に押すとすぐにメモを開始できます。"
     },
     "finish": {
       "title": "準備完了",
-      "cloudDescription": "OpenWhispr Cloud をご利用中です — 高速・高精度、データ保持なし、毎週 2,000 ワード無料。すべてを端末内で処理したい場合は、設定からローカル処理に切り替えられます。",
+      "cloudDescription": "JožinWispr Cloud をご利用中です — 高速・高精度、データ保持なし、毎週 2,000 ワード無料。すべてを端末内で処理したい場合は、設定からローカル処理に切り替えられます。",
       "localDescription": "ローカル処理またはご自身の API キーで設定済みです。音声の処理方法はいつでも設定から変更できます。",
       "cleanupNote": "AI によるテキスト整形は適切な初期設定で動作します。設定からいつでも調整できます。",
       "openSettings": "設定を開く",
@@ -720,21 +720,21 @@
       "return": "初期設定に戻る",
       "missingApp": "または＋でアプリを選択",
       "failed": "アクセスを確認できませんでした。",
-      "microphone": "「マイク」でOpenWhisprをオンにしてください。",
-      "accessibility": "OpenWhisprを「アクセシビリティ」にドラッグしてオンにしてください。",
-      "selectApp": "「プライバシーとセキュリティ」で「System & App Protection Override」を開き、OpenWhisprを選択してください。",
-      "systemAudio": "「システムオーディオの録音のみ」でOpenWhisprをオンにしてください。",
-      "screenContext": "OpenWhisprを「画面収録とシステムオーディオ録音」にドラッグしてオンにしてください。",
+      "microphone": "「マイク」でJožinWisprをオンにしてください。",
+      "accessibility": "JožinWisprを「アクセシビリティ」にドラッグしてオンにしてください。",
+      "selectApp": "「プライバシーとセキュリティ」で「System & App Protection Override」を開き、JožinWisprを選択してください。",
+      "systemAudio": "「システムオーディオの録音のみ」でJožinWisprをオンにしてください。",
+      "screenContext": "JožinWisprを「画面収録とシステムオーディオ録音」にドラッグしてオンにしてください。",
       "settings": "設定を開く",
       "check": "再確認",
       "restart": "アプリを再起動",
-      "restartRequired": "画面アクセスを適用するにはOpenWhisprを再起動してください。"
+      "restartRequired": "画面アクセスを適用するにはJožinWisprを再起動してください。"
     }
   },
   "streaming": {
     "errors": {
       "cloudUnreachable": {
-        "title": "OpenWhispr Cloud に接続できません",
+        "title": "JožinWispr Cloud に接続できません",
         "generic": "ネットワーク要求に失敗しました。接続を確認してください。",
         "dnsBlocked": "DNS が the server を解決できません — 広告ブロッカーやフィルターに遮断されている可能性があります。",
         "refused": "接続が拒否されました — ファイアウォールまたは VPN の可能性があります。",
@@ -747,14 +747,14 @@
   "controlPanel": {
     "updateRequiredByOrg": {
       "title": "アップデートが必要です",
-      "description": "組織では OpenWhispr {{version}} 以降が必要です。アプリを更新してください。",
-      "contactIT": "組織では OpenWhispr {{version}} 以降が必要です。承認済みのバージョンのインストールについて IT 部門にお問い合わせください。"
+      "description": "組織では JožinWispr {{version}} 以降が必要です。アプリを更新してください。",
+      "contactIT": "組織では JožinWispr {{version}} 以降が必要です。承認済みのバージョンのインストールについて IT 部門にお問い合わせください。"
     },
     "update": {
       "readyTitle": "アップデートの準備完了",
       "readyDescription": "「アップデートをインストール」をクリックして最新バージョンで再起動します。",
       "installTitle": "アップデートをインストール",
-      "installDescription": "OpenWhispr はアップデートを適用するために再起動します。作業中のデータは保存されます。",
+      "installDescription": "JožinWispr はアップデートを適用するために再起動します。作業中のデータは保存されます。",
       "couldNotInstallTitle": "アップデートをインストールできませんでした",
       "couldNotInstallDescription": "問題が発生しました。もう一度お試しください。",
       "couldNotDownloadTitle": "アップデートをダウンロードできませんでした",
@@ -769,7 +769,7 @@
     },
     "accessibilityMissing": {
       "title": "アクセシビリティの許可が必要です",
-      "description": "OpenWhispr が正しく動作するにはアクセシビリティの許可が必要です。以下で有効にしてください。"
+      "description": "JožinWispr が正しく動作するにはアクセシビリティの許可が必要です。以下で有効にしてください。"
     },
     "billing": {
       "pastDueTitle": "お支払いを処理できませんでした",
@@ -824,6 +824,7 @@
       "showInFolder": "Finderで表示",
       "showInFolderWindows": "エクスプローラーで表示",
       "showInFolderLinux": "ファイルマネージャーで表示",
+      "saveAudioAs": "音声を別名で保存…",
       "retryTranscription": "再文字起こし",
       "retrying": "再文字起こし中…",
       "retrySuccess": "文字起こしが更新されました",
@@ -840,6 +841,14 @@
         "badge": "破棄済み",
         "recording": "破棄した録音",
         "recordingWithDuration": "破棄した録音 · {{duration}}",
+        "silenceGate": {
+          "badge": "無視",
+          "tooShort": "短すぎて音声ではありません · {{duration}}",
+          "littleSpeech": "音声がわずか: {{duration}} 中 {{speech}}",
+          "energySilence": "無音（エネルギー判定、音声検出器なし） · {{duration}}",
+          "emptyTranscript": "文字起こし結果なし: {{duration}} 中 {{speech}} の音声",
+          "emptyTranscriptNoSpeech": "文字起こし結果なし · {{duration}}"
+        },
         "recover": "復元",
         "recovered": "復元しました"
       },
@@ -865,7 +874,7 @@
     },
     "cloudNudge": {
       "title": "サインインしました",
-      "description": "音声入力は引き続きご自身の設定で動作します。いつでも OpenWhispr Cloud に切り替えられます。",
+      "description": "音声入力は引き続きご自身の設定で動作します。いつでも JožinWispr Cloud に切り替えられます。",
       "action": "設定を開く"
     }
   },
@@ -977,7 +986,7 @@
           "modelNotFound": "AWS Bedrock はリージョン {{region}} で選択したモデルを見つけられませんでした。モデル ID とそのリージョンでの提供状況を確認してください。",
           "configurationRejected": "AWS Bedrock はリージョン {{region}} のモデル設定を拒否しました。モデル ID、推論プロファイル、リージョンを確認してください。",
           "notConfigured": "AWS Bedrock が正しく設定されていません。リージョンと AWS 認証情報を確認してください。",
-          "serviceUnavailable": "需要が高いため、AWS Bedrock は一時的に利用できません。これは OpenWhispr の障害ではなく AWS サービス側の問題です。数分後にもう一度お試しください。",
+          "serviceUnavailable": "需要が高いため、AWS Bedrock は一時的に利用できません。これは JožinWispr の障害ではなく AWS サービス側の問題です。数分後にもう一度お試しください。",
           "throttled": "リクエストが多すぎるため、AWS Bedrock は一時的にリクエストを制限しています。少し待ってから再試行してください。続く場合は、AWS 管理者に Bedrock の使用量とクォータの確認を依頼してください。",
           "timeout": "AWS Bedrock が時間内に応答しませんでした。もう一度お試しください。続く場合は、インターネット接続と AWS Bedrock サービスの状態を確認してください。",
           "network": "AWS Bedrock に接続できませんでした。インターネット接続を確認して、もう一度お試しください。",
@@ -1078,7 +1087,7 @@
       "translit": "ラテン文字に翻字"
     },
     "elevenlabs": {
-      "keytermsNote": "OpenWhispr は辞書の用語のうち条件を満たすものを ElevenLabs に送信します。用語が含まれる場合、ElevenLabs の料金が 20% 高くなります。"
+      "keytermsNote": "JožinWispr は辞書の用語のうち条件を満たすものを ElevenLabs に送信します。用語が含まれる場合、ElevenLabs の料金が 20% 高くなります。"
     },
     "zoom": {
       "premiumNote": "English Pro には Zoom Scribe のプレミアムモデルへのアクセスが必要です。"
@@ -1086,6 +1095,9 @@
   },
   "hooks": {
     "audioRecording": {
+      "noTextTarget": {
+        "notice": "Not pasted: no text field in focus"
+      },
       "cleanupSignedOut": "AIクリーンアップはOpenWhispr Cloudを使用しますが、サインインしていません。",
       "cleanupUnconfigured": "AIクリーンアップはオンですが、クリーンアップモデルが設定されていません。",
       "errorTitles": {
@@ -1143,7 +1155,7 @@
         "description": "録音の一部を文字起こしできませんでした。"
       },
       "errorDescriptions": {
-        "sessionExpired": "OpenWhispr Cloud のセッションが利用できません。「設定」から再度サインインしてください。",
+        "sessionExpired": "JožinWispr Cloud のセッションが利用できません。「設定」から再度サインインしてください。",
         "offline": "オフラインです。クラウド文字起こしにはインターネット接続が必要です。",
         "dailyLimitReached": "本日の文字起こし上限に達しました。明日もう一度お試しいただくか、プランをアップグレードしてください。",
         "cloudLimitReachedSaved": "録音は履歴に保存されています。文字起こしするにはアップグレードしてください。",
@@ -1157,7 +1169,7 @@
         "managedRouteInvalid": "設定の不一致により、マネージド文字起こしを開始できませんでした。もう一度お試しいただくか、管理者にお問い合わせください。",
         "managedAuthRejected": "組織のマネージド文字起こしの認証情報が拒否されました。管理者にお問い合わせください。",
         "managedRequestRejected": "組織の文字起こしサービスがこの音声を拒否しました（HTTP {{status}}）。もう一度お試しいただくか、管理者にお問い合わせください。",
-        "managedResponseMalformed": "組織の文字起こしサービスから OpenWhispr が読み取れない応答が返されました。もう一度お試しいただくか、管理者にお問い合わせください。",
+        "managedResponseMalformed": "組織の文字起こしサービスから JožinWispr が読み取れない応答が返されました。もう一度お試しいただくか、管理者にお問い合わせください。",
         "managedChunkTooLarge": "この音声を組織の文字起こしサービスに送れるほど小さく分割できませんでした。管理者にお問い合わせください。",
         "streamingOnlyProvider": "このプロバイダーはライブ文字起こしのみに対応しています。ファイルのアップロードや再実行には別のプロバイダーを選択してください。",
         "providerKeyMissing": "文字起こしプロバイダーのAPIキーが設定されていません。設定 → 音声認識 から追加してください。",
@@ -1190,22 +1202,22 @@
         "notAppliedTitle": "選択範囲の編集を適用できませんでした",
         "changed": "処理中に選択したテキストまたは対象アプリが変更されました。置換は行われていません。",
         "expired": "選択範囲の編集が期限切れになりました。テキストを選択し直して再試行してください。",
-        "pasteFailed": "OpenWhispr は編集を生成しましたが、選択したテキストを置換できませんでした。",
-        "modifiersHeld": "OpenWhispr は編集を生成しましたが、修飾キー（Ctrl や Shift など）が押されたままだったため、適用されませんでした。編集内容はクリップボードにあります。",
-        "modifiersHeldClipboardFailed": "OpenWhispr は編集を生成しましたが、修飾キー（Ctrl や Shift など）が押されたままだったため、適用されず、クリップボードにもコピーできませんでした。",
-        "unavailable": "OpenWhispr は選択したテキストを安全に読み取れませんでした。アクセシビリティまたは入力自動化の権限を確認してください。",
+        "pasteFailed": "JožinWispr は編集を生成しましたが、選択したテキストを置換できませんでした。",
+        "modifiersHeld": "JožinWispr は編集を生成しましたが、修飾キー（Ctrl や Shift など）が押されたままだったため、適用されませんでした。編集内容はクリップボードにあります。",
+        "modifiersHeldClipboardFailed": "JožinWispr は編集を生成しましたが、修飾キー（Ctrl や Shift など）が押されたままだったため、適用されず、クリップボードにもコピーできませんでした。",
+        "unavailable": "JožinWispr は選択したテキストを安全に読み取れませんでした。アクセシビリティまたは入力自動化の権限を確認してください。",
         "tooLarge": "選択範囲が大きすぎます。6,000文字以内を選択してください。",
         "reasoningFailed": "AI は選択範囲の編集を完了できませんでした。元のテキストは変更されていません。",
         "invalidResponse": "AI が無効な編集応答を返しました。テキストは置き換えられていません。テキストを選択して、もう一度お試しください。",
         "emptyResponse": "AI が空の編集結果を返しました。テキストは置き換えられていません。より具体的な指示をお試しください。",
         "truncatedResponse": "AI が編集の完了前に停止しました。テキストは置き換えられていません。選択するテキストを減らしてお試しください。",
-        "wlCopyMissing": "OpenWhispr は編集を生成しましたが、このデスクトップでは Wayland アプリは wl-copy を通してしか貼り付けたテキストを読み取れません。編集を適用するには wl-clipboard をインストールしてください。",
-        "wlCopyFailed": "OpenWhispr は編集を生成しましたが、wl-copy が Wayland アプリ向けにコピーできなかったため、適用されませんでした。"
+        "wlCopyMissing": "JožinWispr は編集を生成しましたが、このデスクトップでは Wayland アプリは wl-copy を通してしか貼り付けたテキストを読み取れません。編集を適用するには wl-clipboard をインストールしてください。",
+        "wlCopyFailed": "JožinWispr は編集を生成しましたが、wl-copy が Wayland アプリ向けにコピーできなかったため、適用されませんでした。"
       },
       "pastePermission": {
         "title": "自動貼り付けを許可",
-        "description": "システム設定 → プライバシーとセキュリティ → アクセシビリティでOpenWhisprを有効にしてください。",
-        "settingsFailed": "設定を開けませんでした。システム設定 → プライバシーとセキュリティ → アクセシビリティを開き、OpenWhisprを有効にしてください。",
+        "description": "システム設定 → プライバシーとセキュリティ → アクセシビリティでJožinWisprを有効にしてください。",
+        "settingsFailed": "設定を開けませんでした。システム設定 → プライバシーとセキュリティ → アクセシビリティを開き、JožinWisprを有効にしてください。",
         "manualPaste": "下のボタンでテキストをコピーし、{{shortcut}}を押して貼り付けてください。",
         "openSettings": "設定を開く",
         "copyToClipboard": "テキストをコピー",
@@ -1217,7 +1229,7 @@
       "pasteFailed": {
         "title": "自動貼り付けに失敗しました"
       },
-      "interruptedRecordingRecovered": "このディクテーションの完了前に OpenWhispr が終了したため、録音を復元しました。",
+      "interruptedRecordingRecovered": "このディクテーションの完了前に JožinWispr が終了したため、録音を復元しました。",
       "waylandClipboard": {
         "title": "文字起こしは貼り付けられませんでした",
         "wlCopyMissing": "このデスクトップでは、Wayland アプリは wl-copy を通してしか貼り付けたテキストを読み取れません。音声入力を貼り付けるには wl-clipboard をインストールしてください。",
@@ -1295,7 +1307,7 @@
       "micErrors": {
         "accessFailed": "マイクへのアクセスに失敗しました。もう一度お試しください。",
         "noMicrophones": "マイクが検出されませんでした。{{settingsPath}} でマイクを接続または選択してください。",
-        "permissionDenied": "権限が拒否されました。{{privacyPath}} を開いて OpenWhispr を許可してください。",
+        "permissionDenied": "権限が拒否されました。{{privacyPath}} を開いて JožinWispr を許可してください。",
         "couldNotStart": "選択したマイクを開始できませんでした。{{settingsPath}} で入力デバイスを選択してから、テストを再実行してください。",
         "noActiveInput": "アクティブな音声入力が見つかりませんでした。{{settingsPath}} でマイクを選択してください。",
         "unknown": "マイクへのアクセスに失敗しました: {{error}}。別の入力デバイスを選択してもう一度お試しください。",
@@ -1324,8 +1336,8 @@
         "accessibilityNeeded": "テキストの自動貼り付けを有効にするには、システム設定でアクセシビリティの権限を許可してください。",
         "windowsReady": "Windows では自動貼り付けに特別な権限は必要ありません。準備完了です！",
         "linuxReadyWithMethod": "{{method}} を使用した自動貼り付けが利用可能です。準備完了です！",
-        "waylandClipboardMode": "この Wayland セッションでは自動貼り付けが利用できません。OpenWhispr はテキストをクリップボードにコピーしますので、Ctrl+V で貼り付けてください。",
-        "optionalPasteTool": "自動貼り付けには {{tool}} をインストールしてください:\n\n{{installCmd}}{{waylandNote}}\n\nインストールしなくても OpenWhispr は使用できます。テキストがクリップボードにコピーされるので、Ctrl+V で貼り付けてください。"
+        "waylandClipboardMode": "この Wayland セッションでは自動貼り付けが利用できません。JožinWispr はテキストをクリップボードにコピーしますので、Ctrl+V で貼り付けてください。",
+        "optionalPasteTool": "自動貼り付けには {{tool}} をインストールしてください:\n\n{{installCmd}}{{waylandNote}}\n\nインストールしなくても JožinWispr は使用できます。テキストがクリップボードにコピーされるので、Ctrl+V で貼り付けてください。"
       },
       "alerts": {
         "accessibilityNeeded": "アクセシビリティの権限が必要です！システム設定で許可してください。"
@@ -1338,7 +1350,7 @@
         "defaultPasteTool": "xdotool",
         "xdotoolXwayland": "xdotool（XWayland アプリ）"
       },
-      "accessibilityTestText": "OpenWhispr アクセシビリティテスト",
+      "accessibilityTestText": "JožinWispr アクセシビリティテスト",
       "warning": {
         "messages": {
           "macos": "サウンド設定で入力デバイスを確認してください",
@@ -1353,7 +1365,7 @@
   "auth": {
     "cloudNotConfigured": "クラウド未設定",
     "sessionExpired": "セッションの有効期限が切れました",
-    "unconfirmedSession": "サインインを確認できなかったため、何も変更されていません。OpenWhispr がサーバーに接続できるようになってから再試行してください。",
+    "unconfirmedSession": "サインインを確認できなかったため、何も変更されていません。JožinWispr がサーバーに接続できるようになってから再試行してください。",
     "common": {
       "back": "戻る",
       "continue": "続ける",
@@ -1418,7 +1430,7 @@
       "emailRequired": "SSO を使用するには勤務先のメールアドレスを入力してください。",
       "failed": "シングルサインオンに失敗しました。もう一度お試しください。",
       "companySignInTitle": "会社のサインインを使用",
-      "requiredDescription": "{{domain}} では OpenWhispr に SSO が必須です。",
+      "requiredDescription": "{{domain}} では JožinWispr に SSO が必須です。",
       "availableDescription": "{{domain}} のアカウントは会社の SSO に対応しています。",
       "useEmailInstead": "メールアドレスとパスワードを使用"
     },
@@ -1427,10 +1439,10 @@
       "continueWithApple": "Apple で続ける",
       "continueWithGoogle": "Google で続ける",
       "continueWithMicrosoft": "Microsoft で続ける",
-      "protocolUnavailable": "ブラウザでのサインインを利用できません — システムの「既定のアプリ」設定で openwhispr:// プロトコルを再登録してください。"
+      "protocolUnavailable": "ブラウザでのサインインを利用できません — システムの「既定のアプリ」設定で jozinwispr:// プロトコルを再登録してください。"
     },
     "welcomeSubtitle": "あなたの声の力を、あなたのやり方で。",
-    "welcomeTitle": "OpenWhispr へようこそ"
+    "welcomeTitle": "JožinWispr へようこそ"
   },
   "cleanupPrompt": "クリーンアップ",
   "developerSection": {
@@ -1652,14 +1664,14 @@
     "recheckChecking": "確認中...",
     "title": "自動貼り付け",
     "usingMethodPrefix": "使用中:",
-    "waylandClipboardDescription": "この Wayland セッションでは自動貼り付けが利用できません。OpenWhispr はテキストをクリップボードにコピーしますので、Ctrl+V で手動で貼り付けてください。",
+    "waylandClipboardDescription": "この Wayland セッションでは自動貼り付けが利用できません。JožinWispr はテキストをクリップボードにコピーしますので、Ctrl+V で手動で貼り付けてください。",
     "waylandClipboardTitle": "Wayland でのクリップボードモード",
     "windowsReady": "Windows は自動貼り付けに標準対応しています。設定は不要です！",
-    "withoutToolPrefix": "このツールがない場合、OpenWhispr はテキストをクリップボードにコピーします。Ctrl+V で手動で貼り付けてください。",
+    "withoutToolPrefix": "このツールがない場合、JožinWispr はテキストをクリップボードにコピーします。Ctrl+V で手動で貼り付けてください。",
     "wtypeFallbackDescription": "この wlroots 系コンポジターでは wtype が推奨される自動貼り付け方法です。代替手段も利用できますが、信頼性が低い場合があります。",
     "xwaylandAppsOnly": "自動貼り付けは XWayland アプリのみで動作します",
     "wlClipboardTitle": "Wayland アプリに貼り付けるには wl-clipboard をインストールしてください",
-    "wlClipboardDescription": "このデスクトップでは、Wayland アプリは OpenWhispr がコピーしたテキストを wl-copy を通してしか読み取れません。音声入力を貼り付けるには、wl-clipboard をインストールしてください："
+    "wlClipboardDescription": "このデスクトップでは、Wayland アプリは JožinWispr がコピーしたテキストを wl-copy を通してしか読み取れません。音声入力を貼り付けるには、wl-clipboard をインストールしてください："
   },
   "promptStudio": {
     "common": {
@@ -1705,7 +1717,7 @@
       "none": "なし",
       "outputLabel": "出力",
       "processing": "処理中...",
-      "openwhisprCloud": "OpenWhispr Cloud",
+      "openwhisprCloud": "JožinWispr Cloud",
       "providerLabel": "プロバイダー",
       "run": "テスト実行",
       "customEndpoint": "カスタムエンドポイント",
@@ -1820,7 +1832,7 @@
       "offline": "オフライン",
       "offlineAccount": {
         "title": "前回サインイン時の情報を表示中",
-        "description": "OpenWhispr がサーバーに接続できるようになるまで、同期とアカウントの変更は一時停止されます。"
+        "description": "JožinWispr がサーバーに接続できるようになるまで、同期とアカウントの変更は一時停止されます。"
       },
       "planLabels": {
         "free": "無料",
@@ -1887,7 +1899,7 @@
       "title": "アカウント",
       "toasts": {
         "approachingLimit": {
-          "description": "今週、OpenWhispr Cloud で {{limit}} ワード中 {{used}} ワードを使用しました。Pro にアップグレードして無制限にご利用ください。",
+          "description": "今週、JožinWispr Cloud で {{limit}} ワード中 {{used}} ワードを使用しました。Pro にアップグレードして無制限にご利用ください。",
           "title": "クラウドのワード上限に近づいています"
         }
       },
@@ -1903,7 +1915,7 @@
         "button": "アカウントを削除",
         "deleting": "削除中...",
         "title": "アカウントを削除しますか？",
-        "description": "OpenWhispr アカウントと個人データを完全に削除します。ワークスペース所有のコンテンツと他のローカルユーザーのデータはこのデバイスに残ります。",
+        "description": "JožinWispr アカウントと個人データを完全に削除します。ワークスペース所有のコンテンツと他のローカルユーザーのデータはこのデバイスに残ります。",
         "confirmText": "アカウントを削除",
         "eraseDeviceLabel": "このデバイス上のすべてのデータも消去する",
         "eraseDeviceDescription": "すべてのローカルユーザーのノートとワークスペースキャッシュ、ダウンロード済みモデル、設定、カレンダー接続、認証情報、録音を削除します。",
@@ -1955,13 +1967,13 @@
       "description": "文字起こしのクリーンアップ、コマンド処理、エラー修正を行いながら、あなたの話し方を維持します。",
       "assemblyAiCleanup": {
         "pickerOn": "AssemblyAI Dictation には通常の整形が含まれています。",
-        "pickerOff": "整形はオフです。OpenWhispr は元の発言を貼り付けます。",
+        "pickerOff": "整形はオフです。JožinWispr は元の発言を貼り付けます。",
         "description": "AssemblyAI は整形済みの文章と元の発言の両方を返します。整形をオンにすると整形済みの文章が、オフにすると元の発言が貼り付けられます。",
         "standard": "通常の音声入力の整形",
         "included": "音声入力モデルに含まれています。別の整形モデルは不要です。",
         "advanced": "高度な整形",
         "summary": "カスタム指示やトーン・スタイル用に保存したプロバイダー",
-        "advancedHelp": "通常の整形は AssemblyAI が行います。カスタム指示やトーン・スタイルの適用に追加の整形が必要なときに OpenWhispr が使うプロバイダーを選択します。",
+        "advancedHelp": "通常の整形は AssemblyAI が行います。カスタム指示やトーン・スタイルの適用に追加の整形が必要なときに JožinWispr が使うプロバイダーを選択します。",
         "saved": "保存済み",
         "modelNeeded": "ローカル整形モデルが必要です",
         "modelHelp": "トーンやカスタム指示を適用するには、ローカルモデルを選んでダウンロードしてください。通常の整形は AssemblyAI が行います。"
@@ -1969,7 +1981,7 @@
       "enableTextCleanup": "テキスト補正を有効にする",
       "enableTextCleanupDescription": "AI がフィラーワードを除去し、文法と句読点を整える",
       "modes": {
-        "openwhispr": "OpenWhispr Cloud",
+        "openwhispr": "JožinWispr Cloud",
         "providers": "自前のキー",
         "local": "ローカル",
         "selfHosted": "セルフホスト",
@@ -1980,13 +1992,13 @@
         "enterprise": "エンタープライズ",
         "enterpriseDesc": "組織のクラウドアカウントを使用 (AWS, Azure, GCP)。"
       },
-      "openwhisprCloud": "OpenWhispr Cloud",
+      "openwhisprCloud": "JožinWispr Cloud",
       "openwhisprCloudDescription": "信頼できる精度。設定不要。",
       "title": "AI テキスト補正",
       "toasts": {
         "switchedCloud": {
-          "description": "テキスト補正に OpenWhispr のクラウドサービスを使用します。",
-          "title": "OpenWhispr Cloud に切り替えました"
+          "description": "テキスト補正に JožinWispr のクラウドサービスを使用します。",
+          "title": "JožinWispr Cloud に切り替えました"
         },
         "switchedCustom": {
           "description": "独自のプロバイダーと API キーを設定してください。",
@@ -2081,7 +2093,7 @@
       "appearance": {
         "auto": "自動",
         "dark": "ダーク",
-        "description": "OpenWhispr の外観を設定",
+        "description": "JožinWispr の外観を設定",
         "light": "ライト",
         "theme": "テーマ",
         "themeDescription": "ライト、ダーク、またはシステムに合わせる",
@@ -2112,11 +2124,11 @@
         "linuxPttSetupDescription": "キーボード入力デバイスへのアクセス権が必要です。",
         "linuxPttSetupNote": "コマンド実行後、Linux のユーザーアカウントからログアウトし、再度ログインしてください。",
         "hyprlandConfigWriteWarningTitle": "Hyprland のキーバインドは永続化されません",
-        "hyprlandConfigWriteWarningDescription": "OpenWhispr は {{path}} に書き込めないため、Hyprland の設定を再読み込みするとキーバインドは維持されません。ファイルが存在し、書き込み可能であることを確認してください。",
-        "hyprlandUnbindDescription": "Hyprland では、OpenWhispr が選択したショートカットを使用します。同じキーの組み合わせを使う既存の Hyprland バインドは、OpenWhispr がショートカットを登録すると解除されます。",
+        "hyprlandConfigWriteWarningDescription": "JožinWispr は {{path}} に書き込めないため、Hyprland の設定を再読み込みするとキーバインドは維持されません。ファイルが存在し、書き込み可能であることを確認してください。",
+        "hyprlandUnbindDescription": "Hyprland では、JožinWispr が選択したショートカットを使用します。同じキーの組み合わせを使う既存の Hyprland バインドは、JožinWispr がショートカットを登録すると解除されます。",
         "waylandXWaylandOnlyTitle": "Wayland アプリではコンポジターのショートカット設定または入力アクセスが必要です",
         "waylandXWaylandOnlyDescription": "この Wayland デスクトップでは、XWayland ウィンドウにフォーカスがある間のみショートカットを検出できます。すべてのアプリで音声入力するには、コンポジター設定に次のコマンドを割り当ててください:",
-        "waylandInputGroupOption": "または、キーボード入力デバイスへのアクセスを許可して OpenWhispr のタップ・ホールド両方のショートカットを直接有効にします（実行後に一度ログアウトして再ログインしてください）:"
+        "waylandInputGroupOption": "または、キーボード入力デバイスへのアクセスを許可して JožinWispr のタップ・ホールド両方のショートカットを直接有効にします（実行後に一度ログアウトして再ログインしてください）:"
       },
       "meetingHotkey": {
         "title": "ミーティングモードホットキー",
@@ -2142,7 +2154,7 @@
       },
       "notifications": {
         "title": "通知",
-        "description": "OpenWhispr が表示できる通知を設定します",
+        "description": "JožinWispr が表示できる通知を設定します",
         "disableAll": "すべての通知を無効にする",
         "disableAllDescription": "エラーメッセージ以外をすべて消音にする",
         "meetingDetection": "会議の検出",
@@ -2158,18 +2170,20 @@
         "autoPaste": "自動貼り付け",
         "autoPasteDescription": "ディクテーション完了後、文字起こしテキストをアクティブなアプリに自動的に貼り付けます",
         "keepInClipboard": "文字起こしをクリップボードに保持",
-        "keepInClipboardDescription": "必要に応じて手動で貼り付けできるよう、音声入力テキストをクリップボードに保持します"
+        "keepInClipboardDescription": "必要に応じて手動で貼り付けできるよう、音声入力テキストをクリップボードに保持します",
+        "noTextFieldCard": "Show a card when no text field is focused",
+        "noTextFieldCardDescription": "When nothing you can type into has focus as a dictation finishes, show the text on a card next to the dictation pill instead of pasting it. The text is still saved to your history."
       },
       "startup": {
         "launchAtLogin": "ログイン時に起動",
-        "launchAtLoginDescription": "ログイン時に OpenWhispr をバックグラウンドで起動します",
+        "launchAtLoginDescription": "ログイン時に JožinWispr をバックグラウンドで起動します",
         "title": "起動設定",
-        "description": "OpenWhispr の起動時の動作を制御",
+        "description": "JožinWispr の起動時の動作を制御",
         "startMinimized": "最小化で起動",
         "startMinimizedDescription": "コントロールパネルウィンドウを表示せずに起動",
         "needsApproval": {
           "title": "システム設定での許可が必要です",
-          "description": "macOS は OpenWhispr をログイン項目として登録しましたが、「ログイン項目」での許可を待っています。",
+          "description": "macOS は JožinWispr をログイン項目として登録しましたが、「ログイン項目」での許可を待っています。",
           "action": "ログイン項目を開く"
         }
       },
@@ -2221,7 +2235,7 @@
           "group": {
             "step1Title": "ユーザーを input グループに追加",
             "step2Title": "ログアウトして再ログイン",
-            "step2Desc": "グループの変更は新しいセッションでのみ有効になります。デスクトップからログアウトし、再ログインしてから OpenWhispr を開き直してください。"
+            "step2Desc": "グループの変更は新しいセッションでのみ有効になります。デスクトップからログアウトし、再ログインしてから JožinWispr を開き直してください。"
           },
           "service": {
             "step1Title": "サービスディレクトリを作成",
@@ -2245,7 +2259,7 @@
           "manualTitle": "設定に以下を追加してください",
           "manualDesc": "ご自身で設定してからリビルドしてください。",
           "flakeTitle": "flakeからインストールする場合",
-          "flakeDesc": "flakeからOpenWhisprをインストールする場合、programs.openwhispr.enableを有効にするとydotool、uinputモジュール、グループのメンバーシップが自動で設定されます。",
+          "flakeDesc": "flakeからJožinWisprをインストールする場合、programs.openwhispr.enableを有効にするとydotool、uinputモジュール、グループのメンバーシップが自動で設定されます。",
           "rebuildNote": "sudo nixos-rebuild switchを実行し、グループの変更と/dev/uinputのルールを反映させるためにログアウト後に再ログインしてください。<you>はあなたのユーザー名に置き換えてください。"
         },
         "wlCopyDesc": "このデスクトップで Wayland アプリが貼り付けるテキストを読み取るクリップボードツール"
@@ -2281,7 +2295,7 @@
           },
           "installUpdate": {
             "confirmText": "インストールして再起動",
-            "description": "OpenWhispr はアップデートを適用するために再起動します。",
+            "description": "JožinWispr はアップデートを適用するために再起動します。",
             "title": "アップデートをインストール"
           },
           "noUpdates": {
@@ -2320,13 +2334,13 @@
     "permissions": {
       "accessibilityDescription": "文字起こし後の自動貼り付けに必要",
       "accessibilityTitle": "アクセシビリティ",
-      "description": "OpenWhispr の正常動作に必要なシステム権限をテスト・管理",
+      "description": "JožinWispr の正常動作に必要なシステム権限をテスト・管理",
       "microphoneDescription": "ディクテーションと文字起こしのためにあなたの声を録音します",
       "microphoneTitle": "マイク",
       "resetAccessibility": {
-        "description": "OpenWhispr をアクセシビリティの権限から削除します。システム設定 > プライバシーとセキュリティ > アクセシビリティ で再度許可する必要があります。",
+        "description": "JožinWispr をアクセシビリティの権限から削除します。システム設定 > プライバシーとセキュリティ > アクセシビリティ で再度許可する必要があります。",
         "label": "アクセシビリティの権限をリセット",
-        "rowDescription": "アプリの再インストールや再ビルド後の問題を修正するために、システム設定で OpenWhispr を削除してから再追加",
+        "rowDescription": "アプリの再インストールや再ビルド後の問題を修正するために、システム設定で JožinWispr を削除してから再追加",
         "title": "アクセシビリティの権限をリセット"
       },
       "optional": "任意",
@@ -2354,9 +2368,9 @@
       "leaderboardRequiresAccount": "リーダーボードへの参加を管理するにはサインインしてください。",
       "leaderboardRequiresHistory": "リーダーボードに参加する前にデータ保持を有効にしてください。",
       "usageAnalytics": "使用状況の分析",
-      "usageAnalyticsDescription": "匿名のパフォーマンスデータを共有して OpenWhispr の改善にご協力ください。文字起こしの内容は送信されません。タイミングとエラーデータのみです。",
+      "usageAnalyticsDescription": "匿名のパフォーマンスデータを共有して JožinWispr の改善にご協力ください。文字起こしの内容は送信されません。タイミングとエラーデータのみです。",
       "modelListUpdates": "モデル一覧の更新",
-      "modelListUpdatesDescription": "15分ごとにGitHub上のOpenWhispr公開モデル一覧を確認し、新しいモデルと提供終了したモデルを反映します。変更は再起動後に完全に反映されます。",
+      "modelListUpdatesDescription": "15分ごとにGitHub上のJožinWispr公開モデル一覧を確認し、新しいモデルと提供終了したモデルを反映します。変更は再起動後に完全に反映されます。",
       "dataRetention": "データ保持",
       "dataRetentionDescription": "文字起こしと音声を履歴にローカル保存します。無効にすると、文字起こしは貼り付けられますが保存されません。",
       "transcriptRetention": "文字起こしの保持",
@@ -2367,8 +2381,9 @@
       "lastSynced": "最終同期 {{time}}",
       "minutesAgo": "{{count}}分前",
       "audioRetention": "音声の保持",
-      "audioRetentionDescription": "再文字起こしやダウンロードのために、ディクテーションの音声をローカルに保存します。このデバイス上の音声ファイルは、どのアカウントで録音されたかにかかわらず、保持期間が過ぎると自動的に削除されます。会議の音声は保存されません。",
+      "audioRetentionDescription": "再文字起こしやダウンロードのために、ディクテーションと会議の音声をローカルに保存します。このデバイス上の音声ファイルは、どのアカウントで録音されたかにかかわらず、保持期間が過ぎると自動的に削除されます。ノートを削除すると、その録音も削除されます。",
       "audioRetentionDisabled": "無効",
+      "audioRetentionDisabledNote": "新しい音声は保存されません。このデバイスにすでにある音声は、消去するまで残ります。",
       "retentionDays_one": "{{count}}日",
       "retentionDays_other": "{{count}}日",
       "audioStorageUsage": "ストレージ使用量",
@@ -2377,6 +2392,7 @@
       "audioStorageHistoryEmpty": "この履歴に音声ファイルはありません",
       "clearHistoryAudio": "音声を削除",
       "clearAllAudioConfirm": "保存されたすべての音声ファイルを削除しますか？この操作は元に戻せません。",
+      "clearAllAudioConfirmDescription": "このデバイスから音声ファイル {{count}} 件（{{size}}）を削除します。ミーティングの録音も含まれます。ミーティングは録り直せません。",
       "saveDiscarded": "破棄したディクテーションを保存",
       "saveDiscardedDescription": "Escape でディクテーションをキャンセルしたとき、音声を履歴に残して後で復元できるようにします。データと音声の保持を有効にする必要があります。"
     },
@@ -2412,9 +2428,9 @@
     "transcription": {
       "customSetup": "カスタム設定",
       "customSetupDescription": "独自のプロバイダーと API キーを使用。",
-      "description": "OpenWhispr の音声文字起こし方法を選択",
+      "description": "JožinWispr の音声文字起こし方法を選択",
       "modes": {
-        "openwhispr": "OpenWhispr Cloud",
+        "openwhispr": "JožinWispr Cloud",
         "providers": "クラウドプロバイダー",
         "local": "ローカル",
         "selfHosted": "セルフホスト",
@@ -2425,13 +2441,13 @@
         "enterprise": "エンタープライズクラウド",
         "enterpriseDesc": "音声は組織自身のクラウドに送信されます。"
       },
-      "openwhisprCloud": "OpenWhispr Cloud",
+      "openwhisprCloud": "JožinWispr Cloud",
       "openwhisprCloudDescription": "信頼できる精度。設定不要。",
       "title": "音声テキスト変換",
       "toasts": {
         "switchedCloud": {
-          "description": "文字起こしに OpenWhispr のクラウドサービスを使用します。",
-          "title": "OpenWhispr Cloud に切り替えました"
+          "description": "文字起こしに JožinWispr のクラウドサービスを使用します。",
+          "title": "JožinWispr Cloud に切り替えました"
         },
         "switchedCustom": {
           "description": "独自のプロバイダーと API キーを設定してください。",
@@ -2518,7 +2534,7 @@
         }
       },
       "meetingEnterpriseOnly": "組織はエンタープライズクラウドの文字起こしのみを許可しており、会議の録音にはまだ対応していません。",
-      "meetingCloudSignedOut": "サインアウト中は OpenWhispr Cloud でノート録音を開始できません。上で別のエンジンを選択してください。"
+      "meetingCloudSignedOut": "サインアウト中は JožinWispr Cloud でノート録音を開始できません。上で別のエンジンを選択してください。"
     },
     "intelligence": {
       "gpuDevice": {
@@ -2540,7 +2556,7 @@
       "headerErrors": {
         "missingName": "ヘッダー名を入力してください。",
         "invalidName": "ヘッダー名にスペース、コロン、その他の区切り文字は使えません。",
-        "reserved": "このヘッダーは OpenWhispr が自動で設定します。",
+        "reserved": "このヘッダーは JožinWispr が自動で設定します。",
         "invalidValue": "この値には、ヘッダーで送れない文字（曲がった引用符など）が含まれています。"
       }
     },
@@ -2555,7 +2571,7 @@
         "description": "接続を確認して、もう一度お試しください。",
         "retry": "再試行"
       },
-      "staleList": "OpenWhispr に接続できませんでした。前回接続したときのワークスペースを表示しています。",
+      "staleList": "JožinWispr に接続できませんでした。前回接続したときのワークスペースを表示しています。",
       "tab": {
         "general": "一般",
         "members": "メンバー",
@@ -3524,7 +3540,7 @@
         "planLine": {
           "seatPrice": "1 席あたり月額 {{price}}",
           "customPricing": "個別料金",
-          "invoicedByOpenWhispr": "OpenWhispr から請求",
+          "invoicedByOpenWhispr": "JožinWispr から請求",
           "paidBy": "{{workspace}} が支払い",
           "personalApplies": "個人プランが適用されます"
         },
@@ -3601,7 +3617,7 @@
           "yourRole": "あなたのロール",
           "yourSeat": "あなたのシート",
           "managedBy": "管理者",
-          "invoicedByOpenWhispr": "OpenWhispr から請求",
+          "invoicedByOpenWhispr": "JožinWispr から請求",
           "paidSeat": "有料シート",
           "noPaidSeat": "有料シートなし"
         }
@@ -3639,7 +3655,7 @@
         },
         "ask": {
           "subject": "{{workspace}} をアップグレードしませんか？",
-          "body": "{{owner}} さん\n\nOpenWhispr で {{workspace}} をアップグレードしていただけますか？全員がクラウドディクテーションを無制限に使えるようになります。設定の「プランと請求」から行えます。",
+          "body": "{{owner}} さん\n\nJožinWispr で {{workspace}} をアップグレードしていただけますか？全員がクラウドディクテーションを無制限に使えるようになります。設定の「プランと請求」から行えます。",
           "failed": "メールアプリを開けませんでした。{{email}} 宛てに連絡して依頼してください。"
         },
         "errors": {
@@ -3679,7 +3695,7 @@
         "nemotron_3_5_asr_streaming_0_6b": "NVIDIA Nemotron の多言語ストリーミング ASR、自動言語検出対応（15 言語）",
         "orukeet": "多言語音声認識向けに調整したParakeet",
         "parakeet_tdt_110m_en": "低スペックマシン向けの句読点付き軽量英語 ASR",
-        "ribbon_1": "ディクテーションと音声コード入力向けに学習された、OpenWhisprの高速25言語音声モデル"
+        "ribbon_1": "ディクテーションと音声コード入力向けに学習された、JožinWisprの高速25言語音声モデル"
       },
       "whisper": {
         "tiny": "最速、品質は低め",
@@ -3871,9 +3887,9 @@
         "mistral_ministral_3_8b_instruct_2512_q4_k_m": "整形とツール向けの思考なし高速モデル",
         "mistral_ministral_3_3b_instruct_2512_q4_k_m": "口述の整形向けの小型で高速なモデル",
         "gemma_gemma_4_12b_it_qat_q4_0": "Google 公式の QAT ビルド、16 GB マシンに最適",
-        "openwhispr_text_edit_0_8b_v1_q8_0": "OpenWhisprの最速のクリーンアップモデル（音声入力向けに学習）",
-        "openwhispr_text_edit_2b_v1_q4_k_m": "OpenWhisprのバランス型クリーンアップモデル（音声入力向けに学習）",
-        "openwhispr_text_edit_4b_v1_q4_k_m": "OpenWhisprの最も正確なクリーンアップモデル（音声入力向けに学習）"
+        "openwhispr_text_edit_0_8b_v1_q8_0": "JožinWisprの最速のクリーンアップモデル（音声入力向けに学習）",
+        "openwhispr_text_edit_2b_v1_q4_k_m": "JožinWisprのバランス型クリーンアップモデル（音声入力向けに学習）",
+        "openwhispr_text_edit_4b_v1_q4_k_m": "JožinWisprの最も正確なクリーンアップモデル（音声入力向けに学習）"
       },
       "diarization": {
         "segmentation": "話者分離のための発話区間検出",
@@ -3889,12 +3905,12 @@
     "policy": {
       "guidance": "組織がこれらのモデルを承認しています。お使いのコンピューターに合うものを選択してください。",
       "notApproved": "組織に承認されていません",
-      "noneSupported": "このアプリのバージョンで使えるローカルモデルは、組織に承認されていません。OpenWhisprを更新するか、管理者にお問い合わせください。",
+      "noneSupported": "このアプリのバージョンで使えるローカルモデルは、組織に承認されていません。JožinWisprを更新するか、管理者にお問い合わせください。",
       "emptyIntersection": "ワークスペース間で共通の承認済みローカルモデルがありません。管理者にお問い合わせください。",
       "modelBlocked": "組織が承認したローカルモデルを選択してください。",
       "modeBlocked": "組織がローカル処理を無効にしています。",
       "unresolved": "ワークスペースのポリシーを確認できませんでした。接続して再試行してください。",
-      "versionBlocked": "組織の承認済みモデルを使うには、OpenWhisprを更新してください。",
+      "versionBlocked": "組織の承認済みモデルを使うには、JožinWisprを更新してください。",
       "updateRequired": "更新が必要です",
       "unavailable": "現在利用できません",
       "installedTitle": "インストール済みのローカルモデル",
@@ -4027,7 +4043,7 @@
     },
     "structureIntro": {
       "title": "ノートの保存場所",
-      "description": "OpenWhispr は個人的な考えと共同作業を分け、適切な人だけがノートを見られるようにします。",
+      "description": "JožinWispr は個人的な考えと共同作業を分け、適切な人だけがノートを見られるようにします。",
       "personal": {
         "title": "プライベート",
         "description": "ここのフォルダーとノートは自分だけが見ることができます。"
@@ -4223,6 +4239,7 @@
       },
       "muteMic": "マイクをミュート",
       "unmuteMic": "マイクのミュートを解除",
+      "audioRecordings": "録音",
       "micMuted": "マイクはミュート中"
     },
     "participants": {
@@ -4471,7 +4488,7 @@
       "newFolder": "新しいフォルダ",
       "folderName": "フォルダ名",
       "create": "作成",
-      "openwhisprCloud": "OpenWhispr Cloud",
+      "openwhisprCloud": "JožinWispr Cloud",
       "custom": "カスタム",
       "selectFolder": "フォルダを選択",
       "transcriptionFailed": "文字起こしに失敗しました",
@@ -4483,15 +4500,15 @@
       "fileTooLarge": "このファイルは 500 MB の制限を超えています。",
       "largeFileNote": "大容量ファイルは分割され、並列で文字起こしされます。",
       "chunkProgress": "パート {{completed}} / {{total}} を文字起こし中...",
-      "paidPlanRequired": "25 MB を超えるファイルのクラウド文字起こしには有料プランが必要です。大容量ファイルは OpenWhispr Cloud で信頼性の高い高品質な結果を得られます。",
+      "paidPlanRequired": "25 MB を超えるファイルのクラウド文字起こしには有料プランが必要です。大容量ファイルは JožinWispr Cloud で信頼性の高い高品質な結果を得られます。",
       "byokTooLarge": "サードパーティの API キーは {{size}} MB までのファイルのみ対応しています。",
-      "byokTooLargeDetail": "{{size}} MB を超えるファイルは、OpenWhispr Cloud が分割・並列処理・結合を行います。サードパーティの制限に依存せず、信頼性の高い結果が得られます。",
-      "byokTooLargeNeedsAccount": "アカウントを作成し、有料プランにアップグレードすると、OpenWhispr Cloud でより大きなファイルを文字起こしできます。",
-      "byokTooLargeNeedsUpgrade": "有料プランにアップグレードすると、OpenWhispr Cloud でより大きなファイルを文字起こしできます。",
-      "switchToCloudForLargeFiles": "このファイルを文字起こしするには OpenWhispr Cloud に切り替えてください。",
+      "byokTooLargeDetail": "{{size}} MB を超えるファイルは、JožinWispr Cloud が分割・並列処理・結合を行います。サードパーティの制限に依存せず、信頼性の高い結果が得られます。",
+      "byokTooLargeNeedsAccount": "アカウントを作成し、有料プランにアップグレードすると、JožinWispr Cloud でより大きなファイルを文字起こしできます。",
+      "byokTooLargeNeedsUpgrade": "有料プランにアップグレードすると、JožinWispr Cloud でより大きなファイルを文字起こしできます。",
+      "switchToCloudForLargeFiles": "このファイルを文字起こしするには JožinWispr Cloud に切り替えてください。",
       "createAccount": "アカウント作成",
       "upgrade": "アップグレード",
-      "switchToCloud": "OpenWhispr Cloud",
+      "switchToCloud": "JožinWispr Cloud",
       "orDivider": "または",
       "urlPlaceholder": "YouTubeまたは音声URLを貼り付け",
       "urlDownloading": "音声をダウンロード中...",
@@ -4543,7 +4560,7 @@
         "dictation": "インストール済みで、ディクテーションに使用中です。今後はノート録音にもこのモデルを使用します。",
         "local": "インストール済みです。今後はノート録音にこのモデルを使用します。",
         "cloud": "今回の録音にクラウドを使用",
-        "cloudDisclosure": "今回の録音の音声は、文字起こしのために OpenWhispr に送信されます。",
+        "cloudDisclosure": "今回の録音の音声は、文字起こしのために JožinWispr に送信されます。",
         "download": "ローカルモデルをダウンロード",
         "choose": "文字起こし方法を選択"
       },
@@ -4557,8 +4574,19 @@
       "signInExpired": "サインインの有効期限が切れたため、ノート録音の接続を更新できず、録音が停止する可能性があります。この録音が終わったら、もう一度サインインしてください。",
       "systemAudioSilent": {
         "title": "会議の音声がまだ検出されていません",
-        "description": "これまでのところ、音声を拾っているのはマイクのみです。ビデオ会議中の場合は、会議の音声がこのコンピューターで再生されており、ミュートになっていないことを確認してください。対面で録音している場合は、この通知は無視してかまいません。マイクが室内の音を拾います。"
+        "description": "これまでのところ、音声を拾っているのはマイクのみです。ビデオ会議中の場合は、会議の音声がこのコンピューターで再生されており、ミュートになっていないことを確認してください。対面で録音している場合は、この通知は無視してかまいません。マイクが室内の音を拾います。",
+        "descriptionMac": "今のところ、音を拾っているのはマイクだけです。ビデオ通話中の場合は、ミーティングの音声がこのコンピュータで再生されていること、そして「システム設定」→「プライバシーとセキュリティ」→「画面収録とシステムオーディオ録音」で JožinWispr がオンになっていることを確認してください。対面で録音している場合は、このメッセージは無視してかまいません。",
+        "openSettings": "システム設定を開く"
       },
+      "audioRestarted": {
+        "title": "ミーティング音声の録音を再開しました",
+        "description": "音声の録音が止まったため、このミーティングの残りはこのノートの別の録音として保存されます。これまでに保存された音声はそのまま残ります。"
+      },
+      "audioStopped": {
+        "title": "ミーティング音声の保存が止まりました",
+        "description": "音声の録音が何度も止まるため、このミーティングの残りは録音されません。これまでに保存された音声は残り、ライブ文字起こしは続きます。"
+      },
+      "recordingCopyFailed": "この録音のノートが削除され、新しいノートを作成できなかったため、文字起こしは保存されません。これまでに録音された音声は、JožinWispr を再起動するまでこのデバイスに残ります。",
       "micInput2": {
         "title": "マイクが入力 2 に接続されている可能性があります",
         "description": "入力 1 は無音ですが、入力 2 で音声を検出しています。ノート録音を入力 2 に切り替えますか？",
@@ -4571,18 +4599,18 @@
       },
       "systemAudioStopped": {
         "title": "会議の音声が停止しました",
-        "description": "OpenWhispr は他の参加者の音声を取り込めなくなりました。録音を停止してもう一度開始するか、音声出力デバイスを確認してください。"
+        "description": "JožinWispr は他の参加者の音声を取り込めなくなりました。録音を停止してもう一度開始するか、音声出力デバイスを確認してください。"
       },
       "systemAudioQuiet": {
         "title": "会議の音声が無音になりました",
         "description": "数分間、誰の声も検出されていません。通話が続いている場合は、音声出力デバイスを確認してください。"
       },
       "externalAttendeesBlocked": "この会議には組織外の参加者がいます。組織のポリシーにより、この会議の文字起こしは許可されていません。",
-      "externalAttendeesUnverifiable": "OpenWhispr は招待者全員の所属を確認できませんでした。組織で文字起こしが許可されているのは内部会議のみです。",
+      "externalAttendeesUnverifiable": "JožinWispr は招待者全員の所属を確認できませんでした。組織で文字起こしが許可されているのは内部会議のみです。",
       "externalAttendeesStopped": "組織外の人が招待されているため、録音を停止しました。引き続きメモを取れます。",
       "participantNoticeRequired": "録音前に参加者全員にお知らせください",
       "participantNoticeRefused": "組織のポリシーにより、録音前に全員へ知らせる必要があります。確認のため、もう一度録音を開始してください。",
-      "participantNotice": "この会議では OpenWhispr を使って文字起こしを行います。",
+      "participantNotice": "この会議では JožinWispr を使って文字起こしを行います。",
       "participantNoticeInstructions": "次の通知文を読み上げるか、会議のチャットに投稿してください。全員に伝えた後に録音が始まります。",
       "copyParticipantNotice": "通知文をコピー",
       "confirmParticipantNotice": "全員に伝えました",
@@ -4594,17 +4622,17 @@
       "participantNoticePosted": "会議チャットに参加者への通知を送信しました",
       "participantNoticePostedInClient": "{{client}} チャットに参加者への通知を送信しました",
       "participantNoticeReasons": {
-        "permissionDenied": "アクセシビリティ権限が付与されていないため、OpenWhispr は自動送信できませんでした。システム設定で許可するか、手動で全員に伝えてください。",
+        "permissionDenied": "アクセシビリティ権限が付与されていないため、JožinWispr は自動送信できませんでした。システム設定で許可するか、手動で全員に伝えてください。",
         "unsupportedPlatform": "このデバイスではチャットへの自動通知はまだ利用できません。録音前に全員へ伝えてください。",
         "unsupportedClient": "この会議アプリではチャットへの自動通知はまだ利用できません。録音前に全員へ伝えてください。",
         "noActiveMeeting": "アクティブな Zoom または Microsoft Teams の会議が見つかりませんでした。対面または別のアプリで会議している場合は、録音前に全員へ伝えてください。",
         "lobbyWaiting": "まだ会議の待機室にいるようです。会議に参加してから再試行するか、参加後に全員へ伝えてください。",
-        "ambiguousMeeting": "複数のアクティブな会議ウィンドウが開いているため、OpenWhispr は自動送信しませんでした。",
-        "chatDisabled": "会議チャットが無効になっているため、OpenWhispr は通知を送信できませんでした。",
-        "privateChatOnly": "会議チャットの送信先が「全員」になっていないため、OpenWhispr は通知を送信できませんでした。",
-        "draftPresent": "会議チャットに未送信の下書きがあるため、OpenWhispr は上書きしませんでした。",
+        "ambiguousMeeting": "複数のアクティブな会議ウィンドウが開いているため、JožinWispr は自動送信しませんでした。",
+        "chatDisabled": "会議チャットが無効になっているため、JožinWispr は通知を送信できませんでした。",
+        "privateChatOnly": "会議チャットの送信先が「全員」になっていないため、JožinWispr は通知を送信できませんでした。",
+        "draftPresent": "会議チャットに未送信の下書きがあるため、JožinWispr は上書きしませんでした。",
         "deliveryUncertain": "チャットへの通知送信を確認できませんでした。再送信する前に会議チャットを確認してください。",
-        "chatUnavailable": "OpenWhispr は会議チャットに通知を自動送信できませんでした。"
+        "chatUnavailable": "JožinWispr は会議チャットに通知を自動送信できませんでした。"
       },
       "internalAttendeesQuestion": "この会議の参加者は全員、あなたの組織に所属していますか？",
       "internalAttendeesConfirm": "はい、開始します",
@@ -4823,7 +4851,7 @@
       "duplicate": "このトリガーのスニペットは既に存在します",
       "emptyTitle": "同じことを言うのは",
       "emptyTitleAccent": "一度だけ",
-      "emptyDescription": "トリガーワードを話すと、OpenWhisprが保存した内容に置き換えます。URL、自己紹介、署名、プロンプトなど。",
+      "emptyDescription": "トリガーワードを話すと、JožinWisprが保存した内容に置き換えます。URL、自己紹介、署名、プロンプトなど。",
       "new": "新規スニペット",
       "examples": {
         "linkedinTrigger": "私のLinkedIn",
@@ -4869,8 +4897,8 @@
         "signoffTrigger": "署名",
         "signoffGreeting": "よろしくお願いいたします。",
         "referralLabel": "紹介リンク",
-        "referralTrigger": "OpenWhispr を共有",
-        "referralReplacement": "OpenWhispr を試してみてください。こちらのリンクから1か月無料で使えます: {{link}}",
+        "referralTrigger": "JožinWispr を共有",
+        "referralReplacement": "JožinWispr を試してみてください。こちらのリンクから1か月無料で使えます: {{link}}",
         "quickLinkLabel": "クイックリンク",
         "quickLinkTrigger": "リンクを共有",
         "quickLinkPrefix": "こちらをご確認ください:"
@@ -5122,7 +5150,7 @@
     },
     "tryAgain": "再試行",
     "card": {
-      "brand": "OpenWhispr",
+      "brand": "JožinWispr",
       "signalId": "Signal ID",
       "audioSignature": "あなたの音声シグネチャー",
       "stop": "停止",
@@ -5208,7 +5236,7 @@
       "emptyStrip_one": "{{count}} 人のメンバーがまだリーダーボードに参加していません。参加するとランキングが始まります。",
       "emptyStrip_other": "{{count}} 人のメンバーがまだリーダーボードに参加していません。参加するとランキングが始まります。",
       "copyNudge": "案内をコピー",
-      "nudgeText": "チームのリーダーボードを表示するには、OpenWhispr → Insights でリーダーボードに参加してください。",
+      "nudgeText": "チームのリーダーボードを表示するには、JožinWispr → Insights でリーダーボードに参加してください。",
       "nudgeCopied": "案内をコピーしました",
       "nudgeCopyError": "案内をコピーできませんでした",
       "joinTitle": "{{scope}} での順位を確認しましょう",
@@ -5252,7 +5280,7 @@
         "desktop_words": "デスクトップの単語数",
         "mobile_words": "モバイルの単語数"
       },
-      "shareText": "OpenWhispr での私の順位をご覧ください。",
+      "shareText": "JožinWispr での私の順位をご覧ください。",
       "shareTitle": "リーダーボードを共有",
       "shareDescription": "このカードをコピーまたはダウンロードできます。SNS の投稿画面を開く前にコピーすることもできます。",
       "copyImage": "画像をコピー",
@@ -5284,10 +5312,10 @@
     "upgradeEnterpriseSecurity": "エンタープライズセキュリティ SOC 2 Type II, HIPAA, ISO27001",
     "learnMore": "詳しく見る",
     "githubStar": {
-      "title": "OpenWhispr はオープンソースです",
+      "title": "JožinWispr はオープンソースです",
       "body": "お役に立てたら、GitHub でスターを付けてください。より多くの人に届きます。",
       "localTitle": "あなたの声はこのデバイスに留まります",
-      "localBody": "OpenWhispr はオープンソースです。GitHub のスターが、より多くの人に届ける力になります。",
+      "localBody": "JožinWispr はオープンソースです。GitHub のスターが、より多くの人に届ける力になります。",
       "action": "GitHub でスター"
     },
     "integrations": "連携",
@@ -5364,8 +5392,8 @@
       "idea": {
         "tab": "アイデア",
         "title": "アイデアを提案",
-        "description": "OpenWhispr がもっと便利になるには何が必要ですか。使い道を教えてください。",
-        "placeholder": "OpenWhispr にしてほしいことと、それがどう役立つか",
+        "description": "JožinWispr がもっと便利になるには何が必要ですか。使い道を教えてください。",
+        "placeholder": "JožinWispr にしてほしいことと、それがどう役立つか",
         "send": "アイデアを送信",
         "sentTitle": "ありがとうございます。アイデアを受け取りました。"
       },
@@ -5418,7 +5446,7 @@
     }
   },
   "postMigration": {
-    "title": "OpenWhispr へおかえりなさい",
+    "title": "JožinWispr へおかえりなさい",
     "description": "ノートと設定は以前のバージョンから引き継がれています。ただし macOS はこれを新しいアプリとして扱うため、いくつかの権限を改めて付与していただく必要があります。",
     "done": "完了",
     "remindLater": "後で通知"
@@ -5447,14 +5475,14 @@
     "cudaDescription": "対応する NVIDIA GPU 向けの CUDA アクセラレーションです。現在の互換性のある NVIDIA ドライバーが必要です。",
     "vulkanDescription": "対応する AMD、Intel、NVIDIA GPU 向けの Vulkan アクセラレーションです。",
     "activationFailed": "GPU アクセラレーションを利用できません",
-    "activationFailedDescription": "OpenWhispr は CPU 文字起こしに切り替えました。",
-    "reasoningActivationFailedDescription": "OpenWhispr は CPU 処理に切り替えました。",
+    "activationFailedDescription": "JožinWispr は CPU 文字起こしに切り替えました。",
+    "reasoningActivationFailedDescription": "JožinWispr は CPU 処理に切り替えました。",
     "retryActivation": "GPU アクセラレーションを再試行",
     "redownloadNeeded": "GPU パックの再ダウンロードが必要です",
-    "redownloadNeededDescription": "このバージョンの OpenWhispr はインストール済みの GPU パックを使用できません。再ダウンロードすると GPU アクセラレーションが再び有効になります。",
+    "redownloadNeededDescription": "このバージョンの JožinWispr はインストール済みの GPU パックを使用できません。再ダウンロードすると GPU アクセラレーションが再び有効になります。",
     "redownloadButton": "GPU パックを再ダウンロード",
     "downloadFailed": "GPU パックをダウンロードできませんでした。",
-    "removeFailed": "{{backend}} のファイルをすべて削除できなかったため、{{backend}} アクセラレーションをオフにしました。空き容量を確保するには、OpenWhispr を終了してこのフォルダーを削除してください:",
+    "removeFailed": "{{backend}} のファイルをすべて削除できなかったため、{{backend}} アクセラレーションをオフにしました。空き容量を確保するには、JožinWispr を終了してこのフォルダーを削除してください:",
     "blockedByWindows": "Windows がこのファイルをブロックしました。スマート アプリ コントロール、アプリケーション制御ポリシー、またはウイルス対策ソフトウェアが、ダウンロードした GPU パックをブロックすることがあります。",
     "remove": "削除",
     "dismiss": "後で",
@@ -5477,11 +5505,11 @@
       "undo": "元に戻す",
       "accessibilityMissing": {
         "title": "アクセシビリティの許可が必要です",
-        "description": "OpenWhispr がホットキーの検出とテキストの貼り付けを行うには、アクセシビリティの許可が必要です。コントロールパネルで有効にしてください。"
+        "description": "JožinWispr がホットキーの検出とテキストの貼り付けを行うには、アクセシビリティの許可が必要です。コントロールパネルで有効にしてください。"
       },
       "gpuFallback": {
         "title": "GPU アクセラレーションを利用できません",
-        "description": "OpenWhispr は CPU 文字起こしに切り替えました。",
+        "description": "JožinWispr は CPU 文字起こしに切り替えました。",
         "retry": "GPU を再試行"
       },
       "gpuPackMigration": {
@@ -5524,7 +5552,7 @@
       "visionModelDescription": "スクリーンショット付きのコマンドを、画像対応の別モデルに振り分けます。",
       "permissionTitle": "画面収録",
       "permissionDescription": "画面をキャプチャするには macOS の画面収録の許可が必要です。",
-      "relaunchHint": "画面収録の許可は OpenWhispr の実行中に付与されました。スクリーンショットのキャプチャを開始するには、OpenWhispr を終了して再度開いてください。"
+      "relaunchHint": "画面収録の許可は JožinWispr の実行中に付与されました。スクリーンショットのキャプチャを開始するには、JožinWispr を終了して再度開いてください。"
     },
     "prompt": {
       "title": "アシスタントプロンプト",
@@ -5602,15 +5630,15 @@
       "openNote": "ノートを開く",
       "unknownTool": "不明なツール: {{name}}",
       "invalidArgs": "{{name}} のツール引数が無効です",
-      "search_openwhispr_helpName": "OpenWhisprのヘルプを検索",
-      "read_openwhispr_helpName": "OpenWhisprのヘルプを読む",
-      "get_openwhispr_contextName": "OpenWhisprの設定を読む",
+      "search_openwhispr_helpName": "JožinWisprのヘルプを検索",
+      "read_openwhispr_helpName": "JožinWisprのヘルプを読む",
+      "get_openwhispr_contextName": "JožinWisprの設定を読む",
       "load_skillName": "スキルを読み込み",
       "propose_skillName": "スキルを提案",
       "update_skillName": "スキルを更新",
-      "search_openwhispr_helpStatus": "OpenWhisprのヘルプを検索中...",
-      "read_openwhispr_helpStatus": "OpenWhisprのヘルプを読み込み中...",
-      "get_openwhispr_contextStatus": "OpenWhisprの設定を読み込み中...",
+      "search_openwhispr_helpStatus": "JožinWisprのヘルプを検索中...",
+      "read_openwhispr_helpStatus": "JožinWisprのヘルプを読み込み中...",
+      "get_openwhispr_contextStatus": "JožinWisprの設定を読み込み中...",
       "ask_userName": "質問",
       "ask_userStatus": "質問しています...",
       "request_connectionName": "接続",
@@ -5894,7 +5922,7 @@
       "disconnectConfirm": "{{email}} を切断しますか？",
       "disconnectDescription": "このカレンダーからの会議メモは記録されなくなります。",
       "systemAudioRequired": "システムオーディオの権限が必要です",
-      "systemAudioDescription": "会議を文字起こしするには、OpenWhispr に他の参加者の音声を録音するためのシステムオーディオの権限が必要です。画面を録画することはありません。システム設定に移動して有効にします。",
+      "systemAudioDescription": "会議を文字起こしするには、JožinWispr に他の参加者の音声を録音するためのシステムオーディオの権限が必要です。画面を録画することはありません。システム設定に移動して有効にします。",
       "openSettings": "システム設定を開く",
       "connectFailed": "接続に失敗しました",
       "connectFailedDescription": "Google Calendar への接続中にエラーが発生しました。もう一度お試しください。"
@@ -5911,7 +5939,7 @@
       "disconnectConfirm": "{{email}} を切断しますか？",
       "disconnectDescription": "このカレンダーからの会議メモは記録されなくなります。",
       "connectFailed": "接続に失敗しました",
-      "identityConflict": "このメールアドレスはこのデバイスですでに連携されています。元の Microsoft アカウントを選択するか、先に OpenWhispr でそのカレンダーの連携を解除してください。",
+      "identityConflict": "このメールアドレスはこのデバイスですでに連携されています。元の Microsoft アカウントを選択するか、先に JožinWispr でそのカレンダーの連携を解除してください。",
       "connectFailedDescription": "Microsoft Calendar への接続中にエラーが発生しました。もう一度お試しください。"
     },
     "appleCalendar": {
@@ -5923,10 +5951,10 @@
       "disconnectConfirm": "Apple カレンダーを切断しますか？",
       "disconnectDescription": "Apple カレンダーからの会議メモは記録されなくなります。",
       "permissionDenied": "カレンダーへのアクセスが必要です",
-      "permissionDeniedDescription": "会議を検出するには、OpenWhispr にカレンダーへのアクセスが必要です。システム設定の「プライバシーとセキュリティ」→「カレンダー」で OpenWhispr を有効にしてください。",
+      "permissionDeniedDescription": "会議を検出するには、JožinWispr にカレンダーへのアクセスが必要です。システム設定の「プライバシーとセキュリティ」→「カレンダー」で JožinWispr を有効にしてください。",
       "openSettings": "システム設定を開く",
       "connectFailed": "接続に失敗しました",
-      "connectFailedDescription": "Calendar.app への接続中にエラーが発生しました。OpenWhispr を再起動してもう一度お試しください。"
+      "connectFailedDescription": "Calendar.app への接続中にエラーが発生しました。JožinWispr を再起動してもう一度お試しください。"
     },
     "api": {
       "description": "プログラムからのアクセス用にAPIキーを管理",
@@ -5936,13 +5964,13 @@
     },
     "mcp": {
       "description": "Claude、ChatGPT、Cursor内でメモを使ってチャット、検索、作業ができます。",
-      "step1": "AIツールで、公開URLを使用してOpenWhispr MCPを追加します",
-      "proRequired": "OpenWhispr を Claude、ChatGPT、Cursor に接続するには、有料プランへのアップグレードが必要です。",
+      "step1": "AIツールで、公開URLを使用してJožinWispr MCPを追加します",
+      "proRequired": "JožinWispr を Claude、ChatGPT、Cursor に接続するには、有料プランへのアップグレードが必要です。",
       "worksWith": "対応アプリ",
       "copyUrl": "MCP URLをコピー",
       "copied": "コピーしました",
       "oauthTitle": "OAuth でログイン",
-      "oauthDescription": "OAuth 対応のクライアントにサーバー URL を追加し、OpenWhispr にログインしてアクセスを許可します。API キーは不要です。",
+      "oauthDescription": "OAuth 対応のクライアントにサーバー URL を追加し、JožinWispr にログインしてアクセスを許可します。API キーは不要です。",
       "apiKeyTitle": "API キーを使用",
       "apiKeyDescription": "リクエストヘッダーに対応するクライアントでは、必要な権限を持つ個人用 API キーを作成し、以下のヘッダーを使用してください。"
     },
@@ -5953,7 +5981,7 @@
       "local": {
         "label": "ローカル",
         "freeBadge": "無料",
-        "description": "ローカルのメモに直接アクセスできます。ログインや API キーは不要 — OpenWhispr の起動中に利用できます。"
+        "description": "ローカルのメモに直接アクセスできます。ログインや API キーは不要 — JožinWispr の起動中に利用できます。"
       },
       "cloud": {
         "label": "クラウド",
@@ -5973,8 +6001,8 @@
           "cli": "CLI スキル",
           "api": "API スキル"
         },
-        "cliDescription": "OpenWhispr CLI スキルをインストールすると、コーディングエージェントがローカルやクラウドのノートを読み書きできるようになります。",
-        "apiDescription": "HTTP REST API やリモート MCP サーバーを直接呼び出すエージェント向けに OpenWhispr API スキルをインストールします。",
+        "cliDescription": "JožinWispr CLI スキルをインストールすると、コーディングエージェントがローカルやクラウドのノートを読み書きできるようになります。",
+        "apiDescription": "HTTP REST API やリモート MCP サーバーを直接呼び出すエージェント向けに JožinWispr API スキルをインストールします。",
         "status": {
           "installed": "インストール済み",
           "updateAvailable": "更新あり",
@@ -6018,7 +6046,7 @@
       "upgrade": "アップグレード"
     },
     "notABot": {
-      "description": "OpenWhispr はシステムから直接オーディオをキャプチャします — 参加者としてミーティングに参加することはありません。カレンダーを接続して、通常通りノートを取るだけです。"
+      "description": "JožinWispr はシステムから直接オーディオをキャプチャします — 参加者としてミーティングに参加することはありません。カレンダーを接続して、通常通りノートを取るだけです。"
     },
     "nav": {
       "label": "連携セクション",
@@ -6073,7 +6101,7 @@
         "reconnect_needed": "設定でSlackを再接続する必要があります。",
         "connection_changed": "送信前にSlackの接続が変わったため、何も送信されませんでした。",
         "rate_limited": "Slackが混み合っています。しばらくしてからもう一度お試しください。",
-        "missing_scope": "OpenWhisprにはそこに投稿する権限がありません。設定でSlackを再接続してください。",
+        "missing_scope": "JožinWisprにはそこに投稿する権限がありません。設定でSlackを再接続してください。",
         "msg_too_long": "メッセージがSlackには長すぎます（整形後で最大12,000文字）。",
         "no_text": "メッセージが空です。",
         "network": "Slackに接続できませんでした。何も送信されていません。",
@@ -6139,7 +6167,7 @@
           "wrong_workspace": "そのIssueは別のLinearワークスペースにあります。何も送信されていません。",
           "invalid_reference": "それはLinearのIssueではありません。何も送信されていません。",
           "refused": "Linearがリクエストを拒否しました。何も送信されていません。",
-          "unknown_action": "OpenWhisprはLinearでその操作を行えません。何も送信されていません。",
+          "unknown_action": "JožinWisprはLinearでその操作を行えません。何も送信されていません。",
           "generic": "問題が発生しました。Linearには何も送信されていません。"
         },
         "salesforce": {
@@ -6152,7 +6180,7 @@
           "invalid_input": "Salesforceはこの内容を受け付けませんでした。何も送信されていません。",
           "too_long": "Salesforceには長すぎます。何も送信されていません。",
           "refused": "Salesforceがリクエストを拒否しました。何も送信されていません。",
-          "unknown_action": "OpenWhisprはSalesforceでその操作を行えません。何も送信されていません。",
+          "unknown_action": "JožinWisprはSalesforceでその操作を行えません。何も送信されていません。",
           "generic": "問題が発生しました。Salesforceには何も送信されていません。",
           "stale_record": "確認後にSalesforceのデータが変更されました。更新して再確認してください。",
           "source_unavailable": "元のノートが見つからないか、アクセスできません。",
@@ -6301,19 +6329,19 @@
         "oauth_denied": "アクセスが許可されなかったため、Slackは接続されませんでした。",
         "oauth_timeout": "接続に時間がかかりすぎました。もう一度お試しください。",
         "oauth_state_mismatch": "そのサインインリンクは期限切れでした。もう一度お試しください。",
-        "ports_busy": "OpenWhisprが接続に必要なポートを別のアプリが使用しています。そのアプリを閉じてから、もう一度お試しください。",
+        "ports_busy": "JožinWisprが接続に必要なポートを別のアプリが使用しています。そのアプリを閉じてから、もう一度お試しください。",
         "token_exchange_failed": "Slackの接続が完了しませんでした。もう一度お試しください。",
         "not_configured": "このビルドではSlackを利用できません。",
         "connection_changed": "接続中にアカウントまたはSlackの接続が変わりました。もう一度お試しください。",
-        "signed_out": "Slackを接続するにはOpenWhisprにサインインしてください。",
+        "signed_out": "Slackを接続するにはJožinWisprにサインインしてください。",
         "policy_blocked": "組織によってコネクタが無効にされています。",
         "policy_unavailable": "組織の設定を確認できませんでした。もう一度お試しください。"
       },
       "browser": {
         "connectedTitle": "Slackが接続されました",
-        "connectedBody": "このタブを閉じてOpenWhisprに戻ることができます。",
+        "connectedBody": "このタブを閉じてJožinWisprに戻ることができます。",
         "failedTitle": "Slackは接続されませんでした",
-        "failedBody": "OpenWhisprに戻ってもう一度お試しください。"
+        "failedBody": "JožinWisprに戻ってもう一度お試しください。"
       },
       "pickDestination": "どの「{{destination}}」ですか？"
     },
@@ -6329,7 +6357,7 @@
       "connectedAs_unknown": "{{account}} として接続済み",
       "needsReconnect": "GitHubを再接続する必要があります。",
       "reviewOnGithub": "GitHubで確認",
-      "disconnectedHint": "このコンピューターから接続を解除しました。GitHub側でOpenWhisprの認可を削除するまで、認可はGitHubに残ります。",
+      "disconnectedHint": "このコンピューターから接続を解除しました。GitHub側でJožinWisprの認可を削除するまで、認可はGitHubに残ります。",
       "errors": {
         "connect_failed": "GitHubを接続できませんでした。もう一度お試しください。",
         "disconnect_failed": "GitHubの接続を解除できませんでした。もう一度お試しください。",
@@ -6337,7 +6365,7 @@
         "token_exchange_failed": "GitHubの接続が完了しませんでした。もう一度お試しください。",
         "not_configured": "このビルドではGitHubを利用できません。",
         "connection_changed": "接続中にアカウントまたはGitHubの接続が変わりました。もう一度お試しください。",
-        "signed_out": "GitHubを接続するにはOpenWhisprにサインインしてください。",
+        "signed_out": "GitHubを接続するにはJožinWisprにサインインしてください。",
         "policy_blocked": "組織によってコネクタが無効にされています。",
         "policy_unavailable": "組織の設定を確認できませんでした。もう一度お試しください。",
         "code_expired": "コードの有効期限が切れました。もう一度お試しください。",
@@ -6363,32 +6391,32 @@
       "connect": "接続",
       "reconnect": "再接続",
       "disconnect": "接続を解除",
-      "connecting": "ブラウザで接続を完了してください… Googleでアクセスがブロックされたと表示された場合は、組織のGoogle管理者がOpenWhisprを許可する必要があります。",
+      "connecting": "ブラウザで接続を完了してください… Googleでアクセスがブロックされたと表示された場合は、組織のGoogle管理者がJožinWisprを許可する必要があります。",
       "connectedAs": "{{account}} として接続済み",
       "needsReconnect": "Gmailを再接続する必要があります。",
-      "grantKept": "接続を解除しました。Google カレンダーが同じ Google の権限を使用しているため、Google カレンダーの接続も解除するまで、OpenWhispr は Google アカウントに表示されたままになります。",
+      "grantKept": "接続を解除しました。Google カレンダーが同じ Google の権限を使用しているため、Google カレンダーの接続も解除するまで、JožinWispr は Google アカウントに表示されたままになります。",
       "errors": {
         "connect_failed": "Gmailを接続できませんでした。もう一度お試しください。",
         "disconnect_failed": "Gmailの接続を解除できませんでした。もう一度お試しください。",
         "oauth_denied": "アクセスが許可されなかったため、Gmailは接続されませんでした。",
-        "oauth_timeout": "接続に時間がかかりすぎました。Googleでアクセスがブロックされたと表示された場合は、OpenWhisprを許可するよう組織のGoogle管理者に依頼してください。それ以外の場合は、もう一度お試しください。",
+        "oauth_timeout": "接続に時間がかかりすぎました。Googleでアクセスがブロックされたと表示された場合は、JožinWisprを許可するよう組織のGoogle管理者に依頼してください。それ以外の場合は、もう一度お試しください。",
         "oauth_state_mismatch": "そのサインインリンクは期限切れでした。もう一度お試しください。",
-        "ports_busy": "OpenWhisprが接続に必要なポートを別のアプリが使用しています。そのアプリを閉じてから、もう一度お試しください。",
+        "ports_busy": "JožinWisprが接続に必要なポートを別のアプリが使用しています。そのアプリを閉じてから、もう一度お試しください。",
         "token_exchange_failed": "Googleの接続が完了しませんでした。もう一度お試しください。",
         "not_configured": "このビルドではGmailを利用できません。",
         "connection_changed": "接続中にアカウントまたはGmailの接続が変わりました。もう一度お試しください。",
-        "signed_out": "Gmailを接続するにはOpenWhisprにサインインしてください。",
+        "signed_out": "Gmailを接続するにはJožinWisprにサインインしてください。",
         "policy_blocked": "組織によってコネクタが無効にされています。",
         "policy_unavailable": "組織の設定を確認できませんでした。もう一度お試しください。",
         "permission_not_granted": "メール送信の権限が許可されなかったため、Gmailは接続されませんでした。もう一度接続し、その権限をオンのままにしてください。",
         "email_not_verified": "このアカウントのメールアドレスがGoogleで確認されていないため、Gmailは接続されませんでした。",
-        "domain_policy": "組織のGoogle管理者がこのアプリをブロックしています。OpenWhisprを許可するよう管理者に依頼してください。"
+        "domain_policy": "組織のGoogle管理者がこのアプリをブロックしています。JožinWisprを許可するよう管理者に依頼してください。"
       },
       "browser": {
         "connectedTitle": "Gmailが接続されました",
-        "connectedBody": "このタブを閉じてOpenWhisprに戻ることができます。",
+        "connectedBody": "このタブを閉じてJožinWisprに戻ることができます。",
         "failedTitle": "Gmailは接続されませんでした",
-        "failedBody": "OpenWhisprに戻ってもう一度お試しください。"
+        "failedBody": "JožinWisprに戻ってもう一度お試しください。"
       }
     },
     "linear": {
@@ -6406,20 +6434,20 @@
         "oauth_denied": "アクセスが許可されなかったため、Linearは接続されませんでした。",
         "oauth_timeout": "接続に時間がかかりすぎました。もう一度お試しください。",
         "oauth_state_mismatch": "そのサインインリンクは期限切れでした。もう一度お試しください。",
-        "ports_busy": "OpenWhisprが接続に必要なポートを別のアプリが使用しています。そのアプリを閉じてから、もう一度お試しください。",
+        "ports_busy": "JožinWisprが接続に必要なポートを別のアプリが使用しています。そのアプリを閉じてから、もう一度お試しください。",
         "token_exchange_failed": "Linearの接続が完了しませんでした。もう一度お試しください。",
         "not_configured": "このビルドではLinearを利用できません。",
         "connection_changed": "接続中にアカウントまたはLinearの接続が変わりました。もう一度お試しください。",
-        "signed_out": "Linearを接続するにはOpenWhisprにサインインしてください。",
+        "signed_out": "Linearを接続するにはJožinWisprにサインインしてください。",
         "policy_blocked": "組織によってコネクタが無効にされています。",
         "policy_unavailable": "組織の設定を確認できませんでした。もう一度お試しください。",
         "permission_not_granted": "すべての権限が許可されなかったため、Linearは接続されませんでした。もう一度接続し、すべて許可してください。"
       },
       "browser": {
         "connectedTitle": "Linearが接続されました",
-        "connectedBody": "このタブを閉じてOpenWhisprに戻ることができます。",
+        "connectedBody": "このタブを閉じてJožinWisprに戻ることができます。",
         "failedTitle": "Linearは接続されませんでした",
-        "failedBody": "OpenWhisprに戻ってもう一度お試しください。"
+        "failedBody": "JožinWisprに戻ってもう一度お試しください。"
       },
       "notes": {
         "priority": {
@@ -6609,11 +6637,11 @@
         "oauth_denied": "アクセスが許可されなかったため、Salesforceは接続されませんでした。",
         "oauth_timeout": "接続に時間がかかりすぎました。もう一度お試しください。",
         "oauth_state_mismatch": "そのサインインリンクは期限切れでした。もう一度お試しください。",
-        "ports_busy": "OpenWhisprが接続に必要なポートを別のアプリが使用しています。そのアプリを閉じてから、もう一度お試しください。",
+        "ports_busy": "JožinWisprが接続に必要なポートを別のアプリが使用しています。そのアプリを閉じてから、もう一度お試しください。",
         "token_exchange_failed": "Salesforceの接続が完了しませんでした。もう一度お試しください。",
         "not_configured": "このビルドではSalesforceを利用できません。",
         "connection_changed": "接続中にアカウントまたはSalesforceの接続が変わりました。もう一度お試しください。",
-        "signed_out": "Salesforceを接続するにはOpenWhisprにサインインしてください。",
+        "signed_out": "Salesforceを接続するにはJožinWisprにサインインしてください。",
         "policy_blocked": "組織によってコネクタが無効にされています。",
         "policy_unavailable": "組織の設定を確認できませんでした。もう一度お試しください。",
         "permission_not_granted": "すべての権限が許可されなかったため、Salesforceは接続されませんでした。もう一度接続し、すべて許可してください。",
@@ -6621,19 +6649,19 @@
       },
       "browser": {
         "connectedTitle": "Salesforceが接続されました",
-        "connectedBody": "このタブを閉じてOpenWhisprに戻ることができます。",
+        "connectedBody": "このタブを閉じてJožinWisprに戻ることができます。",
         "failedTitle": "Salesforceは接続されませんでした",
-        "failedBody": "OpenWhisprに戻ってもう一度お試しください。"
+        "failedBody": "JožinWisprに戻ってもう一度お試しください。"
       },
       "notes": {
         "updateExisting": "保存済みの活動を更新します。別のタスクは作成されません。",
         "earlierAttemptUncertain": "以前の試行ですでにSalesforceに保存されている可能性があります。もう一度送信する前に、Salesforceでレコードを確認してください。",
         "replacesMissing": "以前保存した活動はSalesforceのこのレコードにもうないか、表示できなくなったため、新しい活動が作成されます。",
-        "editedInSalesforce": "この活動は、OpenWhisprが保存した後にSalesforceで編集されました。送信するとその編集は置き換えられます。",
+        "editedInSalesforce": "この活動は、JožinWisprが保存した後にSalesforceで編集されました。送信するとその編集は置き換えられます。",
         "sourceNote": "メモ「{{title}}」から。",
         "sourceNoteUntitled": "タイトルのないメモから。"
       },
-      "provenance": "出典: OpenWhispr — {{title}}{{date}}",
+      "provenance": "出典: JožinWispr — {{title}}{{date}}",
       "briefing": {
         "untitledRecord": "選択したSalesforceレコード",
         "retrieved": "取得日時: {{time}}",
@@ -6749,7 +6777,7 @@
       "more": "{{name}}のその他の操作",
       "files": "ファイル",
       "copyFile": "{{path}}をコピー",
-      "neverRun": "OpenWhisprはスクリプトを実行しません",
+      "neverRun": "JožinWisprはスクリプトを実行しません",
       "uninstall": "アンインストール",
       "uninstallConfirm": "{{name}}をアンインストールしますか？このコンピューターから削除されます。",
       "uninstallConfirmSynced": "{{name}}をアンインストールしますか？このコンピューターとほかのデバイスから削除されます。",
@@ -6772,7 +6800,7 @@
       "revealFailed": "スキルのフォルダーが見つかりませんでした",
       "writeFailed": "スキルを保存できませんでした",
       "writeFailedNoSpace": "ディスクの空き容量がありません。",
-      "writeFailedPermission": "OpenWhisprがスキルフォルダーに書き込めません。",
+      "writeFailedPermission": "JožinWisprがスキルフォルダーに書き込めません。",
       "loadFailed": "スキルを読み込めませんでした"
     },
     "manage": {
@@ -6859,7 +6887,7 @@
       "reservedWord": "「claude」または「anthropic」を含む名前はClaudeにアップロードできません",
       "longBody": "指示が500行を超えているため、アシスタントの動作が遅くなることがあります",
       "longDescription": "説明が300文字を超えています。短い説明のほうが確実に選ばれます",
-      "unknownKeys": "先頭に追加の情報があります。OpenWhisprは保持しますが使用しません"
+      "unknownKeys": "先頭に追加の情報があります。JožinWisprは保持しますが使用しません"
     },
     "recommended": {
       "action-items-to-linear": {
@@ -6973,7 +7001,7 @@
     "systemAudioRequired": "他の参加者の音声を録音するには、システムオーディオの権限が必要です。",
     "openSettings": "システム設定を開く",
     "connectCalendar": "カレンダーを接続",
-    "connectCalendarDescription": "OpenWhispr を離れずに会議を確認して参加できます。",
+    "connectCalendarDescription": "JožinWispr を離れずに会議を確認して参加できます。",
     "finishInBrowser": "ブラウザで接続を完了してください…"
   },
   "notesView": {
@@ -7028,7 +7056,7 @@
         "invitationActions": "招待の操作",
         "resendSent": "招待を送信しました",
         "resendThrottled": "招待を送信したばかりです。1分ほど待ってからお試しください。",
-        "syncPrompt": "共有すると、このノートのコピーが OpenWhispr クラウドに保存されます。共有相手を選ぶまでは、あなた以外は閲覧できません。",
+        "syncPrompt": "共有すると、このノートのコピーが JožinWispr クラウドに保存されます。共有相手を選ぶまでは、あなた以外は閲覧できません。",
         "syncAndShare": "ノートを同期",
         "visibility": {
           "label": "公開範囲",
@@ -7090,7 +7118,7 @@
   },
   "permissionsGate": {
     "title": "権限が必要です",
-    "description": "OpenWhispr がこのコンピュータで動作するために、いくつかの権限が必要です。",
+    "description": "JožinWispr がこのコンピュータで動作するために、いくつかの権限が必要です。",
     "continue": "続行"
   },
   "apiKeysSection": {
@@ -7620,20 +7648,20 @@
       }
     },
     "setup": {
-      "introTitle": "OpenWhispr を\nあなたの話し方に",
+      "introTitle": "JožinWispr を\nあなたの話し方に",
       "introDescription": "アプリごとにトーンとスタイルを設定します。",
       "personalize": "パーソナライズする",
-      "cleanupOffTitle": "あなたの書き方を\nOpenWhispr に",
+      "cleanupOffTitle": "あなたの書き方を\nJožinWispr に",
       "cleanupOffDescription": "テキスト補正をオンにして、アプリごとにトーンとスタイルを設定します。",
       "stepDescription": "いちばん自分らしい例を選んでください。",
       "progress": "ステップ {{current}}/{{total}}",
       "finish": "完了"
     },
     "banner": {
-      "title": "あなたの書き方を OpenWhispr に教えましょう",
+      "title": "あなたの書き方を JožinWispr に教えましょう",
       "description": "仕事にも、友だちにも、その間のすべてにも、好みのトーンを設定できます。",
       "start": "始める",
-      "cleanupOffTitle": "あなたの書き方を OpenWhispr に",
+      "cleanupOffTitle": "あなたの書き方を JožinWispr に",
       "cleanupOffDescription": "テキスト補正をオンにして、メッセージやメールなどのトーンを選びましょう。",
       "notNow": "後で",
       "decoration": "言葉は、あなたらしく。何を書くときも、誰に書くときも。"
@@ -7727,7 +7755,7 @@
         "timeout": "音声プロバイダーが時間内に応答しませんでした。ネットワークまたは VPN を確認してください。",
         "credentialMissing": "この接続に必要な認証情報がこのデバイスに登録されていません。",
         "configChanged": "組織がこの音声設定を変更しました。セットアップを開き直して、もう一度お試しください。",
-        "protocolFailed": "音声プロバイダーが OpenWhispr で対応していない形式で応答しました。デプロイとプロトコルを確認してください。",
+        "protocolFailed": "音声プロバイダーが JožinWispr で対応していない形式で応答しました。デプロイとプロトコルを確認してください。",
         "networkFailed": "音声プロバイダーに接続できませんでした。ネットワーク、VPN、DNS を確認してください。",
         "secureStorageUnavailable": "このデバイスには安全な認証情報ストレージがありません。Linux ではキーリング（GNOME Keyring や KWallet など）をインストールしてロックを解除し、もう一度お試しください。"
       },
@@ -7739,7 +7767,7 @@
         "rateLimited": "テストのリクエストが多すぎます。数分待ってからもう一度お試しください。"
       },
       "bootstrapNotProtected": "ブートストラップファイルはあなたが所有し、あなただけが読み取れる必要があります。IT 部門に再配布を依頼してください。",
-      "bootstrapUnreadable": "OpenWhispr がブートストラップファイルを読み取れません。あなたのアカウントで読み取れるよう IT 部門に依頼してください。",
+      "bootstrapUnreadable": "JožinWispr がブートストラップファイルを読み取れません。あなたのアカウントで読み取れるよう IT 部門に依頼してください。",
       "bootstrapMismatch": "ブートストラップファイルがあなたのアカウント、このワークスペース、またはその設定済み認証情報と一致しません。",
       "testLinkOtherWorkspace": "このテストリンクは別のワークスペース用です。そのワークスペースに切り替えてから、もう一度リンクを開いてください。"
     }

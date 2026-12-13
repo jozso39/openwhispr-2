@@ -4,7 +4,11 @@ const path = require("path");
 const { app, safeStorage } = require("electron");
 const debugLogger = require("./debugLogger");
 
-const SERVICE = "OpenWhispr";
+// JožinWispr keeps its own keychain item, so it never reads or replaces the master key
+// upstream OpenWhispr encrypts its saved keys with. Secrets saved under the old item
+// no longer decrypt; they read as missing and are entered again. The item keeps the
+// fork's earlier name, "OpenWispr 2", so keys saved before the rename still decrypt.
+const SERVICE = "OpenWispr 2";
 const ACCOUNT = "secrets-master-key";
 const ALGO = "aes-256-gcm";
 const IV_LEN = 12;
@@ -154,4 +158,4 @@ function decrypt(blob) {
   throw new Error("decryption failed: no backend available");
 }
 
-module.exports = { encrypt, decrypt, isAvailable };
+module.exports = { encrypt, decrypt, isAvailable, KEYCHAIN_SERVICE: SERVICE };

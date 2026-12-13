@@ -137,11 +137,13 @@ function SetupCard({
 
 function CardAction({
   brand = false,
+  autoFocus = false,
   caption,
   onClick,
   children,
 }: {
   brand?: boolean;
+  autoFocus?: boolean;
   caption?: string;
   onClick: () => void;
   children: string;
@@ -150,6 +152,7 @@ function CardAction({
     <div className="relative z-10 flex flex-col items-center gap-1.5">
       <button
         type="button"
+        autoFocus={autoFocus}
         onClick={onClick}
         className={cn(
           "onboarding-pressable w-full rounded-[38px] px-4 py-2 text-xs font-medium leading-[1.4]",
@@ -292,7 +295,8 @@ export default function SetupChoiceStep({
     <div className="mx-auto mt-4 flex w-full flex-col items-center gap-3">
       {!localAllowed && <LocalModelPolicyNotice scope="transcription" hasSupportedModel={false} />}
       <div className="onboarding-stagger flex items-stretch justify-center gap-3.5">
-        {cloudAllowed && (
+        {/* JožinWispr is local first: the local setup leads and is the recommended one. */}
+        {localAllowed && (
           <SetupCard featured>
             <div
               className="pointer-events-none absolute inset-x-0 bottom-0 h-[196px] bg-gradient-to-t from-[color-mix(in_srgb,var(--onboarding-accent)_9%,transparent)] to-transparent"
@@ -300,11 +304,103 @@ export default function SetupChoiceStep({
             />
             <div className="relative z-10 flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <span className={BRAND_BADGE_CLASS}>
-                  <BrandMark className="size-6" />
+                <span className="flex -space-x-2">
+                  {LOCAL_ASR_ORGANIZATIONS.map(({ id }) =>
+                    id === "openwhispr" ? (
+                      <span
+                        key={id}
+                        className={cn(
+                          BRAND_BADGE_CLASS,
+                          "ring-[1.33px] ring-[var(--onboarding-surface)]"
+                        )}
+                      >
+                        <BrandMark className="size-6" />
+                      </span>
+                    ) : (
+                      <span
+                        key={id}
+                        className="flex size-9 items-center justify-center overflow-hidden rounded-full bg-[var(--onboarding-inverse-surface)] ring-[1.33px] ring-[var(--onboarding-surface)]"
+                      >
+                        <img
+                          src={getProviderIcon(id)}
+                          alt=""
+                          aria-hidden="true"
+                          decoding="async"
+                          draggable={false}
+                          className={cn(
+                            id === "nvidia" ? "size-full object-cover" : "size-4",
+                            isMonochromeProvider(id) && "invert dark:invert-0"
+                          )}
+                        />
+                      </span>
+                    )
+                  )}
                 </span>
                 <span className="rounded-[47px] bg-[var(--onboarding-accent)] px-[9px] py-1 text-[10px] font-medium leading-[1.4] text-[var(--onboarding-accent-foreground)]">
                   {t("common.recommended")}
+                </span>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <h2 className="onboarding-card-title truncate text-[var(--onboarding-text-primary)]">
+                  {t("onboarding.rehaul.setupChoice.local.title")}
+                </h2>
+                <p className="truncate text-[13px] leading-[1.4] text-[var(--onboarding-text-secondary)]">
+                  {t("onboarding.rehaul.setupChoice.local.description")}
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                <ul className="flex flex-col gap-1.5">
+                  <PointRow kind="pro">
+                    {t("onboarding.rehaul.setupChoice.local.features.free")}
+                  </PointRow>
+                  <PointRow kind="pro">
+                    {t("onboarding.rehaul.setupChoice.local.features.flagshipModels")}
+                  </PointRow>
+                  <PointRow kind="pro">
+                    {t("onboarding.rehaul.setupChoice.local.features.device")}
+                  </PointRow>
+                  <PointRow kind="pro">
+                    {t("onboarding.rehaul.setupChoice.local.features.offline")}
+                  </PointRow>
+                </ul>
+
+                <div className="border-t border-[var(--onboarding-control-border)] pt-2.5">
+                  <ul className="flex flex-col gap-1.5">
+                    <PointRow kind="tradeoff">
+                      {t(
+                        agentAllowed
+                          ? "onboarding.rehaul.setupChoice.local.tradeoffs.assistant"
+                          : "onboarding.rehaul.setupChoice.local.tradeoffs.screenAware"
+                      )}
+                    </PointRow>
+                    <PointRow kind="tradeoff" tabular>
+                      {localAccuracyTradeoff}
+                    </PointRow>
+                    <PointRow kind="tradeoff" tabular>
+                      {t("onboarding.rehaul.setupChoice.local.tradeoffs.space", {
+                        minimumSpace: localSpaceGb,
+                      })}
+                    </PointRow>
+                    <PointRow kind="tradeoff">
+                      {t("onboarding.rehaul.setupChoice.local.tradeoffs.battery")}
+                    </PointRow>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            <CardAction brand autoFocus onClick={() => onSelect("local")}>
+              {t("onboarding.rehaul.setupChoice.local.download")}
+            </CardAction>
+          </SetupCard>
+        )}
+        {cloudAllowed && (
+          <SetupCard>
+            <div className="relative z-10 flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <span className={BRAND_BADGE_CLASS}>
+                  <BrandMark className="size-6" />
                 </span>
               </div>
 
@@ -368,109 +464,12 @@ export default function SetupChoiceStep({
               </div>
             </div>
             <CardAction
-              brand
               caption={t("onboarding.rehaul.setupChoice.cloud.noCardRequired")}
               onClick={chooseCloud}
             >
               {isSignedIn
                 ? t("onboarding.rehaul.setupChoice.cloud.continue")
                 : t("onboarding.rehaul.setupChoice.cloud.signIn")}
-            </CardAction>
-          </SetupCard>
-        )}
-
-        {localAllowed && (
-          <SetupCard>
-            <div className="flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <span className="flex -space-x-2">
-                  {LOCAL_ASR_ORGANIZATIONS.map(({ id }) =>
-                    id === "openwhispr" ? (
-                      <span
-                        key={id}
-                        className={cn(
-                          BRAND_BADGE_CLASS,
-                          "ring-[1.33px] ring-[var(--onboarding-surface)]"
-                        )}
-                      >
-                        <BrandMark className="size-6" />
-                      </span>
-                    ) : (
-                      <span
-                        key={id}
-                        className="flex size-9 items-center justify-center overflow-hidden rounded-full bg-[var(--onboarding-inverse-surface)] ring-[1.33px] ring-[var(--onboarding-surface)]"
-                      >
-                        <img
-                          src={getProviderIcon(id)}
-                          alt=""
-                          aria-hidden="true"
-                          decoding="async"
-                          draggable={false}
-                          className={cn(
-                            id === "nvidia" ? "size-full object-cover" : "size-4",
-                            isMonochromeProvider(id) && "invert dark:invert-0"
-                          )}
-                        />
-                      </span>
-                    )
-                  )}
-                </span>
-                <span className="rounded-[47px] bg-[var(--onboarding-surface-tertiary)] px-[9px] py-1 text-[10px] font-medium leading-[1.4] text-[var(--onboarding-text-primary)]">
-                  {t("onboarding.rehaul.setupChoice.local.badge")}
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <h2 className="onboarding-card-title truncate text-[var(--onboarding-text-primary)]">
-                  {t("onboarding.rehaul.setupChoice.local.title")}
-                </h2>
-                <p className="truncate text-[13px] leading-[1.4] text-[var(--onboarding-text-secondary)]">
-                  {t("onboarding.rehaul.setupChoice.local.description")}
-                </p>
-              </div>
-
-              <div className="flex flex-col gap-2.5">
-                <ul className="flex flex-col gap-1.5">
-                  <PointRow kind="pro">
-                    {t("onboarding.rehaul.setupChoice.local.features.free")}
-                  </PointRow>
-                  <PointRow kind="pro">
-                    {t("onboarding.rehaul.setupChoice.local.features.flagshipModels")}
-                  </PointRow>
-                  <PointRow kind="pro">
-                    {t("onboarding.rehaul.setupChoice.local.features.device")}
-                  </PointRow>
-                  <PointRow kind="pro">
-                    {t("onboarding.rehaul.setupChoice.local.features.offline")}
-                  </PointRow>
-                </ul>
-
-                <div className="border-t border-[var(--onboarding-control-border)] pt-2.5">
-                  <ul className="flex flex-col gap-1.5">
-                    <PointRow kind="tradeoff">
-                      {t(
-                        agentAllowed
-                          ? "onboarding.rehaul.setupChoice.local.tradeoffs.assistant"
-                          : "onboarding.rehaul.setupChoice.local.tradeoffs.screenAware"
-                      )}
-                    </PointRow>
-                    <PointRow kind="tradeoff" tabular>
-                      {localAccuracyTradeoff}
-                    </PointRow>
-                    <PointRow kind="tradeoff" tabular>
-                      {t("onboarding.rehaul.setupChoice.local.tradeoffs.space", {
-                        minimumSpace: localSpaceGb,
-                      })}
-                    </PointRow>
-                    <PointRow kind="tradeoff">
-                      {t("onboarding.rehaul.setupChoice.local.tradeoffs.battery")}
-                    </PointRow>
-                  </ul>
-                </div>
-              </div>
-            </div>
-            <CardAction onClick={() => onSelect("local")}>
-              {t("onboarding.rehaul.setupChoice.local.download")}
             </CardAction>
           </SetupCard>
         )}

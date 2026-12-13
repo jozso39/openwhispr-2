@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { deferred } = require("../helpers/harness/deferred");
 const {
+  CLOUD_MEETING_STORAGE,
   createRendererServer,
   installBrowserGlobals,
   installMicCaptureGlobals,
@@ -101,6 +102,7 @@ function createElectronAPI({ stopDiarizationSessionId = null } = {}) {
 async function loadModules(t, api) {
   installMicCaptureGlobals(t);
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
     window: { electronAPI: api, setTimeout: (fn, ms) => setTimeout(fn, ms) },
   });
   const vite = await createRendererServer(t, {

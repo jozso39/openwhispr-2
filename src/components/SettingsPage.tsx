@@ -110,6 +110,7 @@ import {
 } from "../stores/noteStore.js";
 import { syncService } from "../services/SyncService.js";
 import { formatBytes } from "../utils/formatBytes";
+import { KEEP_AUDIO_FOREVER_DAYS, audioNeverExpires } from "../utils/audioRetention.js";
 import { discardPendingLocalSetup } from "./onboarding/pendingLocalModels";
 import {
   clearMissingLocalModelSelections,
@@ -929,6 +930,8 @@ export default function SettingsPage({
     setAutoPasteEnabled,
     keepTranscriptionInClipboard,
     setKeepTranscriptionInClipboard,
+    showCardWithoutTextField,
+    setShowCardWithoutTextField,
     floatingIconAutoHide,
     setFloatingIconAutoHide,
     startMinimized,
@@ -980,6 +983,8 @@ export default function SettingsPage({
       setAutoPasteEnabled: settings.setAutoPasteEnabled,
       keepTranscriptionInClipboard: settings.keepTranscriptionInClipboard,
       setKeepTranscriptionInClipboard: settings.setKeepTranscriptionInClipboard,
+      showCardWithoutTextField: settings.showCardWithoutTextField,
+      setShowCardWithoutTextField: settings.setShowCardWithoutTextField,
       floatingIconAutoHide: settings.floatingIconAutoHide,
       setFloatingIconAutoHide: settings.setFloatingIconAutoHide,
       startMinimized: settings.startMinimized,
@@ -1076,6 +1081,26 @@ export default function SettingsPage({
       active = false;
     };
   }, [activeSection]);
+
+  // Meeting recordings can't be made again, so the delete asks first, naming a
+  // fresh count: a sweep since the page opened or a meeting's end changes it.
+  const confirmClearAllAudio = async () => {
+    const request = ++audioUsageRequest.current;
+    const usage =
+      (await window.electronAPI?.getAudioStorageUsage?.().catch(() => null)) ?? audioStorageUsage;
+    if (request === audioUsageRequest.current) setAudioStorageUsage(usage);
+    if (usage.fileCount === 0) return;
+    showConfirmDialog({
+      title: t("settingsPage.privacy.clearAllAudioConfirm"),
+      description: t("settingsPage.privacy.clearAllAudioConfirmDescription", {
+        count: usage.fileCount,
+        size: formatBytes(usage.totalBytes),
+      }),
+      confirmText: t("settingsPage.privacy.clearHistoryAudio"),
+      variant: "destructive",
+      onConfirm: handleClearAllAudio,
+    });
+  };
 
   const handleClearAllAudio = async () => {
     if (!window.electronAPI?.deleteAllAudio) return;
@@ -1213,14 +1238,14 @@ export default function SettingsPage({
 
   const platform = getCachedPlatform();
 
-  const [modelListUpdates, setModelListUpdates] = useState(true);
+  const [modelListUpdates, setModelListUpdates] = useState(false);
   // The toggle shows the default until the saved value is read, so it stays off limits until then.
   const [modelListUpdatesLoaded, setModelListUpdatesLoaded] = useState(false);
   const modelListUpdatesRequest = useRef(0);
   useEffect(() => {
     if (activeSection !== "privacyData") return;
     const request = ++modelListUpdatesRequest.current;
-    (window.electronAPI?.getModelRegistryUpdates?.() ?? Promise.resolve(true))
+    (window.electronAPI?.getModelRegistryUpdates?.() ?? Promise.resolve(false))
       .then((enabled) => {
         if (request === modelListUpdatesRequest.current) setModelListUpdates(enabled);
       })
@@ -2358,6 +2383,21 @@ export default function SettingsPage({
                     />
                   </SettingsRow>
                 </SettingsPanelRow>
+                {/* Only macOS can tell whether a text field has focus. */}
+                {platform === "darwin" && (
+                  <SettingsPanelRow>
+                    <SettingsRow
+                      label={t("settingsPage.general.clipboard.noTextFieldCard")}
+                      description={t("settingsPage.general.clipboard.noTextFieldCardDescription")}
+                    >
+                      <Toggle
+                        ariaLabel={t("settingsPage.general.clipboard.noTextFieldCard")}
+                        checked={showCardWithoutTextField}
+                        onChange={setShowCardWithoutTextField}
+                      />
+                    </SettingsRow>
+                  </SettingsPanelRow>
+                )}
               </SettingsPanel>
             </div>
 
@@ -2863,7 +2903,7 @@ export default function SettingsPage({
                           }),
                           desc: t("settingsPage.general.waylandPaste.guide.group.step2Desc", {
                             defaultValue:
-                              "Group changes only take effect after a new login session. Log out of your desktop and log back in, then reopen OpenWhispr.",
+                              "Group changes only take effect after a new login session. Log out of your desktop and log back in, then reopen JožinWispr.",
                           }),
                         },
                       ],
@@ -3355,7 +3395,11 @@ EOF`,
                   <SettingsRow
                     label={t("settingsPage.privacy.audioRetention")}
                     htmlFor={`${settingsId}-audio-retention`}
-                    description={t("settingsPage.privacy.audioRetentionDescription")}
+                    description={t(
+                      enforcedAudioRetentionDays > 0
+                        ? "settingsPage.privacy.audioRetentionDescription"
+                        : "settingsPage.privacy.audioRetentionDisabledNote"
+                    )}
                   >
                     <select
                       id={`${settingsId}-audio-retention`}
@@ -3369,6 +3413,7 @@ EOF`,
                     >
                       <option value={0}>{t("settingsPage.privacy.audioRetentionDisabled")}</option>
                       {enforcedAudioRetentionDays > 0 &&
+                        !audioNeverExpires(enforcedAudioRetentionDays) &&
                         !RETENTION_DAY_OPTIONS.includes(enforcedAudioRetentionDays) && (
                           <option value={enforcedAudioRetentionDays}>
                             {t("settingsPage.privacy.retentionDays", {
@@ -3385,6 +3430,9 @@ EOF`,
                           {t("settingsPage.privacy.retentionDays", { count: days })}
                         </option>
                       ))}
+                      <option value={KEEP_AUDIO_FOREVER_DAYS} disabled={audioRetentionCap !== null}>
+                        {t("settingsPage.privacy.transcriptRetentionForever")}
+                      </option>
                     </select>
                   </SettingsRow>
                 </SettingsPanelRow>
@@ -3405,7 +3453,7 @@ EOF`,
                       size="sm"
                       className="h-7 text-xs"
                       disabled={audioStorageUsage.fileCount === 0}
-                      onClick={handleClearAllAudio}
+                      onClick={confirmClearAllAudio}
                     >
                       {t("settingsPage.privacy.clearHistoryAudio")}
                     </Button>

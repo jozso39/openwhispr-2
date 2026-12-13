@@ -9,6 +9,7 @@ import {
 } from "../stores/meetingParticipantNotice";
 import { useTranslation } from "react-i18next";
 import { useToast } from "./ui/useToast";
+import { getCachedPlatform } from "../utils/platform";
 import {
   acceptMicInput2Suggestion,
   dismissMicInput2Suggestion,
@@ -57,6 +58,7 @@ const MIC_LEVEL_ZERO_FLOOR = 0.001;
 const MEETING_ERROR_KEYS: Record<string, string> = {
   policyRestricted: "notes.meeting.restrictedByOrg",
   partialTranscript: "notes.upload.partialWarning",
+  recordingCopyFailed: "notes.meeting.recordingCopyFailed",
   sarvamCredentialChanged: "notes.meeting.stoppedSarvamKeyChanged",
   // Record was pressed on a note that was deleted or can't be read any more.
   noteUnavailable: "notes.meeting.noteUnavailable",
@@ -210,12 +212,51 @@ export default function MeetingRecordingMount(): ReactElement | null {
     }
     if (wasSystemAudioSilent.current) return;
     wasSystemAudioSilent.current = true;
+    // On macOS a tap that isn't allowed to hear system audio delivers silence
+    // and no error, so the permission is the first thing to check.
+    const onMac = getCachedPlatform() === "darwin";
     toast({
       title: t("notes.meeting.systemAudioSilent.title"),
-      description: t("notes.meeting.systemAudioSilent.description"),
-      duration: 8000,
+      description: t(
+        onMac
+          ? "notes.meeting.systemAudioSilent.descriptionMac"
+          : "notes.meeting.systemAudioSilent.description"
+      ),
+      duration: onMac ? 12000 : 8000,
+      actions: onMac
+        ? [
+            {
+              label: t("notes.meeting.systemAudioSilent.openSettings"),
+              onClick: () => void window.electronAPI?.openSystemAudioSettings?.(),
+            },
+          ]
+        : undefined,
     });
   }, [systemAudioSilentWarning, toast, t]);
+
+  // Main restarted the meeting's audio file after its encoder ended, or gave up
+  // saving audio for the rest of the meeting; it says each once per recording.
+  useEffect(() => {
+    const unsubscribeRestarted = window.electronAPI?.onMeetingAudioRestarted?.(() => {
+      toast({
+        title: t("notes.meeting.audioRestarted.title"),
+        description: t("notes.meeting.audioRestarted.description"),
+        duration: 8000,
+      });
+    });
+    const unsubscribeStopped = window.electronAPI?.onMeetingAudioStopped?.(() => {
+      toast({
+        title: t("notes.meeting.audioStopped.title"),
+        description: t("notes.meeting.audioStopped.description"),
+        variant: "destructive",
+        duration: 12000,
+      });
+    });
+    return () => {
+      unsubscribeRestarted?.();
+      unsubscribeStopped?.();
+    };
+  }, [toast, t]);
 
   // The store latches this once per recording, and only while Note Recording
   // streams Input 1 and the user hasn't turned the suggestion down. It stays

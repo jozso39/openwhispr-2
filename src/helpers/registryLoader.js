@@ -3,10 +3,19 @@ const path = require("node:path");
 const { verifyEnvelope, MAX_ENVELOPE_BYTES } = require("../models/registryEnvelope.cjs");
 const { validateManifest, acceptCatalog } = require("../models/registrySchema.cjs");
 
-// Published from model-registry/ in this repository. Apps released before the registry
-// moved here read OpenWhispr/model-registry's `published` branch, which mirrors this one.
+// JožinWispr is a hard fork: it never reads upstream OpenWhispr's published catalog.
+// The bundled catalog is used unless the user turns Model list updates on, and then
+// the list comes from this fork's own model-registry-published branch.
 const REGISTRY_URL =
-  "https://raw.githubusercontent.com/OpenWhispr/openwhispr/model-registry-published/v2/manifest.json";
+  "https://raw.githubusercontent.com/jozso39/openwhispr-2/model-registry-published/v2/manifest.json";
+// OPENWHISPR_MODEL_REGISTRY_MODE: "live" turns updates on; anything else, unset
+// included, keeps the bundled catalog.
+const LIVE_REGISTRY_MODE = "live";
+const BUNDLED_REGISTRY_MODE = "bundled";
+
+function modelRegistryUpdatesEnabled(env = process.env) {
+  return env.OPENWHISPR_MODEL_REGISTRY_MODE === LIVE_REGISTRY_MODE;
+}
 // A stolen signing key could otherwise publish the largest possible version once and
 // lock every app out of all later corrections.
 const MAX_VERSION_STEP = 10000;
@@ -62,7 +71,7 @@ function createRegistryLoader({
     require("./downloadUtils")
       .getAssetDownloadSession()
       .fetch(...args),
-  isEnabled = () => process.env.OPENWHISPR_MODEL_REGISTRY_MODE !== "bundled",
+  isEnabled = () => modelRegistryUpdatesEnabled(),
   onError = () => {},
   startupDelayMs = 5000,
   intervalMs = 15 * 60 * 1000,
@@ -273,4 +282,11 @@ function createRegistryLoader({
   }
   return { start, refresh, stop, getSnapshot: () => structuredClone(snapshot) };
 }
-module.exports = { createRegistryLoader, REGISTRY_URL, MAX_VERSION_STEP };
+module.exports = {
+  createRegistryLoader,
+  modelRegistryUpdatesEnabled,
+  REGISTRY_URL,
+  LIVE_REGISTRY_MODE,
+  BUNDLED_REGISTRY_MODE,
+  MAX_VERSION_STEP,
+};

@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 const Module = require("node:module");
 
 process.env.NODE_ENV = "test";
+// These cover the updater itself, which OpenWispr 2 keeps off unless asked (src/updater.js).
+process.env.JOZINWISPR_ENABLE_AUTO_UPDATE = "1";
 
 const updaterModulePath = require.resolve("../../src/updater.js");
 const originalLoad = Module._load;

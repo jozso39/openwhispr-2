@@ -113,16 +113,73 @@ test("onboarding sizes the window from the current step", () => {
   assert.match(source, /setOnboardingWindowMode\?\.\(windowMode\);\s*\}, \[windowMode\]\);/);
 });
 
-test("guest flow keeps permissions and the hotkey before setup choice", async () => {
-  const { getOnboardingRoute } = await load();
+test("guest flow keeps permissions and the hotkey, then goes straight to the local setup", async () => {
+  const { getOnboardingRoute, GUESTS_SET_UP_LOCALLY } = await load();
+  assert.equal(GUESTS_SET_UP_LOCALLY, true);
   // finalizeOnboarding registers the dictation hotkey on every path, so guests
-  // must still grant the mic and see the key they are getting.
-  assert.deepEqual(getOnboardingRoute({ authPath: "guest", setupMode: null, agentAllowed: true }), [
-    "auth",
-    "permissions",
-    "dictation-hotkey",
-    "setup-choice",
-  ]);
+  // must still grant the mic and see the key they are getting. OpenWispr 2 asks a
+  // guest no setup question: no Cloud / own-key / local choice, no account step.
+  for (const setupMode of [null, "local"]) {
+    assert.deepEqual(getOnboardingRoute({ authPath: "guest", setupMode, agentAllowed: true }), [
+      "auth",
+      "permissions",
+      "dictation-hotkey",
+      "local-setup",
+    ]);
+  }
+  assert.deepEqual(
+    getOnboardingRoute({ authPath: "guest", setupMode: "local", agentAllowed: false }),
+    ["auth", "permissions", "dictation-hotkey", "local-setup"]
+  );
+});
+
+test("a guest session takes the local setup mode, an account session keeps its own", async () => {
+  const { guestSetupMode } = await load();
+  assert.equal(guestSetupMode(null), "local");
+  assert.equal(guestSetupMode("byok"), "byok");
+  // Asked for Cloud, then went on without an account: a guest can't use Cloud.
+  assert.equal(guestSetupMode("cloud"), "local");
+  const { getOnboardingRoute } = await load();
+  assert.equal(
+    getOnboardingRoute({ authPath: "guest", setupMode: "cloud", agentAllowed: true }).at(-1),
+    "local-setup"
+  );
+});
+
+test("a fresh install skips the account step as a guest unless policy or Cloud asks for it", async () => {
+  const { skipsAccountStep } = await load();
+  const base = {
+    stepId: "auth",
+    setupMode: null,
+    localOnly: false,
+    requireSignIn: false,
+    returnedToAuth: false,
+  };
+  assert.equal(skipsAccountStep(base), true);
+  assert.equal(skipsAccountStep({ ...base, requireSignIn: true }), false);
+  assert.equal(skipsAccountStep({ ...base, setupMode: "cloud" }), false);
+  assert.equal(skipsAccountStep({ ...base, returnedToAuth: true }), false);
+  assert.equal(skipsAccountStep({ ...base, stepId: "permissions" }), false);
+});
+
+test("a guest who never saw the account step gets no Back from the permissions step", async () => {
+  const { permissionsStepOffersBack } = await load();
+  const guest = {
+    hasHistory: true,
+    authPath: "guest",
+    setupMode: "local",
+    localOnly: false,
+    requireSignIn: false,
+  };
+  // Back would open the sign-in screen the guest never saw.
+  assert.equal(permissionsStepOffersBack(guest), false);
+  assert.equal(permissionsStepOffersBack({ ...guest, localOnly: true }), false);
+  // A guest who chose that on the sign-in screen (policy, or after asking for Cloud) can go back.
+  assert.equal(permissionsStepOffersBack({ ...guest, requireSignIn: true }), true);
+  assert.equal(permissionsStepOffersBack({ ...guest, setupMode: "cloud" }), true);
+  // A signed-in user keeps Back to the welcome screen, where Log out lives.
+  assert.equal(permissionsStepOffersBack({ ...guest, authPath: "account" }), true);
+  assert.equal(permissionsStepOffersBack({ ...guest, hasHistory: false }), false);
 });
 
 test("policy removes assistant states", async () => {
@@ -136,8 +193,13 @@ test("policy removes assistant states", async () => {
 test("setup choice appends the selected two-stage BYOK route", async () => {
   const { getOnboardingRoute } = await load();
   assert.deepEqual(
+    getOnboardingRoute({ authPath: "account", setupMode: "byok", agentAllowed: true }).slice(-3),
+    ["setup-choice", "byok-dictation", "byok-assistant"]
+  );
+  // A guest session saved with an own-key choice keeps its provider steps.
+  assert.deepEqual(
     getOnboardingRoute({ authPath: "guest", setupMode: "byok", agentAllowed: true }),
-    ["auth", "permissions", "dictation-hotkey", "setup-choice", "byok-dictation", "byok-assistant"]
+    ["auth", "permissions", "dictation-hotkey", "byok-dictation", "byok-assistant"]
   );
 });
 
@@ -152,7 +214,7 @@ test("choosing local appends one step", async () => {
   );
   assert.deepEqual(
     getOnboardingRoute({ authPath: "guest", setupMode: "local", agentAllowed: true }),
-    ["auth", "permissions", "dictation-hotkey", "setup-choice", "local-setup"]
+    ["auth", "permissions", "dictation-hotkey", "local-setup"]
   );
   assert.equal(route.includes("local-dictation"), false);
   assert.equal(route.includes("local-assistant"), false);
@@ -193,7 +255,6 @@ test("progress gains one dot when local is chosen", async () => {
   for (const context of [
     { authPath: "account", agentAllowed: true },
     { authPath: "account", agentAllowed: false },
-    { authPath: "guest", agentAllowed: true },
   ]) {
     const cloud = getOnboardingRoute({ ...context, setupMode: "cloud" });
     const local = getOnboardingRoute({ ...context, setupMode: "local" });
@@ -532,9 +593,13 @@ test("an off-route assistant step clamps to its neighbour, not the end of the ro
 test("route helpers recover from ineligible steps", async () => {
   const { getNextOnboardingStep, getOnboardingRoute, reconcileStepWithRoute } = await load();
   const route = getOnboardingRoute({ authPath: "guest", setupMode: null, agentAllowed: true });
-  assert.equal(reconcileStepWithRoute("assistant-demo", route), "setup-choice");
+  // Ties go to the earlier step, so nothing gets skipped.
+  assert.equal(reconcileStepWithRoute("assistant-demo", route), "dictation-hotkey");
+  // A guest session saved on the setup choice resumes on the local setup.
+  assert.equal(reconcileStepWithRoute("setup-choice", route), "local-setup");
   assert.equal(getNextOnboardingStep("auth", route), "permissions");
-  assert.equal(getNextOnboardingStep("setup-choice", route), null);
+  assert.equal(getNextOnboardingStep("dictation-hotkey", route), "local-setup");
+  assert.equal(getNextOnboardingStep("local-setup", route), null);
 });
 
 test("progress counts every step the user is shown, once each", async () => {
@@ -574,17 +639,18 @@ test("progress total tracks the conditional parts of the route", async () => {
 
 test("progress counts only the guest steps that draw a footer", async () => {
   const { getOnboardingProgress, getOnboardingRoute } = await load();
-  // auth and permissions are compact, so the pre-plan guest route counts
-  // dictation-hotkey and setup-choice: a two-dot row.
+  // auth and permissions are compact, so the guest route counts
+  // dictation-hotkey and local-setup: a two-dot row.
   const guest = getOnboardingRoute({ authPath: "guest", setupMode: null, agentAllowed: true });
-  assert.deepEqual(getOnboardingProgress("setup-choice", guest), { index: 1, total: 2 });
+  assert.deepEqual(getOnboardingProgress("dictation-hotkey", guest), { index: 0, total: 2 });
+  assert.deepEqual(getOnboardingProgress("local-setup", guest), { index: 1, total: 2 });
 
   const guestByok = getOnboardingRoute({
     authPath: "guest",
     setupMode: "byok",
     agentAllowed: true,
   });
-  assert.deepEqual(getOnboardingProgress("setup-choice", guestByok), { index: 1, total: 4 });
+  assert.deepEqual(getOnboardingProgress("byok-dictation", guestByok), { index: 1, total: 3 });
 
   // An off-route step has no position to report.
   assert.equal(getOnboardingProgress("notes", guestByok), null);
@@ -751,4 +817,40 @@ test("a rotated token keeps a step that owns downloads up through the policy ref
   assert.equal(keeps({ showOnboarding: false }), false);
   assert.equal(keeps({ lastResolvedAccountId: "someone-else" }), false, "another account reloads");
   assert.equal(keeps({ policyAccountId: null, lastResolvedAccountId: null }), false, "suspended");
+});
+
+test("OpenWispr 2 opens past the account step unless Cloud, Back or a device policy asks for it", async () => {
+  const { skipsAccountStep } = await load();
+  const fresh = {
+    stepId: "auth",
+    setupMode: null,
+    localOnly: false,
+    requireSignIn: false,
+    returnedToAuth: false,
+  };
+  assert.equal(skipsAccountStep(fresh), true);
+  // Only the account step is ever skipped.
+  assert.equal(skipsAccountStep({ ...fresh, stepId: "permissions" }), false);
+  // Choosing OpenWhispr Cloud is the deliberate way to the sign-in screen.
+  assert.equal(skipsAccountStep({ ...fresh, setupMode: "cloud" }), false);
+  // Back from permissions shows the account step rather than bouncing off it.
+  assert.equal(skipsAccountStep({ ...fresh, returnedToAuth: true }), false);
+  // A device that requires sign-in keeps its gate.
+  assert.equal(skipsAccountStep({ ...fresh, requireSignIn: true }), false);
+  // A local-only device skips it whatever else holds, as before.
+  assert.equal(
+    skipsAccountStep({ ...fresh, localOnly: true, setupMode: "cloud", returnedToAuth: true }),
+    true
+  );
+});
+
+test("OnboardingFlow continues past a skipped account step as a guest", () => {
+  const source = readFileSync("src/components/OnboardingFlow.tsx", "utf8");
+  assert.match(
+    source,
+    /if \(!skipAccountStep\) return;\s*setAuthPath\("guest"\);\s*goTo\("permissions"\);/
+  );
+  // Finishing as a guest is what keeps AppRouter's sign-in gate closed afterwards.
+  assert.match(source, /const skippedAuth = session\.authPath === "guest";/);
+  assert.match(source, /localStorage\.setItem\("authenticationSkipped", String\(skippedAuth\)\);/);
 });

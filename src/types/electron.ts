@@ -2026,13 +2026,19 @@ declare global {
           allowClipboardFallback?: boolean;
           /** Paste exactly this text: no smart spacing, no AutoLearn. */
           raw?: boolean;
+          /** macOS: don't paste when nothing that takes text has focus (reason "no-text-target"). */
+          skipWithoutTextTarget?: boolean;
         }
       ) => Promise<
         | {
             success: true;
             pasted: boolean;
             reason?:
-              "modifiers-held" | "accessibility-missing" | "wl-copy-missing" | "wl-copy-failed";
+              | "modifiers-held"
+              | "accessibility-missing"
+              | "wl-copy-missing"
+              | "wl-copy-failed"
+              | "no-text-target";
           }
         | {
             success: false;
@@ -2205,7 +2211,19 @@ declare global {
         | { success: false; error: string }
       >;
       getAudioPath: (id: number) => Promise<string | null>;
-      showAudioInFolder: (id: number) => Promise<{ success: boolean }>;
+      showAudioInFolder: (
+        ref: number | { noteId: number; fileName: string }
+      ) => Promise<{ success: boolean }>;
+      saveAudioAs: (
+        ref: number | { noteId: number; fileName: string }
+      ) => Promise<{ success: boolean; canceled?: boolean; path?: string; error?: string }>;
+      listNoteAudio: (
+        noteId: number
+      ) => Promise<Array<{ fileName: string; sizeBytes: number; recordedAt: number }>>;
+      onNoteAudioChanged?: (callback: (payload: { noteId?: number }) => void) => () => void;
+      onMeetingAudioRestarted?: (callback: (payload: { noteId?: number }) => void) => () => void;
+      onMeetingAudioStopped?: (callback: (payload: { noteId?: number }) => void) => () => void;
+      moveMeetingAudioToNote?: (fromNoteId: number, toNoteId: number) => Promise<boolean>;
       getAudioBuffer: (id: number) => Promise<ArrayBuffer | null>;
       deleteTranscriptionAudio: (id: number) => Promise<{ success: boolean }>;
       getAudioStorageUsage: () => Promise<{ fileCount: number; totalBytes: number }>;
@@ -2792,6 +2810,25 @@ declare global {
       // Audio
 
       // Whisper operations (whisper.cpp)
+      warmDictationSpeechDetector?: () => Promise<{
+        available: boolean;
+        loadMs?: number;
+        error?: string;
+      }>;
+      measureDictationSpeech?: (
+        pcm: ArrayBuffer,
+        options?: { startCueMs?: number }
+      ) => Promise<{
+        durationMs?: number;
+        speechMs?: number | null;
+        segments?: number;
+        gain?: number;
+        cueFrames?: number;
+        checkedMs?: number;
+        loadMs?: number;
+        measureMs?: number;
+        error?: string;
+      }>;
       transcribeLocalWhisper: (audioBlob: Blob | ArrayBuffer, options?: any) => Promise<any>;
       checkWhisperInstallation: (verifyExecutable?: boolean) => Promise<WhisperCheckResult>;
       downloadWhisperModel: (modelName: string) => Promise<WhisperModelResult>;

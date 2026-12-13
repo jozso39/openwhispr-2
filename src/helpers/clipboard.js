@@ -12,6 +12,11 @@ const { getCosmicActiveAppId } = require("./cosmicToplevel");
 const { PRIVACY_SETTINGS_URL, usesAppControlPicker } = require("./macAppControl");
 const { queryPostEventAccess } = require("./settingsWindowState");
 const { windowsPowerShellEnv } = require("./windowsPowerShell");
+const {
+  decidePasteTarget,
+  readFocusFacts,
+  startPasteTargetCheck,
+} = require("./pasteTargetDecision");
 
 const CACHE_TTL_MS = 30000;
 
@@ -325,6 +330,22 @@ class ClipboardManager {
     const words = normalized.split(/[^a-z0-9]+/);
     return TERMINAL_SIGNATURES.some((term) =>
       term.length > 2 ? normalized.includes(term) : words.includes(term)
+    );
+  }
+
+  /**
+   * macOS: starts checking whether the app with this pid has a text field in
+   * focus (see pasteTargetDecision.js). Returns the function `pasteText` takes
+   * as `noTextTarget`, or null when the check can't run, which pastes.
+   */
+  startTextTargetCheck(textEditMonitor, pid, timeoutMs) {
+    if (process.platform !== "darwin" || !pid) return null;
+    const resolved = textEditMonitor?.resolveBinary?.();
+    if (!resolved) return null;
+    return startPasteTargetCheck(
+      () => readFocusFacts(resolved, pid, timeoutMs),
+      (facts) => decidePasteTarget(facts, { isTerminal: (name) => this.isTerminalSignature(name) }),
+      (verdict) => debugLogger.debug("Paste target check", verdict, "clipboard")
     );
   }
 
@@ -1127,6 +1148,12 @@ class ClipboardManager {
     let originalPrimary = null;
 
     try {
+      if (options.isCancelled?.()) throw pasteCancelledError();
+      // Decided before the clipboard is read or written: a dictation with no
+      // text field to land in leaves the user's clipboard as it was.
+      if (options.noTextTarget && (await options.noTextTarget())) {
+        return { pasted: false, reason: "no-text-target", restoreComplete: Promise.resolve() };
+      }
       if (options.isCancelled?.()) throw pasteCancelledError();
       const shouldRestore = options.restoreClipboard !== false;
       originalClipboard = shouldRestore ? this._saveClipboard() : null;
@@ -2618,21 +2645,21 @@ class ClipboardManager {
 
     let dialogMessage;
     if (usesAppControlPicker()) {
-      dialogMessage = `To enable automatic pasting, select OpenWhispr in Privacy & Security → System & App Protection Override. Without permission, you can paste the copied text with Command-V.
+      dialogMessage = `To enable automatic pasting, select JožinWispr in Privacy & Security → System & App Protection Override. Without permission, you can paste the copied text with Command-V.
 
 Would you like to open System Settings now?`;
     } else if (isStuckPermission) {
-      dialogMessage = `🔒 OpenWhispr needs Accessibility permissions, but it looks like you may have OLD PERMISSIONS from a previous version.
+      dialogMessage = `🔒 JožinWispr needs Accessibility permissions, but it looks like you may have OLD PERMISSIONS from a previous version.
 
-❗ COMMON ISSUE: If you've rebuilt/reinstalled OpenWhispr, the old permissions may be "stuck" and preventing new ones.
+❗ COMMON ISSUE: If you've rebuilt/reinstalled JožinWispr, the old permissions may be "stuck" and preventing new ones.
 
 🔧 To fix this:
 1. Open System Settings → Privacy & Security → Accessibility
-2. Look for ANY old "OpenWhispr" entries and REMOVE them (click the - button)
+2. Look for ANY old "JožinWispr" entries and REMOVE them (click the - button)
 3. Also remove any entries that say "Electron" or have unclear names
-4. Click the + button and manually add the NEW OpenWhispr app
+4. Click the + button and manually add the NEW JožinWispr app
 5. Make sure the checkbox is enabled
-6. Restart OpenWhispr
+6. Restart JožinWispr
 
 ⚠️ This is especially common during development when rebuilding the app.
 
@@ -2640,7 +2667,7 @@ Would you like to open System Settings now?`;
 
 Would you like to open System Settings now?`;
     } else {
-      dialogMessage = `🔒 OpenWhispr needs Accessibility permissions to paste text into other applications.
+      dialogMessage = `🔒 JožinWispr needs Accessibility permissions to paste text into other applications.
 
 📋 Current status: Clipboard copy works, but pasting (Cmd+V simulation) fails.
 
@@ -2648,8 +2675,8 @@ Would you like to open System Settings now?`;
 1. Open System Settings (or System Preferences on older macOS)
 2. Go to Privacy & Security → Accessibility
 3. Click the lock icon and enter your password
-4. Add OpenWhispr to the list and check the box
-5. Restart OpenWhispr
+4. Add JožinWispr to the list and check the box
+5. Restart JožinWispr
 
 ⚠️ Without this permission, dictated text will only be copied to clipboard but won't paste automatically.
 

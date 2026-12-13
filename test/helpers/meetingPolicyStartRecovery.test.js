@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const Module = require("node:module");
 const {
+  CLOUD_MEETING_STORAGE,
   createRendererServer,
   installBrowserGlobals,
   installMicCaptureGlobals,
@@ -168,7 +169,7 @@ test("a policy-rejected automatic meeting start consumes the request and restore
     { noteId: 41, folderId: 7 }
   );
 
-  installBrowserGlobals(t);
+  installBrowserGlobals(t, { initialStorage: CLOUD_MEETING_STORAGE });
   const vite = await createRendererServer(t, {
     cachePrefix: "openwhispr-meeting-policy-test-",
   });
@@ -230,7 +231,7 @@ test("a policy-rejected automatic meeting start consumes the request and restore
 });
 
 test("a repeated policy denial re-notifies the toast effect", async (t) => {
-  installBrowserGlobals(t);
+  installBrowserGlobals(t, { initialStorage: CLOUD_MEETING_STORAGE });
   const vite = await createRendererServer(t, {
     cachePrefix: "openwhispr-meeting-denial-test-",
   });
@@ -270,6 +271,7 @@ for (const cancel of [false, true]) {
       throw new Error("unexpected microphone capture");
     };
     installBrowserGlobals(t, {
+      initialStorage: CLOUD_MEETING_STORAGE,
       window: {
         electronAPI: {
           checkSystemAudioAccess: () => {
@@ -399,6 +401,7 @@ for (const cancel of [false, true]) {
     t.after(() => engine.stop());
     engine.preferences.audioDetection = true;
     installBrowserGlobals(t, {
+      initialStorage: CLOUD_MEETING_STORAGE,
       window: {
         electronAPI: {
           checkSystemAudioAccess: async () => ({
@@ -512,7 +515,7 @@ test("another meeting can prompt and replace a background model chooser before c
     checkParakeetModelStatus: async () => ({ success: true, downloaded: false }),
     meetingNoteOpenedWithoutRecording: async (id) => engine.markMeetingNoteOnly(id),
   };
-  installBrowserGlobals(t, { window: { electronAPI: api } });
+  installBrowserGlobals(t, { initialStorage: CLOUD_MEETING_STORAGE, window: { electronAPI: api } });
   const vite = await createRendererServer(t, { cachePrefix: "meeting-pending-model-detection-" });
   const { startRecording, stopRecording } = await vite.ssrLoadModule(
     "/stores/meetingRecordingStore.ts"

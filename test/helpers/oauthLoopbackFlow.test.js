@@ -757,3 +757,19 @@ test("with a callback path, only that path is a callback", async () => {
   await getLocal(`http://127.0.0.1:${port}/slack/callback?code=c8&state=${state}`);
   assert.deepEqual(await started.flow, { code: "c8" });
 });
+
+test("the hosted callback page sends the browser back with OpenWispr 2's link scheme", async () => {
+  const previousChannel = process.env.OPENWHISPR_CHANNEL;
+  delete process.env.OPENWHISPR_CHANNEL;
+  try {
+    const started = startFlow(async () => ({ ok: true }));
+    const redirectUri = await until(started.getRedirectUri);
+    const response = await getLocal(`${redirectUri}/?code=c4&state=${started.getState()}`);
+    await started.flow;
+    assert.equal(response.status, 302);
+    assert.equal(new URL(response.headers.location).searchParams.get("protocol"), "jozinwispr");
+  } finally {
+    if (previousChannel === undefined) delete process.env.OPENWHISPR_CHANNEL;
+    else process.env.OPENWHISPR_CHANNEL = previousChannel;
+  }
+});

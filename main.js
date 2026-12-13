@@ -34,6 +34,7 @@ const {
   net,
   session,
 } = require("electron");
+const fs = require("fs");
 const path = require("path");
 const http = require("http");
 const tls = require("tls");
@@ -55,11 +56,18 @@ try {
 
 const VALID_CHANNELS = new Set(["development", "staging", "production"]);
 const DEFAULT_OAUTH_PROTOCOL_BY_CHANNEL = {
-  development: "openwhispr-dev",
-  staging: "openwhispr-staging",
-  production: "openwhispr",
+  development: "jozinwispr-dev",
+  staging: "jozinwispr-staging",
+  production: "jozinwispr",
 };
-const BASE_WINDOWS_APP_ID = "com.gizmolabs.openwhispr";
+// JožinWispr installs beside OpenWhispr: its own app id, URL scheme and data
+// folders, so neither app opens the other's links or reads the other's data.
+// The name people see carries the Ž; every identifier and folder stays ASCII.
+const APP_DISPLAY_NAME = "JožinWispr";
+const APP_DATA_DIR_NAME = "JozinWispr";
+// The fork's name before JožinWispr: its data folders move over on first launch.
+const PREVIOUS_APP_DATA_DIR_NAME = "OpenWispr 2";
+const BASE_WINDOWS_APP_ID = "com.jozinwispr.app";
 const DEFAULT_AUTH_BRIDGE_PORT = 5199;
 
 function isElectronBinaryExec() {
@@ -94,12 +102,27 @@ const APP_CHANNEL = resolveAppChannel();
 process.env.OPENWHISPR_CHANNEL = APP_CHANNEL;
 
 function configureChannelUserDataPath() {
-  if (APP_CHANNEL === "production") {
+  const suffix = APP_CHANNEL === "production" ? "" : `-${APP_CHANNEL}`;
+  const appData = app.getPath("appData");
+  const userDataPath = path.join(appData, `${APP_DATA_DIR_NAME}${suffix}`);
+  moveUserDataFromPreviousName(
+    path.join(appData, `${PREVIOUS_APP_DATA_DIR_NAME}${suffix}`),
+    userDataPath
+  );
+  app.setPath("userData", userDataPath);
+}
+
+// Moves the data folder the fork used under its previous name, once: only while the
+// new folder doesn't exist yet, so a profile already in use is never replaced.
+function moveUserDataFromPreviousName(previousPath, userDataPath) {
+  if (fs.existsSync(userDataPath) || !fs.existsSync(previousPath)) {
     return;
   }
-
-  const isolatedPath = path.join(app.getPath("appData"), `OpenWhispr-${APP_CHANNEL}`);
-  app.setPath("userData", isolatedPath);
+  try {
+    fs.renameSync(previousPath, userDataPath);
+  } catch (error) {
+    console.error(`Could not move ${previousPath} to ${userDataPath}:`, error.message);
+  }
 }
 
 configureChannelUserDataPath();
@@ -110,6 +133,13 @@ require("dotenv").config({
   path: path.join(app.getPath("userData"), ".env"),
   override: false,
 });
+
+// Model list updates are off unless the user turned them on ("live", see
+// src/helpers/registryLoader.js). Setting the mode this early means everything that
+// reads it, Settings included, sees the off default.
+if (process.env.OPENWHISPR_MODEL_REGISTRY_MODE !== "live") {
+  process.env.OPENWHISPR_MODEL_REGISTRY_MODE = "bundled";
+}
 
 // Chromium's Windows-only occlusion tracker misclassifies the always-on-top
 // transparent pill as occluded, throttling its renderer and jittering animations.
@@ -280,15 +310,15 @@ if (!gotSingleInstanceLock) {
   }
   app.exit(0);
 } else if (initialLinuxControl) {
-  process.stderr.write("OpenWhispr is not running.\n");
+  process.stderr.write("JožinWispr is not running.\n");
   app.exit(1);
 }
 
 const isLiveWindow = (window) => window && !window.isDestroyed();
 
 // Ensure macOS menus use the proper casing for the app name
-if (process.platform === "darwin" && app.getName() !== "OpenWhispr") {
-  app.setName("OpenWhispr");
+if (process.platform === "darwin" && app.getName() !== APP_DISPLAY_NAME) {
+  app.setName(APP_DISPLAY_NAME);
 }
 
 // Add global error handling for uncaught exceptions
@@ -1240,8 +1270,8 @@ async function confirmAccountSwitch({ currentEmail, incomingEmail }) {
     defaultId: 0,
     cancelId: 0,
     noLink: true,
-    title: "Switch OpenWhispr account?",
-    message: "Replace your current OpenWhispr session?",
+    title: "Switch JožinWispr account?",
+    message: "Replace your current JožinWispr session?",
     detail,
   };
   const { response } = parent
@@ -1482,7 +1512,7 @@ function startAuthBridgeServer() {
 
     if (hasToken || !code || !state) {
       res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Sign-in link not accepted. Start signing in again from OpenWhispr.");
+      res.end("Sign-in link not accepted. Start signing in again from JožinWispr.");
       return;
     }
 
@@ -1500,13 +1530,13 @@ function startAuthBridgeServer() {
 
     if (!result?.accepted) {
       res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Sign-in link not accepted. Start signing in again from OpenWhispr.");
+      res.end("Sign-in link not accepted. Start signing in again from JožinWispr.");
       return;
     }
 
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(
-      "<html><body><h3>OpenWhispr sign-in complete.</h3><p>You can close this tab.</p></body></html>"
+      "<html><body><h3>JožinWispr sign-in complete.</h3><p>You can close this tab.</p></body></html>"
     );
   });
 
@@ -2650,6 +2680,8 @@ if (gotSingleInstanceLock) {
       // The windows haven't closed yet, so a live meeting still ends as app-quit;
       // a stop the exit cuts short is written from its marker at the next launch.
       ipcHandlers?.stopMeetingStartsForQuit?.();
+      // Best effort: the encoder finishes the meeting's file once its input closes.
+      void ipcHandlers?.finishMeetingAudioForQuit?.();
       meetingAuditLog?.closeOpenSession();
       performSyncTeardown();
       sidecarRegistry.shutdownAll().catch(() => {});
@@ -2670,6 +2702,11 @@ if (gotSingleInstanceLock) {
                 .then(() => meetingAuditLog?.closeOpenSession?.())
             : meetingAuditLog?.closeOpenSession?.();
         })(),
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ]),
+      // A live meeting's audio: the last seconds the encoder still holds.
+      Promise.race([
+        ipcHandlers?.finishMeetingAudioForQuit?.(),
         new Promise((resolve) => setTimeout(resolve, 1500)),
       ]),
       Promise.race([

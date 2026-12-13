@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const React = requireRepo("react");
 const { createRoot } = requireRepo("react-dom/client");
 const {
+  CLOUD_MEETING_STORAGE,
   createRendererServer,
   installBrowserGlobals,
   installHappyDom,
@@ -52,7 +53,7 @@ async function setup(t) {
     onMeetingSystemAudioResumed: noop,
     onMeetingAutoEndRequested: noop,
   };
-  installBrowserGlobals(t, { window: { electronAPI: api } });
+  installBrowserGlobals(t, { initialStorage: CLOUD_MEETING_STORAGE, window: { electronAPI: api } });
   installMicCaptureGlobals(t);
   const container = installHookDom(t);
   globalThis.__input2Toasts = [];
@@ -190,7 +191,7 @@ test("real ToastProvider under StrictMode renders, handles language change, swit
     onMeetingSystemAudioResumed: noop,
     onMeetingAutoEndRequested: noop,
   };
-  const happyWindow = await installHappyDom(t);
+  const happyWindow = await installHappyDom(t, { initialStorage: CLOUD_MEETING_STORAGE });
   happyWindow.electronAPI = api;
   happyWindow.history.replaceState({}, "", "/?panel=true");
   installMicCaptureGlobals(t);
@@ -267,7 +268,7 @@ test("MeetingMicChannelRow displays Input 1 / Input 2 and persists selection", a
   t.after(async () => {
     if (root) await React.act(async () => root.unmount());
   });
-  const happyWindow = await installHappyDom(t);
+  const happyWindow = await installHappyDom(t, { initialStorage: CLOUD_MEETING_STORAGE });
   const container = happyWindow.document.createElement("div");
   happyWindow.document.body.appendChild(container);
   const vite = await createRendererServer(t, {

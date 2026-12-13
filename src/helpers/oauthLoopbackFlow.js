@@ -6,9 +6,9 @@ const OAUTH_TIMEOUT_MS = 120000;
 const DEFAULT_DESKTOP_CALLBACK_URL = "https://openwhispr.com/auth/desktop-callback";
 
 const PROTOCOL_BY_CHANNEL = {
-  development: "openwhispr-dev",
-  staging: "openwhispr-staging",
-  production: "openwhispr",
+  development: "jozinwispr-dev",
+  staging: "jozinwispr-staging",
+  production: "jozinwispr",
 };
 
 // Thrown by handleCallback to control the error code shown on the hosted

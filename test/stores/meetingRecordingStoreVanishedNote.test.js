@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  CLOUD_MEETING_STORAGE,
   createRendererServer,
   installBrowserGlobals,
   installMicCaptureGlobals,
@@ -42,6 +43,7 @@ function createElectronAPI({ spaceId = PRIVATE.id } = {}) {
   const writes = [];
   const saves = [];
   const kept = [];
+  const audioMoves = [];
   const api = {
     checkSystemAudioAccess: async () => ({
       granted: true,
@@ -80,6 +82,10 @@ function createElectronAPI({ spaceId = PRIVATE.id } = {}) {
         note: { id: state.nextId++, title, space_id: spaceArg ?? PRIVATE.id, folder_id: 9 },
       };
     },
+    moveMeetingAudioToNote: async (...args) => {
+      audioMoves.push(args);
+      return true;
+    },
     onMeetingTranscriptionSegment: capture("segment"),
     onNoteDeleted: capture("noteDeleted"),
     onFolderDeleted: capture("folderDeleted"),
@@ -92,12 +98,13 @@ function createElectronAPI({ spaceId = PRIVATE.id } = {}) {
     onMeetingSystemAudioSilent: noopListener,
     onMeetingDiarizationComplete: capture("diarization"),
   };
-  return { api, listeners, state, writes, saves, kept };
+  return { api, listeners, state, writes, saves, kept, audioMoves };
 }
 
 async function loadStore(t, api) {
   installMicCaptureGlobals(t);
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
     window: {
       electronAPI: api,
       setTimeout: (fn, ms) => setTimeout(fn, ms),
@@ -450,4 +457,56 @@ test("a remote note deletion while stop is draining rescues the transcript and e
   assert.equal(saves.length, 1, "one shared rescue copy even when stop added no tail lines");
   assert.match(saves[0][7], /said before the delete/);
   assert.equal(store.useMeetingRecordingStore.getState().recordingNoteId, 500);
+});
+
+test("the kept recording file follows the recording to its copy", async (t) => {
+  const { api, listeners, state, audioMoves } = createElectronAPI();
+  const store = await loadStore(t, api);
+  await startRecording(store, listeners);
+
+  state.stored = null;
+  listeners.noteDeleted({ id: NOTE_ID });
+  await settle();
+  assert.deepEqual(audioMoves, [[NOTE_ID, 500]], "moved once, to the copy, mid-recording");
+
+  await store.stopRecording();
+  assert.equal(audioMoves.length, 1, "the stop doesn't move it again");
+});
+
+test("a copy made at the stop moves the kept recording file too", async (t) => {
+  const { api, listeners, state, audioMoves } = createElectronAPI();
+  const store = await loadStore(t, api);
+  await startRecording(store, listeners);
+
+  state.stored = null;
+  await store.stopRecording();
+  assert.deepEqual(audioMoves, [[NOTE_ID, 500]]);
+});
+
+test("a note the user deletes here moves no recording file", async (t) => {
+  const { api, listeners, state, audioMoves } = createElectronAPI();
+  const store = await loadStore(t, api);
+  await startRecording(store, listeners);
+
+  store.markRecordingNoteDeletedByUser(NOTE_ID);
+  state.stored = { ...state.stored, deleted_at: "2026-12-13 10:00:00" };
+  listeners.noteDeleted({ id: NOTE_ID });
+  await settle();
+  await store.stopRecording();
+  assert.deepEqual(audioMoves, []);
+});
+
+test("a copy that can't be saved tells the user, and moves no recording file", async (t) => {
+  const { api, listeners, state, audioMoves } = createElectronAPI();
+  api.saveNote = async () => ({ success: false, error: "insert refused" });
+  const store = await loadStore(t, api);
+  await startRecording(store, listeners);
+
+  state.stored = null;
+  listeners.noteDeleted({ id: NOTE_ID });
+  await settle();
+  const { error, errorNonce } = store.useMeetingRecordingStore.getState();
+  assert.equal(error, "recordingCopyFailed");
+  assert.ok(errorNonce > 0);
+  assert.deepEqual(audioMoves, []);
 });
