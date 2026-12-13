@@ -3230,6 +3230,8 @@ async function copyRecordingNote(lostNoteId: number): Promise<number | null> {
   if (!copy) return null;
 
   recordingNoteCopies.set(lostNoteId, copy.id);
+  // The kept audio file goes with the recording, or cleanup takes it with the old note.
+  void api?.moveMeetingAudioToNote?.(lostNoteId, copy.id)?.catch(() => false);
   const state = useMeetingRecordingStore.getState();
   if (state.recordingNoteId === lostNoteId) {
     // The copy holds none of the note's earlier transcript, so neither does the recording.

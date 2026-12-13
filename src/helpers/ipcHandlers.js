@@ -17225,24 +17225,43 @@ class IPCHandlers {
 
     // Every recording is kept as a file beside its note for as long as audio is
     // kept at all, written while the meeting runs so a crash loses nothing.
-    let meetingAudioNoteId = null;
+    // The latest recording and its note, kept past its stop: a stop can still move it.
+    let meetingAudio = null;
     const startMeetingAudioRecording = (noteId, sessionId) => {
       const { dataRetentionEnabled, audioRetentionDays } = this._retentionSettings;
       if (!Number.isInteger(noteId) || !dataRetentionEnabled || audioRetentionDays <= 0) return;
       this._meetingAudioRecorder = new MeetingAudioRecorder(
         this.audioStorageManager.createMeetingAudioPath(noteId, sessionId)
       );
-      meetingAudioNoteId = noteId;
+      meetingAudio = { noteId, recorder: this._meetingAudioRecorder };
+    };
+
+    // Names the file after the note the recording now belongs to. FFmpeg creates
+    // the file only with its first audio, and Windows won't rename an open file,
+    // so a rename that fails here is made again once the recording stops.
+    const fileMeetingAudioUnderItsNote = (entry) => {
+      try {
+        entry.recorder.filePath = this.audioStorageManager.moveMeetingAudioToNote(
+          entry.recorder.filePath,
+          entry.noteId
+        );
+      } catch (error) {
+        debugLogger.warn(
+          "Could not rename a meeting recording to its note",
+          { error: error.message, noteId: entry.noteId },
+          "audio-storage"
+        );
+      }
     };
 
     const finishMeetingAudioRecording = async ({ keep = true } = {}) => {
       const recorder = this._meetingAudioRecorder;
       if (!recorder) return;
-      const noteId = meetingAudioNoteId;
       this._meetingAudioRecorder = null;
       const result = await recorder.stop();
       if (keep && result.success) {
-        broadcastToWindows("note-audio-changed", { noteId });
+        if (meetingAudio?.recorder === recorder) fileMeetingAudioUnderItsNote(meetingAudio);
+        broadcastToWindows("note-audio-changed", { noteId: meetingAudio?.noteId });
         return;
       }
       // A start that failed, or a recording that never received a sample.
@@ -17398,6 +17417,17 @@ class IPCHandlers {
         return updated === true ? { success: true } : { success: false, reason: "stale-session" };
       }
     );
+
+    // The recording's note vanished and the recording went on in a copy (see
+    // copyRecordingNote): its file follows, or the sweep would take it with the old note.
+    ipcMain.handle("meeting-audio-move-to-note", (_event, fromNoteId, toNoteId) => {
+      if (meetingAudio?.noteId !== fromNoteId || !Number.isInteger(toNoteId)) return false;
+      if (!this.databaseManager.getNote(toNoteId)) return false;
+      meetingAudio.noteId = toNoteId;
+      fileMeetingAudioUnderItsNote(meetingAudio);
+      broadcastToWindows("note-audio-changed", { noteId: toNoteId });
+      return true;
+    });
 
     ipcMain.handle("meeting-transcription-set-mic-muted", (event, sessionId, muted) => {
       const updated = this.meetingDetectionEngine?.setRecordingMicMuted(

@@ -72,6 +72,24 @@ class AudioStorageManager {
     );
   }
 
+  // A recording whose note vanished mid-meeting goes on in a copy of the note:
+  // renamed to the copy's id, so it stays a live note's and the sweep keeps it.
+  moveMeetingAudioToNote(filePath, noteId) {
+    const fileName = path.basename(filePath);
+    if (
+      path.dirname(filePath) !== this.meetingAudioDir ||
+      noteIdFromMeetingFile(fileName) === null
+    ) {
+      return null;
+    }
+    const target = path.join(
+      this.meetingAudioDir,
+      fileName.replace(/-n\d+-([A-Za-z0-9]+\.ogg)$/, `-n${noteId}-$1`)
+    );
+    if (target !== filePath) fs.renameSync(filePath, target);
+    return target;
+  }
+
   _meetingAudioFiles() {
     try {
       return fs

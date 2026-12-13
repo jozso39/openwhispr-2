@@ -247,6 +247,62 @@ test("the sweep removes recordings whose note is gone, except the one being writ
   assert.equal(fs.existsSync(recording), true);
 });
 
+test("a recording moved to its note's copy mid-meeting keeps every sample and the sweep keeps it", async (t) => {
+  const storage = storageIn(t);
+  const lostNote = 11;
+  const copyNote = 500;
+  const filePath = storage.createMeetingAudioPath(lostNote, "copy-session");
+  let clock = 0;
+  const recorder = new MeetingAudioRecorder(filePath, { now: () => clock });
+  t.after(() => recorder.stop());
+  // 100 ms of both channels every 100 ms, as capture delivers them.
+  const record = async (chunks) => {
+    for (let i = 0; i < chunks; i++) {
+      recorder.write("mic", pcm(100, 3000), clock);
+      recorder.write("system", pcm(100, -3000), clock);
+      clock += 100;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  };
+  let chunks = 0;
+  while (!fs.existsSync(filePath) && chunks < 100) {
+    await record(1);
+    chunks++;
+  }
+  assert.equal(fs.existsSync(filePath), true, "FFmpeg created the file while recording");
+
+  recorder.filePath = storage.moveMeetingAudioToNote(recorder.filePath, copyNote);
+  assert.equal(noteIdFromMeetingFile(path.basename(recorder.filePath)), copyNote);
+  assert.equal(fs.existsSync(filePath), false, "renamed, not copied");
+  await record(15);
+  chunks += 15;
+  const result = await recorder.stop();
+
+  assert.equal(result.success, true);
+  assert.equal(result.path, recorder.filePath);
+  const seconds = probeDurationSeconds(recorder.filePath);
+  const expected = chunks / 10;
+  assert.ok(
+    Math.abs(seconds - expected) < 0.1,
+    `duration ${seconds}s of ${expected}s, written on through the rename`
+  );
+  assert.deepEqual(storage.listNoteAudio(lostNote), []);
+  assert.equal(storage.listNoteAudio(copyNote).length, 1);
+  storage.deleteOrphanedMeetingAudio((noteId) => noteId === copyNote);
+  assert.equal(fs.existsSync(recorder.filePath), true, "the copy is live, so its file stays");
+});
+
+test("only a meeting file in the recordings folder is moved", (t) => {
+  const storage = storageIn(t);
+  const outside = path.join(
+    path.dirname(storage.meetingAudioDir),
+    "OpenWhispr-Meeting-x-n3-ab.ogg"
+  );
+  assert.equal(storage.moveMeetingAudioToNote(outside, 4), null);
+  const dictation = path.join(storage.meetingAudioDir, "OpenWhispr-2026-12-12-00-00-00-7.webm");
+  assert.equal(storage.moveMeetingAudioToNote(dictation, 4), null);
+});
+
 test("every path that deletes a note by id deletes its recordings", () => {
   const source = fs.readFileSync(path.join(__dirname, "../../src/helpers/ipcHandlers.js"), "utf8");
   const sites = [

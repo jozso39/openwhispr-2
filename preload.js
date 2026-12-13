@@ -206,6 +206,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   showAudioInFolder: (id) => ipcRenderer.invoke("show-audio-in-folder", id),
   saveAudioAs: (ref) => ipcRenderer.invoke("save-audio-as", ref),
   listNoteAudio: (noteId) => ipcRenderer.invoke("list-note-audio", noteId),
+  moveMeetingAudioToNote: (fromNoteId, toNoteId) =>
+    ipcRenderer.invoke("meeting-audio-move-to-note", fromNoteId, toNoteId),
   getAudioBuffer: (id) => ipcRenderer.invoke("get-audio-buffer", id),
   deleteTranscriptionAudio: (id) => ipcRenderer.invoke("delete-transcription-audio", id),
   getAudioStorageUsage: () => ipcRenderer.invoke("get-audio-storage-usage"),
