@@ -114,15 +114,11 @@ require("dotenv").config({
   override: false,
 });
 
-// Model list updates are off unless the user turned them on ("live"). Setting the mode
-// here means everything that reads it, Settings included, sees the off default.
-{
-  const {
-    modelRegistryUpdatesEnabled,
-    BUNDLED_REGISTRY_MODE,
-  } = require("./src/helpers/registryLoader");
-  if (!modelRegistryUpdatesEnabled())
-    process.env.OPENWHISPR_MODEL_REGISTRY_MODE = BUNDLED_REGISTRY_MODE;
+// Model list updates are off unless the user turned them on ("live", see
+// src/helpers/registryLoader.js). Setting the mode this early means everything that
+// reads it, Settings included, sees the off default.
+if (process.env.OPENWHISPR_MODEL_REGISTRY_MODE !== "live") {
+  process.env.OPENWHISPR_MODEL_REGISTRY_MODE = "bundled";
 }
 
 // Chromium's Windows-only occlusion tracker misclassifies the always-on-top
