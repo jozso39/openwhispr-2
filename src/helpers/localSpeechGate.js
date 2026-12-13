@@ -82,6 +82,13 @@ export const DICTATION_GATE = Object.freeze({
   // state holds the cue's onset, which carries into the quiet after it as
   // speech. A loud cue is left to CUE_TONE_SHARE, which keeps a word that
   // starts on it.
+  // A word spoken with the cue or right after it is cut short by that skip and
+  // fresh state: a short word is heard mostly through Silero's state carrying
+  // past it. So the cue is left in, as when there is no mark, when the match or
+  // the CUE_OTHER_SOUND_FRAMES after it hold another sound (what the cue's
+  // notes leave unexplained, high-passed as above) within CUE_OTHER_SOUND_DB of
+  // the cue's own notes at their loudest. Measured on the app's captures: the
+  // cue alone reached -6.3 dB, a cough over it -5.2 dB, a quiet word 2.2 dB.
   CUE_NOTE_MS: 90,
   CUE_GAP_MS: 25,
   CUE_WINDOW_BEFORE_MS: 50,
@@ -91,6 +98,8 @@ export const DICTATION_GATE = Object.freeze({
   CUE_RESIDUAL_DB: 10,
   CUE_RESIDUAL_HIGHPASS_HZ: 300,
   CUE_WINDOW_MIN_GAIN: 4,
+  CUE_OTHER_SOUND_DB: -4,
+  CUE_OTHER_SOUND_FRAMES: 3,
   // Longer recordings are never checked: they are past any doubt of being a
   // stray press, and the measurement would cost more than it saves.
   MAX_CHECKED_MS: 240000,
@@ -244,7 +253,8 @@ function highPass(samples, cutoffHz) {
   return out;
 }
 
-// The span's frames that hold the cue alone (see CUE_RESIDUAL_DB).
+// The span's frames that hold the cue alone (see CUE_RESIDUAL_DB), or none
+// when another sound is about as loud as the cue (see CUE_OTHER_SOUND_DB).
 function cueOnlyFrames(samples, span) {
   const size = DICTATION_GATE.FRAME_SAMPLES;
   const filtered = highPass(samples, DICTATION_GATE.CUE_RESIDUAL_HIGHPASS_HZ);
@@ -260,10 +270,22 @@ function cueOnlyFrames(samples, span) {
   const limit = floor * 10 ** (DICTATION_GATE.CUE_RESIDUAL_DB / 10);
   const tables = getCueToneTables();
   const windowed = new Float32Array(size);
-  return inSpan.filter((frame) => {
-    const { startCue } = cueToneShares(filtered, frame * size, windowed, tables);
-    return energies[frame] * (1 - Math.min(1, startCue)) <= limit;
-  });
+  const last = inSpan[inSpan.length - 1];
+  const checked = [...inSpan];
+  for (let frame = last + 1; frame <= last + DICTATION_GATE.CUE_OTHER_SOUND_FRAMES; frame += 1) {
+    if (frame < energies.length) checked.push(frame);
+  }
+  let cueLevel = 0;
+  let otherLevel = 0;
+  const unexplained = new Map();
+  for (const frame of checked) {
+    const share = Math.min(1, cueToneShares(filtered, frame * size, windowed, tables).startCue);
+    unexplained.set(frame, energies[frame] * (1 - share));
+    otherLevel = Math.max(otherLevel, energies[frame] * (1 - share));
+    if (inSpan.includes(frame)) cueLevel = Math.max(cueLevel, energies[frame] * share);
+  }
+  if (otherLevel > cueLevel * 10 ** (DICTATION_GATE.CUE_OTHER_SOUND_DB / 10)) return [];
+  return inSpan.filter((frame) => unexplained.get(frame) <= limit);
 }
 
 // The frames of the start cue near startCueMs, or [] when it is not there.

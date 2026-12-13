@@ -43,6 +43,13 @@ const CEILINGS = {
   "word-starts-on-loud-start-cue": 18,
   "loud-typing-over": 34,
   "fan-under": 9,
+  // PR #1, round 3: before the cue was left in when a sound stands beside it,
+  // these dropped 87, 53, 24, 2 and 7.
+  "quiet-36dB-on-quiet-start-cue": 2,
+  "quiet-36dB-100ms-after-quiet-start-cue": 4,
+  "quiet-36dB-200ms-after-quiet-start-cue": 9,
+  "quiet-36dB-400ms-after-quiet-start-cue": 2,
+  "quiet-36dB-mark-without-cue": 5,
   "whispered-word: clean": 0,
   "whispered-word: quiet-30dB": 1,
   "whispered-word: quiet-40dB": 4,
@@ -56,6 +63,11 @@ const CEILINGS = {
   "whispered-word: word-starts-on-loud-start-cue": 1,
   "whispered-word: loud-typing-over": 7,
   "whispered-word: fan-under": 0,
+  "whispered-word: quiet-36dB-on-quiet-start-cue": 0,
+  "whispered-word: quiet-36dB-100ms-after-quiet-start-cue": 2,
+  "whispered-word: quiet-36dB-200ms-after-quiet-start-cue": 1,
+  "whispered-word: quiet-36dB-400ms-after-quiet-start-cue": 2,
+  "whispered-word: quiet-36dB-mark-without-cue": 1,
   "sentence: clean": 0,
   "sentence: quiet-30dB": 0,
   "sentence: quiet-40dB": 1,
@@ -69,6 +81,11 @@ const CEILINGS = {
   "sentence: word-starts-on-loud-start-cue": 0,
   "sentence: loud-typing-over": 1,
   "sentence: fan-under": 0,
+  "sentence: quiet-36dB-on-quiet-start-cue": 0,
+  "sentence: quiet-36dB-100ms-after-quiet-start-cue": 0,
+  "sentence: quiet-36dB-200ms-after-quiet-start-cue": 0,
+  "sentence: quiet-36dB-400ms-after-quiet-start-cue": 0,
+  "sentence: quiet-36dB-mark-without-cue": 0,
 };
 
 function findModel() {
@@ -121,11 +138,17 @@ test("dictation speech gate: the tester's battery", { skip, timeout: 30 * 60 * 1
   const totals = {};
   const droppedNames = {};
   let seed = 100;
+  let cueMarkSeed = 100000;
+  const conditions = [
+    ...Object.entries(battery.CONDITIONS).map(([name, build]) => [name, build, false]),
+    ...Object.entries(battery.CUE_MARK_CONDITIONS).map(([name, build]) => [name, build, true]),
+  ];
   for (const voice of voices) {
-    for (const [condition, build] of Object.entries(battery.CONDITIONS)) {
-      seed += 1;
+    for (const [condition, build, cueMark] of conditions) {
+      if (cueMark) cueMarkSeed += 1;
+      else seed += 1;
       const key = voice.kind === "word" ? condition : `${voice.kind}: ${condition}`;
-      const { track, startCueMs = 0 } = build(voice.samples, seed);
+      const { track, startCueMs = 0 } = build(voice.samples, cueMark ? cueMarkSeed : seed);
       const result = await decide(track, startCueMs);
       totals[key] = (totals[key] || 0) + 1;
       if (result.ignore) {

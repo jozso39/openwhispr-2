@@ -415,6 +415,30 @@ const CONDITIONS = {
   }),
 };
 
+// The tester's round-2 case: a quiet word with a quiet start cue (speakers
+// turned down, so the gain raises both about 6x), the word starting with the
+// cue or after it; and the same word with the mark but no cue in the room
+// (headphones). Kept apart from CONDITIONS so their seeds stay as measured.
+const CUE_MARK_CONDITIONS = {
+  ...Object.fromEntries(
+    [0, 100, 200, 400].map((ms) => [
+      ms ? `quiet-36dB-${ms}ms-after-quiet-start-cue` : "quiet-36dB-on-quiet-start-cue",
+      (v, s) => ({
+        track: addAt(
+          place(v, { lead: 0.15 + ms / 1000, peakDb: -36, seed: s }),
+          appCue(START_CUE, -45),
+          n(0.15)
+        ),
+        startCueMs: 100,
+      }),
+    ])
+  ),
+  "quiet-36dB-mark-without-cue": (v, s) => ({
+    track: place(v, { lead: 0.25, peakDb: -36, seed: s }),
+    startCueMs: 100,
+  }),
+};
+
 // Recordings with nothing said, which the gate must ignore.
 function nonSpeech() {
   const list = [];
@@ -506,7 +530,13 @@ function shortPresses() {
 
 module.exports = {
   CONDITIONS,
+  CUE_MARK_CONDITIONS,
   RATE,
+  START_CUE,
+  addAt,
+  appCue,
+  n,
+  place,
   generateUtterance,
   nonSpeech,
   readWav,
