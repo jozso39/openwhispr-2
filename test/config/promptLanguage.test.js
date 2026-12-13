@@ -17,7 +17,8 @@ const SK = readBundle("sk");
 const load = async () => {
   const prompts = await import("../../src/config/prompts.ts");
   const { useSettingsStore } = await import("../../src/stores/settingsStore.ts");
-  return { ...prompts, useSettingsStore };
+  const { detectTextLanguage } = await import("../../src/utils/textLanguage.ts");
+  return { ...prompts, useSettingsStore, detectTextLanguage };
 };
 
 // The settings store is shared across the file: pin what each test reads.
@@ -226,6 +227,14 @@ for (const [label, material, setting, heading, line] of [
   });
 }
 
+// Short notes with a sign of the setting's language, too little for the text
+// alone: the setting breaks the tie.
+const SHORT_NOTES = {
+  cs: "Koupit mléko a chleba na večeři, děkuji.",
+  sk: "Zajtra ráno prídem neskôr, ďakujem.",
+  en: "Invoice for Petr Novák tomorrow.",
+};
+
 for (const [setting, heading, expected] of [
   [
     "cs",
@@ -239,11 +248,52 @@ for (const [setting, heading, expected] of [
   ],
   ["en", /^OUTPUT LANGUAGE: /, "That language is expected to be English;"],
 ]) {
-  test(`text too short to tell: the ${setting} setting names the expected language`, async () => {
-    const { resolveSummaryLanguage } = await load();
-    const { instruction } = resolveSummaryLanguage({ material: "Koupit mléko", language: setting });
+  test(`a short note with a sign of the ${setting} setting's language names it as expected`, async () => {
+    const { resolveSummaryLanguage, detectTextLanguage } = await load();
+    const material = SHORT_NOTES[setting];
+    assert.equal(detectTextLanguage(material), null);
+    const { instruction } = resolveSummaryLanguage({ material, language: setting });
     assert.match(instruction, heading);
     assert.ok(instruction.includes(expected), instruction);
+  });
+}
+
+for (const [label, material, setting] of [
+  ["a Czech note too short to show anything", "Koupit mléko", "cs"],
+  ["a Czech note under the Slovak setting", "Koupit mléko a chleba na večeři, děkuji.", "sk"],
+  ["a Slovak note under the Czech setting", "Zajtra ráno prídem neskôr, ďakujem.", "cs"],
+  [
+    "an English owners list of Tim, Jim, Jen, Tom",
+    "Owners: Tim (API), Jim (UI), Jen (QA), Tom (docs).",
+    "cs",
+  ],
+  [
+    "Croatian about a team",
+    "Tim je jutros imao kratki sastanak. Novi tim preuzima projekt u srijedu.",
+    "cs",
+  ],
+  [
+    "an English note naming Arab colleagues",
+    "Talked to Khalid bin Salman, Omar al Farouk and Layla el Amin. Shipment leaves Sunday.",
+    "sk",
+  ],
+  [
+    "an English note naming German colleagues",
+    "Call with Heike von Thun, Jürgen von der Heide and Lothar zu Dohna. Budget approved.",
+    "cs",
+  ],
+  ["an English one-liner", "Meeting moved to 10:00.", "cs"],
+  ["an English one-liner", "Meeting moved to 10:00.", "sk"],
+]) {
+  test(`the setting never names a language the text shows no sign of: ${label} (${setting})`, async () => {
+    const { resolveSummaryLanguage } = await load();
+    const { instruction, promptLocale } = resolveSummaryLanguage({ material, language: setting });
+    assert.match(instruction, /^OUTPUT LANGUAGE: /);
+    assert.doesNotMatch(
+      instruction,
+      /Očekávaný|Očakávaný|Podklady|expected to be|čeština|slovenčina/
+    );
+    assert.equal(promptLocale, "en");
   });
 }
 
@@ -310,13 +360,14 @@ test("a language known from elsewhere replaces reading the text", async () => {
     language: "cs",
   });
   assert.doesNotMatch(polish.instruction, /The material is in|Podklady|Očekávaný/);
-  // null means "not sure": the setting decides, as when the text doesn't tell.
+  // null means "not sure": no language is named, whatever the setting.
   const unsure = resolveSummaryLanguage({
     material: ENGLISH_MEETING,
     detected: null,
     language: "cs",
   });
-  assert.ok(unsure.instruction.includes("Očekávaný jazyk: čeština."));
+  assert.match(unsure.instruction, /^OUTPUT LANGUAGE: /);
+  assert.doesNotMatch(unsure.instruction, /Očekávaný|The material is in|expected to be/);
 });
 
 test("the translated example heading is given whether the text or the setting names the language", async () => {
@@ -325,13 +376,14 @@ test("the translated example heading is given whether the text or the setting na
   // Czech and Slovak notes the text alone could not place.
   const known = resolveSummaryLanguage({ material: CZECH_MEETING, language: "sk" }).instruction;
   assert.ok(known.includes("„Summary“ jako „Shrnutí“"), known);
-  const expected = resolveSummaryLanguage({ material: "Koupit mléko", language: "cs" }).instruction;
+  const expected = resolveSummaryLanguage({ material: SHORT_NOTES.cs, language: "cs" }).instruction;
   assert.ok(expected.includes("Očekávaný jazyk: čeština."), expected);
   assert.ok(expected.includes("„Summary“ jako „Shrnutí“"), expected);
   const expectedSk = resolveSummaryLanguage({
-    material: "Kúpiť mlieko",
+    material: SHORT_NOTES.sk,
     language: "sk",
   }).instruction;
+  assert.ok(expectedSk.includes("Očakávaný jazyk: slovenčina."), expectedSk);
   assert.ok(expectedSk.includes("„Summary“ ako „Zhrnutie“"), expectedSk);
 });
 

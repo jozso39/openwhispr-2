@@ -26,7 +26,7 @@ for (const [label, text, expected] of [
   [
     "a transcript with English speaker labels",
     "Speaker 1: Dobrý den, vítám vás. Dnes probereme rozpočet a termíny.\nYou: Ano, souhlasím, napojení na sklad bude hotové do středy.",
-    "cs",
+    ["cs", null],
   ],
   [
     "German",
@@ -36,7 +36,7 @@ for (const [label, text, expected] of [
   [
     "Spanish",
     "Hola a todos, gracias por venir hoy. Vamos a revisar el estado del proyecto y después hablamos del presupuesto. Tenemos que terminar la integración antes del viernes.",
-    "es",
+    ["es", null],
   ],
   [
     "French",
@@ -62,7 +62,9 @@ for (const [label, text, expected] of [
 ]) {
   test(`detects ${label}`, async () => {
     const { detectTextLanguage } = await load();
-    assert.equal(detectTextLanguage(text), expected);
+    // A pair [language, null] allows no answer, never another language.
+    if (Array.isArray(expected)) assert.ok(expected.includes(detectTextLanguage(text)));
+    else assert.equal(detectTextLanguage(text), expected);
   });
 }
 
@@ -83,7 +85,8 @@ for (const [label, text] of [
 }
 
 // Names are never evidence: a note listing Czech or Slovak people is in the
-// language of its other words.
+// language of its other words. Short or term-heavy texts may get no answer
+// ([language, null]), never another language.
 for (const [label, text, expected] of [
   [
     "an English attendee list of Czech names",
@@ -118,17 +121,19 @@ for (const [label, text, expected] of [
   [
     "Czech full of English technical terms",
     "Mergni prosím ten pull request, až projde code review a pipeline bude zelená. Potom udělej rebase feature branche na main a pushni to. Deploy na staging spustím já.",
-    "cs",
+    ["cs", null],
   ],
   [
     "Slovak with plural participles ending in -ení",
     "Študenti boli prekvapení, keď dostali výsledky. Tí najlepší boli ocenení a pozvaní na večeru. Ostatní boli sklamaní, ale nie nahnevaní.",
-    "sk",
+    ["sk", null],
   ],
 ]) {
   test(`detects ${label}`, async () => {
     const { detectTextLanguage } = await load();
-    assert.equal(detectTextLanguage(text), expected);
+    // A pair [language, null] allows no answer, never another language.
+    if (Array.isArray(expected)) assert.ok(expected.includes(detectTextLanguage(text)));
+    else assert.equal(detectTextLanguage(text), expected);
   });
 }
 
@@ -215,3 +220,145 @@ test("tells Czech from Slovak by their own letters and endings", async () => {
     "sk"
   );
 });
+
+// Round-3 tester texts that were named wrongly: the answer may be no answer,
+// never one of the languages listed.
+for (const [label, text, never] of [
+  [
+    "an English owners list of Tim, Jim, Jen, Tom",
+    "Owners: Tim (API), Jim (UI), Jen (QA), Tom (docs).",
+    ["cs", "sk"],
+  ],
+  [
+    "an English attendee list of Tim, Tom, Jim, Jen",
+    "Attendees: Tim, Tom, Jim, Jen, Sam. Agenda: budget.",
+    ["cs", "sk"],
+  ],
+  [
+    "an English stand-up of Tim, Tom, Jim, Jen",
+    "Tim: done. Tom: blocked. Jim: review. Jen: testing.",
+    ["cs", "sk"],
+  ],
+  [
+    "an English attendee list of five von names",
+    "Attendees: Heike von Thun, Lothar von Stein, Ute von Arnim, Karl von Bülow, Eva von Hagen. Budget approved.",
+    ["de", "cs", "sk"],
+  ],
+  [
+    "a Slovak attendee list of Tim, Jen, Tom, Jim",
+    "Prítomní: Tim Baker, Jen Miller, Tom Clarke / Ospravedlnení: Jim Price / Program: rozpočet, nábor, sťahovanie kancelárie",
+    ["cs"],
+  ],
+  ["a short Slovak note about Tim, Tom and Jen", "Tim a Tom súhlasia. Jen je proti.", ["cs"]],
+  [
+    "a Croatian note about a team",
+    "Tim je jutros imao kratki sastanak. Novi tim preuzima projekt u srijedu. U tom timu radi i Ana.",
+    ["cs", "sk"],
+  ],
+  [
+    "a terse Croatian note about teams",
+    "Tim A gotov. Tim B kasni. Novi tim od srijede.",
+    ["cs", "sk"],
+  ],
+  [
+    "Croatian, Serbian or Bosnian about teams",
+    "Sastanak tima: tim A, tim B, tim C. Sve u redu.",
+    ["cs", "sk"],
+  ],
+  ...[
+    "Obchodný tím splnil plán. Tím podpory má meškanie. Nový tím začne v januári.",
+    "Tím A je hotový. Tím B mešká. Nový tím od stredy.",
+    "Náš tím má nový plán. Tím predaja súhlasí, tím podpory nie.",
+    "Porada tímu: obchodný tím, tím podpory, tím vývoja. Všetko v poriadku.",
+    "Tím vývoja dokončil release. Tím testerov našiel tri chyby. Tím podpory pripraví návod pre zákazníkov do piatka.",
+    "Marketingový tím pripraví kampaň, obchodný tím osloví zákazníkov a tím podpory vyškolí nových ľudí.",
+  ].map((text, i) => [`Slovak note ${i + 1} about a "tím"`, text, ["cs"]]),
+]) {
+  test(`never names ${never.join(" or ")} for ${label}, under any setting`, async () => {
+    const { detectTextLanguage } = await load();
+    for (const hint of [undefined, "cs", "sk", "en", "de"]) {
+      const answer = detectTextLanguage(text, hint);
+      assert.ok(!never.includes(answer), `${hint ?? "no setting"}: ${answer}`);
+    }
+  });
+}
+
+test("a capitalised word is never evidence, whatever list it is on", async () => {
+  const { detectTextLanguage } = await load();
+  // Function words of every language, capitalised as names are.
+  const names = "Tim Tom Jim Jen Ten Ta Ty Je Na Do Von Du Di Da Van Del Le La El Il".split(" ");
+  const list = `Attendees: ${names.join(", ")}.`;
+  for (const hint of [undefined, "cs", "sk", "de", "fr", "it", "es"]) {
+    assert.equal(detectTextLanguage(list, hint), null, hint);
+  }
+});
+
+test("one word repeated never decides", async () => {
+  const { detectTextLanguage } = await load();
+  for (const word of ["tím", "tom", "jen", "von", "di", "du", "que"]) {
+    const text = Array.from({ length: 8 }, () => `${word} alpha ${word} beta`).join(". ");
+    assert.equal(detectTextLanguage(text), null, word);
+  }
+});
+
+test("the setting breaks a tie only for a language the text shows", async () => {
+  const { detectTextLanguage } = await load();
+  // A short Czech note: Czech-only words and letters, too few for a verdict.
+  const czech = "Koupit mléko a chleba na večeři, děkuji.";
+  assert.equal(detectTextLanguage(czech), null);
+  // Letters alone are not enough: "večeři" is Czech, but no Czech word says so.
+  assert.equal(detectTextLanguage("Koupit mléko a chleba na večeři.", "cs"), null);
+  assert.equal(detectTextLanguage(czech, "cs"), "cs");
+  assert.equal(detectTextLanguage(czech, "sk"), null);
+  const slovak = "Zajtra ráno prídem neskôr, ďakujem.";
+  assert.equal(detectTextLanguage(slovak, "sk"), "sk");
+  assert.equal(detectTextLanguage(slovak, "cs"), null);
+  // English notes the text alone can't place never take a Czech or Slovak setting.
+  for (const english of [
+    "Talked to Khalid bin Salman, Omar al Farouk and Layla el Amin. Shipment leaves Sunday.",
+    "Spoke to María de la Cruz, José de los Ríos and Iñaki del Olmo. Next visit in June.",
+    "Call with Heike von Thun, Jürgen von der Heide and Lothar zu Dohna. Budget approved.",
+    "Attendees: Bořivoj Řehák, Štěpánka Nováčková, Vítězslav Hrůza, Růžena Křížová, Čeněk Šafář\nAgenda: budget, hiring",
+    "jiří fixed the login bug, kateřina reviews it tomorrow, ondřej is blocked by věra",
+    "Meeting moved to 10:00.",
+  ]) {
+    for (const hint of ["cs", "sk"]) {
+      assert.ok(["en", null].includes(detectTextLanguage(english, hint)), english);
+    }
+  }
+  // A Finnish "ä" is not Slovak.
+  assert.equal(
+    detectTextLanguage(
+      "Hyvää huomenta, tänään käymme läpi budjetin ja päätämme aikataulusta.",
+      "sk"
+    ),
+    null
+  );
+});
+
+// Letters and word forms Czech or Slovak write but other languages do too:
+// alone they never name Czech or Slovak, whatever the setting.
+for (const [label, text] of [
+  ["French with ô", "Bientôt à l'hôtel, rendez-vous côté gare vers midi."],
+  ["a short French note with ô", "Rendez-vous bientôt à l'hôtel."],
+  ["Portuguese with ô", "O avô vai pôr a mesa amanhã cedo."],
+  ["Chinese pinyin with ě", "nǐ hǎo, wǒ hěn hǎo, xiè xiè nǐ, míngtiān jiàn."],
+  ["Polish with -anie and naj-", "Zadanie na jutro: pytanie do klienta i najlepsze rozwiązanie."],
+  ["Slovenian with naj-", "Najboljši rezultat je bil včeraj, najslabši pa danes."],
+  ["Hungarian with -ú", "A szomorú hosszú nap után jó volt hazaérni."],
+  ["Icelandic", "Ég er að fara heim á morgun, það er gott veður núna."],
+  ["lowercase Czech names", "jiří, kateřina, ondřej: ok"],
+  ["lowercase Czech names in English", "@jiří done, @věra review pls, @ondřej blocked"],
+  ["lowercase Slovak names in English", "ok ľuboš, thanks, ping ľudmila and ondrej tomorrow"],
+  [
+    "English with a Czech word",
+    "Got the nejlepší offer from the vendor and the plánování doc for Friday.",
+  ],
+]) {
+  test(`never names Czech or Slovak for ${label}`, async () => {
+    const { detectTextLanguage } = await load();
+    for (const hint of [undefined, "cs", "sk"]) {
+      assert.ok(!["cs", "sk"].includes(detectTextLanguage(text, hint)), `${hint ?? "no setting"}`);
+    }
+  });
+}

@@ -74,10 +74,8 @@ export interface SummaryLanguage {
 }
 
 /** A detected language as one of the three answers: a language with a prompt set, another one, or none. */
-function materialLanguage(input: SummaryLanguageInput): DetectedLanguage | string {
-  const detected =
-    input.detected === undefined ? detectTextLanguage(input.material) : input.detected;
-  if (!detected || detected === "other") return detected ?? null;
+function asAnswer(detected: string | null): DetectedLanguage | string {
+  if (!detected || detected === "other") return detected;
   return findPromptLocale(detected) ? detected : "other";
 }
 
@@ -88,25 +86,27 @@ function materialLanguage(input: SummaryLanguageInput): DetectedLanguage | strin
  * - the material's language, when it is one with a prompt set;
  * - no language, when the material is clearly in another one (Polish, say):
  *   the line, in English, says to write in the material's language;
- * - the dictation language, when the material doesn't tell, worded as an
- *   expectation the material may overrule; none when that is "auto" too.
+ * - the dictation language, only when the material has some evidence for it
+ *   and none stronger for another, worded as an expectation;
+ * - otherwise no language, as with "auto": the setting never names a language
+ *   the material gives no sign of.
  */
 export function resolveSummaryLanguage(input: SummaryLanguageInput = {}): SummaryLanguage {
-  const found = materialLanguage(input);
+  const setting = resolvePromptLanguage({ language: input.language }).spokenLanguage;
+  const fromText = input.detected === undefined;
+  const confident = fromText ? detectTextLanguage(input.material) : input.detected;
+  const found = asAnswer(
+    confident ?? (fromText ? detectTextLanguage(input.material, setting) : null)
+  );
   const { spokenLanguage, promptLocale } =
     found === "other"
       ? { spokenLanguage: undefined, promptLocale: "en" as PromptLocale }
-      : resolvePromptLanguage(
-          found
-            ? { language: found, uiLanguage: input.uiLanguage }
-            : { language: input.language, uiLanguage: input.uiLanguage }
-        );
+      : resolvePromptLanguage({ language: found, uiLanguage: input.uiLanguage });
   const wordedIn = promptLocale in SUMMARY_LANGUAGE_INSTRUCTIONS ? promptLocale : "en";
   const set = SUMMARY_LANGUAGE_INSTRUCTIONS[wordedIn] ?? SUMMARY_LANGUAGE_INSTRUCTIONS.en;
-  const known = Boolean(found);
   const language = spokenLanguage ? formatLanguageList([spokenLanguage], wordedIn) : "";
   const named = language
-    ? (known ? set.known : set.expected).replace("{{language}}", language)
+    ? (confident ? set.known : set.expected).replace("{{language}}", language)
     : found === "other"
       ? (set.other ?? "")
       : "";
