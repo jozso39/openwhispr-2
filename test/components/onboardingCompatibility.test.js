@@ -423,15 +423,30 @@ test("the Local card quotes the space its setup needs and offers no warning", as
     markup,
     /setupChoice\.local\.tradeoffs\.accuracyLanguage\{&quot;language&quot;:&quot;Arabic&quot;\}/
   );
+  // OpenWispr 2 is local first: Local renders first and is the only recommended card.
   assert.ok(
-    markup.indexOf("setupChoice.cloud.title") < markup.indexOf("setupChoice.local.title"),
-    "OpenWhispr Cloud renders first so users read the recommended option before Local"
+    markup.indexOf("setupChoice.local.title") < markup.indexOf("setupChoice.cloud.title"),
+    "Local renders first so users read the recommended option before Cloud"
+  );
+  assert.equal(markup.split("common.recommended").length - 1, 1);
+  assert.ok(
+    markup.indexOf("common.recommended") < markup.indexOf("setupChoice.local.title"),
+    "the recommended badge sits on the Local card"
+  );
+  // Local holds the primary (brand) action; Cloud's is the outlined one.
+  assert.match(
+    markup,
+    /bg-\[var\(--onboarding-accent\)\] text-\[var\(--onboarding-accent-foreground\)\][^"]*">onboarding\.rehaul\.setupChoice\.local\.download/
+  );
+  assert.doesNotMatch(
+    markup,
+    /onboarding-accent-foreground\)\][^"]*">onboarding\.rehaul\.setupChoice\.cloud\.(signIn|continue)/
   );
   assert.match(markup, /setupChoice\.cloud\.features\.assistant/);
   assert.match(markup, /setupChoice\.local\.tradeoffs\.assistant/);
   assert.match(
     render({ agentAllowed: false }),
-    /setupChoice\.cloud\.features\.screenAware[\s\S]*setupChoice\.local\.tradeoffs\.screenAware/
+    /setupChoice\.local\.tradeoffs\.screenAware[\s\S]*setupChoice\.cloud\.features\.screenAware/
   );
   assert.match(markup, /setupChoice\.local\.features\.flagshipModels/);
   assert.doesNotMatch(markup, /warnings\.|features\.models/);
