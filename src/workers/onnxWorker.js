@@ -32,8 +32,14 @@ let speakerSession = null;
 let speakerInputName = null;
 let textSession = null;
 let textTokenizer = null;
-// One queue per session, keyed by method prefix ("text.", "speaker.").
-const sessionQueues = { text: Promise.resolve(), speaker: Promise.resolve() };
+let vadSession = null;
+let vadRunnerFactory = null;
+// One queue per session, keyed by method prefix ("text.", "speaker.", "vad.").
+const sessionQueues = {
+  text: Promise.resolve(),
+  speaker: Promise.resolve(),
+  vad: Promise.resolve(),
+};
 
 function log(level, message, extra) {
   if (!logStream) return;
@@ -266,14 +272,47 @@ async function textUnload() {
   return { ok: true };
 }
 
+// The dictation speech gate's Silero VAD (see localSpeechGate.js), measured
+// here exactly as the gate's fixture harness measures it.
+async function vadLoad({ modelPath }) {
+  if (vadSession) return { ok: true };
+  loadOrt();
+  const { createSileroRunnerFactory } = require("../helpers/sileroVadRunner");
+  vadSession = await ort.InferenceSession.create(modelPath, SESSION_OPTIONS);
+  vadRunnerFactory = createSileroRunnerFactory(ort, vadSession);
+  log("info", "vad session loaded", { modelPath });
+  return { ok: true };
+}
+
+async function vadMeasure({ samplesBuffer, startCueMs = null }) {
+  if (!vadSession) throw new Error("vad session not loaded");
+  const { measureDictationSpeech } = require("../helpers/localSpeechGate.js");
+  return measureDictationSpeech(new Int16Array(samplesBuffer), vadRunnerFactory, { startCueMs });
+}
+
+async function vadUnload() {
+  const session = vadSession;
+  vadSession = null;
+  vadRunnerFactory = null;
+  if (session) await session.release();
+  log("info", "vad session unloaded");
+  return { ok: true };
+}
+
 const handlers = {
-  ping: () => ({ ok: true, sessions: { speaker: !!speakerSession, text: !!textSession } }),
+  ping: () => ({
+    ok: true,
+    sessions: { speaker: !!speakerSession, text: !!textSession, vad: !!vadSession },
+  }),
   "speaker.load": speakerLoad,
   "speaker.extract": speakerExtract,
   "speaker.unload": speakerUnload,
   "text.load": textLoad,
   "text.embed": textEmbed,
   "text.unload": textUnload,
+  "vad.load": vadLoad,
+  "vad.measure": vadMeasure,
+  "vad.unload": vadUnload,
   shutdown: () => {
     log("info", "shutdown requested");
     setImmediate(() => process.exit(0));

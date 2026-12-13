@@ -841,6 +841,14 @@
         "badge": "Discarded",
         "recording": "Discarded recording",
         "recordingWithDuration": "Discarded recording · {{duration}}",
+        "silenceGate": {
+          "badge": "Ignored",
+          "tooShort": "Too short to be speech · {{duration}}",
+          "littleSpeech": "Little speech: {{speech}} in {{duration}}",
+          "energySilence": "Silent (energy check, no speech detector) · {{duration}}",
+          "emptyTranscript": "Nothing transcribed: {{speech}} of speech in {{duration}}",
+          "emptyTranscriptNoSpeech": "Nothing transcribed · {{duration}}"
+        },
         "recover": "Recover",
         "recovered": "Recovered"
       },

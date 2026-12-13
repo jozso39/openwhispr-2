@@ -39,9 +39,14 @@ import {
 } from "../utils/chineseScript";
 import {
   createLocalSpeechGateState,
+  decideDictationGate,
+  describeDictationGateDecision,
+  DICTATION_GATE,
   getLocalSpeechGateDecision,
+  pcm16DurationMs,
   recordLocalSpeechWindow,
   recordPcm16SpeechWindow,
+  SILENCE_GATE_ERROR_CODE,
 } from "./localSpeechGate";
 import { reacquireIfDead } from "./micTrackHealth";
 import { isMicWarm, WARMUP_ACQUIRE_TIMEOUT_MS } from "./micWarmState";
@@ -263,6 +268,29 @@ const STREAMING_PCM_FRAME_BYTES = STREAMING_PCM_FRAME_SAMPLES * Int16Array.BYTES
 const neverCancelled = () => false;
 const MIN_SPARSE_RECORDING_DURATION_SECONDS = 3;
 const MIN_UNIQUE_WORD_GAIN = 2;
+
+// The samples of a PcmTap WAV (buildWav: a 44-byte header, then 16 kHz mono
+// PCM16), or null.
+async function wavPcm16Samples(wav) {
+  if (!wav || wav.size <= 44) return null;
+  try {
+    return new Int16Array(await wav.arrayBuffer(), 44);
+  } catch {
+    return null;
+  }
+}
+
+function concatPcm16Chunks(chunks) {
+  if (!chunks?.length) return null;
+  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+  const samples = new Int16Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    samples.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return samples;
+}
 
 function throwIfRecordingCancelled(wasCancelled, transcript = "") {
   if (wasCancelled()) {
@@ -879,6 +907,17 @@ function notifyUsageChanged() {
   });
 }
 
+// A finished dictation with no text, which the hook would answer with the
+// "didn't catch that" pill.
+const isEmptyDictationResult = (result) =>
+  Boolean(result?.success) && !(typeof result.text === "string" && result.text.trim());
+
+// A speech model that found nothing ends quietly, like a dictation the gate
+// ignored. A transcript dropped as an echo of the dictionary prompt does not:
+// the gate had heard speech in it, so it keeps its pill and its failed row for a
+// retry (#1547).
+const endsQuietly = (outcome, error) => outcome.noAudio && error?.code !== DICTIONARY_ECHO_CODE;
+
 class AudioManager {
   constructor() {
     this.mediaRecorder = null;
@@ -1028,6 +1067,7 @@ class AudioManager {
     this.streamingFallbackReason = null;
     this._streamingFailoverReason = null;
     this._streamingSpeechGateState = null;
+    this._streamingGatePcm = null;
     this.warmupFailureStreak = 0;
     this.lastAudioBlob = null;
     this.lastAudioMetadata = null;
@@ -1732,18 +1772,21 @@ class AudioManager {
     return Boolean(getSettings().useLocalWhisper) && !getManagedTranscriptionResolution();
   }
 
-  // Offline local engines decode a renderer-captured 16 kHz WAV as-is, so the
-  // batch recorder gets a PCM shadow (PcmTap). Online models commit their own
-  // stream and every cloud lane wants the smaller WebM, so those get none.
+  // Every batch recording gets a 16 kHz PCM shadow (PcmTap): the dictation
+  // speech gate judges it before any model runs. Offline local engines also
+  // decode it as-is (decodesLocally); online models commit their own stream and
+  // every cloud lane wants the smaller WebM, so for those it only feeds the gate.
   _startPcmTap() {
     const { useLocalWhisper, localTranscriptionProvider, parakeetModel } = getSettings();
     const offlineLocal =
       useLocalWhisper &&
       !getManagedTranscriptionResolution() &&
       !(localTranscriptionProvider === "nvidia" && isOnlineParakeetModel(parakeetModel));
-    if (!offlineLocal) return null;
     try {
-      return new PcmTap(this.getWorkletBlobUrl());
+      const tap = new PcmTap(this.getWorkletBlobUrl());
+      tap.decodesLocally = Boolean(offlineLocal);
+      this._warmDictationSpeechDetector();
+      return tap;
     } catch (e) {
       logger.debug("PCM tap unavailable", { error: e.message }, "audio");
       return null;
@@ -1987,6 +2030,7 @@ class AudioManager {
       // or the one built before the mic opened. A tap started now would miss
       // the opening, so an unusable pre-roll leaves the WebM path in charge.
       this._batchPcmTap = preRoll ? prepared.pcmTap : freshTap;
+      this._startCueMs = null;
       this._recordingSpool = this._startRecordingSpool();
       this.createBatchRecorder(micStream, preRoll);
       freshTap?.attach(micStream);
@@ -2176,6 +2220,9 @@ class AudioManager {
     const previewStopPromise = this.cleanupPreview({
       showCleanup: this.shouldShowPreviewCleanupState(),
     });
+    // A tap without the flag predates it and decodes locally.
+    const startCueMs = this._takeStartCueMs();
+    const tapDecodesLocally = this._batchPcmTap?.decodesLocally !== false;
     const rawWavPromise = this._batchPcmTap?.stop();
     this._batchPcmTap = null;
     this.isRecording = false;
@@ -2265,7 +2312,9 @@ class AudioManager {
       return;
     }
     this._streamingCommitActive = false;
-    const rawWav = await rawWavPromise;
+    const tapWav = await rawWavPromise;
+    const rawWav = tapDecodesLocally ? tapWav : null;
+    const speechGatePcm = await wavPcm16Samples(tapWav);
     if (wasCancelled()) {
       await abandonBatch(audioBlob);
       return;
@@ -2280,6 +2329,7 @@ class AudioManager {
         ...(previewStop?.streamed ? { streamedText: previewStop.text } : {}),
         ...(isTranscriptionPolicyRefusal(previewStop) ? { localPolicyRefusal: previewStop } : {}),
         ...(rawWav ? { rawWav } : {}),
+        ...(speechGatePcm ? { speechGatePcm, startCueMs } : {}),
       },
       processingPipeline
     );
@@ -2593,6 +2643,148 @@ class AudioManager {
     return false;
   }
 
+  // The dictation speech gate's decision on a recording's 16 kHz PCM, or null
+  // without PCM to judge. Silero runs in main (measure-dictation-speech); if it
+  // cannot, the decision says detector_unavailable and lets the recording through.
+  async _checkDictationSpeech(samples, startCueMs = null) {
+    if (!samples?.length) return null;
+    const durationMs = pcm16DurationMs(samples);
+    let measured = { durationMs, speechMs: null };
+    let detail = {};
+    if (
+      durationMs >= DICTATION_GATE.MIN_RECORDING_MS &&
+      durationMs <= DICTATION_GATE.MAX_CHECKED_MS
+    ) {
+      try {
+        const result = await window.electronAPI?.measureDictationSpeech?.(
+          samples.buffer.slice(samples.byteOffset, samples.byteOffset + samples.byteLength),
+          Number.isFinite(startCueMs) ? { startCueMs } : {}
+        );
+        if (Number.isFinite(result?.speechMs)) {
+          measured = { durationMs, speechMs: result.speechMs };
+          detail = {
+            segments: result.segments,
+            gain: result.gain,
+            cueFrames: result.cueFrames,
+            checkedMs: result.checkedMs,
+            loadMs: result.loadMs,
+            measureMs: result.measureMs,
+          };
+        } else if (result?.error) {
+          detail = { detectorError: result.error };
+        }
+      } catch (error) {
+        detail = { detectorError: error?.message };
+      }
+    }
+    const decision = decideDictationGate(measured);
+    logger.debug(
+      "Dictation speech gate",
+      {
+        decision: decision.ignore ? "ignore" : "pass",
+        reason: decision.reason,
+        durationMs: decision.durationMs,
+        speechMs: decision.speechMs,
+        startCueMs,
+        ...detail,
+        minRecordingMs: DICTATION_GATE.MIN_RECORDING_MS,
+        minSpeechMs: DICTATION_GATE.MIN_SPEECH_MS,
+      },
+      "audio"
+    );
+    return decision;
+  }
+
+  // The hook calls this as it plays the start cue. The cue reaches the
+  // microphone a little later, so the gate looks for it from this point of the
+  // recording's PCM copy (localSpeechGate.js, CUE_WINDOW_*).
+  markStartCue() {
+    this._startCueMs = null;
+    if (!getSettings().audioCuesEnabled) return;
+    const samples = this._batchPcmTap?.capturedSamples ?? this._streamingGatePcm?.samples;
+    if (Number.isFinite(samples)) {
+      this._startCueMs = Math.round((samples / DICTATION_GATE.SAMPLE_RATE) * 1000);
+    }
+  }
+
+  _takeStartCueMs() {
+    const startCueMs = this._startCueMs ?? null;
+    this._startCueMs = null;
+    return startCueMs;
+  }
+
+  // Loads the gate's model while the user speaks, so the check at stop does not
+  // wait for it.
+  _warmDictationSpeechDetector() {
+    window.electronAPI?.warmDictationSpeechDetector?.()?.catch?.(() => {});
+  }
+
+  // A copy of the streamed PCM for the dictation speech gate, up to the longest
+  // recording it checks; a longer one is never judged (null).
+  _collectStreamingGatePcm(data) {
+    const pcm = this._streamingGatePcm;
+    if (!pcm || pcm.overflow) return;
+    const chunk = new Int16Array(data.slice(0));
+    pcm.samples += chunk.length;
+    if (pcm.samples > (DICTATION_GATE.MAX_CHECKED_MS / 1000) * DICTATION_GATE.SAMPLE_RATE) {
+      pcm.overflow = true;
+      pcm.chunks = [];
+      return;
+    }
+    pcm.chunks.push(chunk);
+  }
+
+  _takeStreamingGatePcm() {
+    const pcm = this._streamingGatePcm;
+    this._streamingGatePcm = null;
+    return pcm && !pcm.overflow ? concatPcm16Chunks(pcm.chunks) : null;
+  }
+
+  // An ignored dictation runs no model, pastes nothing and shows no error: the
+  // pill only leaves its processing state. Its audio is kept as a discarded
+  // history entry (see _saveIgnoredDictation).
+  _ignoreDictation(pipeline, dictationGate, audioBlob, analyticsOccurredAt) {
+    this._cancelActivationCapture(pipeline.activationCapture);
+    if (!this._settleProcessingPipeline(pipeline)) return;
+    this._saveIgnoredDictation(dictationGate, audioBlob, analyticsOccurredAt);
+    this.onTranscriptionComplete?.({ success: true, text: "", ignored: true });
+  }
+
+  // Keeps an ignored dictation's audio under the normal retention settings, so
+  // it can be listed (History → Show discarded), opened as a file and used as a
+  // gate fixture. The row is tagged SILENCE_GATE with what the gate measured.
+  _saveIgnoredDictation(dictationGate, audioBlob, analyticsOccurredAt = null) {
+    // This recording's audio must never be attached to the next dictation.
+    this.lastAudioBlob = null;
+    this.lastAudioMetadata = null;
+    const { dataRetentionEnabled, audioRetentionDays } = getEffectiveRetentionPreferences();
+    if (!dataRetentionEnabled || audioRetentionDays <= 0 || !audioBlob?.size) return;
+    void this.saveDiscardedTranscription(
+      audioBlob,
+      dictationGate.durationMs / 1000,
+      analyticsOccurredAt,
+      {
+        errorCode: SILENCE_GATE_ERROR_CODE,
+        errorMessage: describeDictationGateDecision(dictationGate),
+      }
+    );
+  }
+
+  _dictationDurationMs(dictationGate, metadata) {
+    if (Number.isFinite(dictationGate?.durationMs)) return dictationGate.durationMs;
+    return Math.round((metadata?.durationSeconds ?? 0) * 1000);
+  }
+
+  _ignoreEmptyTranscript(pipeline, dictationGate, metadata, audioBlob) {
+    const decision = {
+      reason: "empty_transcript",
+      durationMs: this._dictationDurationMs(dictationGate, metadata),
+      speechMs: dictationGate?.speechMs ?? null,
+    };
+    logger.debug("Dictation transcribed to nothing", decision, "audio");
+    this._ignoreDictation(pipeline, decision, audioBlob, metadata.analyticsOccurredAt);
+  }
+
   async processAudio(audioBlob, metadata = {}, processingPipeline = null) {
     const pipeline = processingPipeline ?? this._startProcessingPipeline();
     if (processingPipeline && this._activeProcessingPipeline !== processingPipeline) return;
@@ -2613,9 +2805,22 @@ class AudioManager {
     const speechGateDecision = getLocalSpeechGateDecision(this._localSpeechGateState);
     this._localSpeechGateState = null;
 
+    // The dictation speech gate decides first, on the recording's own PCM.
+    // Only when it cannot measure does the energy gate below decide, as before.
+    const dictationGate = await this._checkDictationSpeech(
+      metadata.speechGatePcm,
+      metadata.startCueMs
+    );
+    if (dictationGate?.ignore && !wasCancelled()) {
+      this._ignoreDictation(pipeline, dictationGate, audioBlob, metadata.analyticsOccurredAt);
+      return;
+    }
+    const sileroDecided = Boolean(dictationGate) && dictationGate.reason !== "detector_unavailable";
+
     const shouldUseStrongLocalWhisperGate =
       settings.useLocalWhisper && settings.localTranscriptionProvider === "whisper";
     if (
+      !sileroDecided &&
       speechGateDecision.skip &&
       (speechGateDecision.reason === "silence" || shouldUseStrongLocalWhisperGate)
     ) {
@@ -2632,8 +2837,16 @@ class AudioManager {
         },
         "audio"
       );
-      if (!this._settleProcessingPipeline(pipeline)) return;
-      this.onTranscriptionComplete?.({ success: true, text: "" });
+      // Ends as quietly as the speech gate's own ignore, and keeps the audio.
+      this._ignoreDictation(
+        pipeline,
+        {
+          reason: "energy_silence",
+          durationMs: this._dictationDurationMs(dictationGate, metadata),
+        },
+        audioBlob,
+        metadata.analyticsOccurredAt
+      );
       return;
     }
 
@@ -2766,6 +2979,12 @@ class AudioManager {
           : {}),
         ...this._takePendingResultExtras(),
       };
+      // The gate let it through and the speech model wrote nothing: no pill,
+      // and the audio is kept with the ignored dictations.
+      if (isEmptyDictationResult(result)) {
+        this._ignoreEmptyTranscript(pipeline, dictationGate, metadata, audioBlob);
+        return;
+      }
       // Settles once the result is delivered and saved; the recording's spool
       // waits for it, so a main process that hangs on the paste or the save
       // can't take the audio with it.
@@ -2835,6 +3054,12 @@ class AudioManager {
       );
 
       const outcome = transcriptionFailureOutcome(error);
+      // No pill; the recording is kept with the ignored dictations, where
+      // Recover retries it.
+      if (endsQuietly(outcome, error)) {
+        this._ignoreEmptyTranscript(pipeline, dictationGate, metadata, audioBlob);
+        return;
+      }
       noAudioDetected = outcome.noAudio;
       const keepsRecording = outcome.keepAudio && Boolean(this.lastAudioBlob);
       if (outcome.report) this.onError?.(limitRefusalReport(outcome.report, keepsRecording));
@@ -5607,13 +5832,19 @@ class AudioManager {
     }
   }
 
-  async saveDiscardedTranscription(blob, durationSeconds, analyticsOccurredAt = null) {
+  async saveDiscardedTranscription(
+    blob,
+    durationSeconds,
+    analyticsOccurredAt = null,
+    { errorCode = null, errorMessage = null } = {}
+  ) {
     let savedId = null;
     try {
       const result = await window.electronAPI.saveTranscription("", null, {
         status: "discarded",
         routeKind: this.translationRequested ? "translation" : null,
         ...(analyticsOccurredAt ? { analyticsOccurredAt } : {}),
+        ...(errorCode ? { errorCode, errorMessage } : {}),
       });
       if (!result?.id) return;
       savedId = result.id;
@@ -6213,6 +6444,9 @@ class AudioManager {
       this._streamingStartFallbackReason = null;
       this._streamingFailoverReason = null;
       this._streamingSpeechGateState = createLocalSpeechGateState();
+      this._streamingGatePcm = { chunks: [], samples: 0 };
+      this._startCueMs = null;
+      this._warmDictationSpeechDetector();
       this._activeStreamingSessionId = sessionId;
       providerName = this.getStreamingProviderName();
       this._activeStreamingProviderName = providerName;
@@ -6386,6 +6620,7 @@ class AudioManager {
         // Measured from the first chunk: a recording that fails over later
         // still has its opening words in the gate.
         recordPcm16SpeechWindow(this._streamingSpeechGateState, event.data);
+        this._collectStreamingGatePcm(event.data);
         if (this._streamingFailoverReason) return;
         if (assemblyAiAudioQueue) assemblyAiAudioQueue.enqueue(event.data);
         else if (heldFrames) heldFrames.push(event.data);
@@ -6982,6 +7217,7 @@ class AudioManager {
 
   async cancelStreamingRecording() {
     this._cancelActivationCapture(this._takeActivationCapture());
+    if (!this._streamingStopPromise) this._streamingGatePcm = null;
     if (this._streamingStopPromise) {
       if (this._streamingStopMode === "finalize") {
         this._activeProcessingPipeline = null;
@@ -7258,9 +7494,15 @@ class AudioManager {
       const pipeline = this._startProcessingPipeline();
       pipeline.activationCapture = delivery.activationCapture;
       this._localSpeechGateState = this._streamingSpeechGateState;
+      const startCueMs = this._takeStartCueMs();
+      const speechGatePcm = this._takeStreamingGatePcm();
       await this.processAudio(
         fallbackBlob,
-        { durationSeconds, analyticsOccurredAt: analyticsOccurredAt.toISOString() },
+        {
+          durationSeconds,
+          analyticsOccurredAt: analyticsOccurredAt.toISOString(),
+          ...(speechGatePcm ? { speechGatePcm, startCueMs } : {}),
+        },
         pipeline
       );
       delivery.resultHandled = pipeline.resultHandled;
@@ -7356,6 +7598,30 @@ class AudioManager {
     }
     this.cleanupStreamingListeners(sessionId);
     if (wasCancelled()) return keepFencedTranscript();
+
+    // The stream already heard the audio, so a provider may have charged for
+    // it, but nothing it wrote is cleaned up, pasted or saved when the gate
+    // finds no speech in the recording. Only the fallback recorder's audio is
+    // kept; without it there is no file to keep.
+    const startCueMs = this._takeStartCueMs();
+    const dictationGate = await this._checkDictationSpeech(
+      this._takeStreamingGatePcm(),
+      startCueMs
+    );
+    if (wasCancelled()) return keepFencedTranscript();
+    if (dictationGate?.ignore) {
+      this._saveIgnoredDictation(dictationGate, fallbackBlob, analyticsOccurredAt.toISOString());
+      window.electronAPI?.dismissDictationPreview?.();
+      this.isProcessing = false;
+      this.onStateChange?.({ isRecording: false, isProcessing: false, isStreaming: false });
+      this.onTranscriptionComplete?.({ success: true, text: "", ignored: true });
+      if (this.shouldUseStreaming()) {
+        this.warmupStreamingConnection().catch((e) => {
+          logger.debug("Background re-warm failed", { error: e.message }, "streaming");
+        });
+      }
+      return true;
+    }
 
     const sessionModel = stopResult?.model || liveCapture?.model || pipelineFinal?.model;
     const streamingSttModel =
@@ -7467,6 +7733,7 @@ class AudioManager {
         );
         finalText = "";
         const outcome = transcriptionFailureOutcome(error);
+        if (endsQuietly(outcome, error)) return;
         failureReport = limitRefusalReport(
           outcome.report,
           outcome.keepAudio && Boolean(this.lastAudioBlob)
@@ -7736,6 +8003,7 @@ class AudioManager {
     // reads as silence for a retry, as batch does.
     const failBatchFallback = (error) => {
       const outcome = transcriptionFailureOutcome(error);
+      if (endsQuietly(outcome, error)) return;
       // A transcript the fallback produced before a later step failed is
       // reported and kept like the batch pipeline's.
       if (!failoverReason && outcome.report && !error.transcript) return;
@@ -7971,7 +8239,22 @@ class AudioManager {
     } else if (!finalText) {
       // Match the batch pipeline: settle processing first, then publish the
       // empty outcome so the warning cannot interrupt the thinking transition.
-      this.onTranscriptionComplete?.({ success: true, text: "" });
+      // A dictionary echo kept above for a retry keeps that warning; any other
+      // empty outcome ends quietly, its audio kept with the ignored dictations.
+      if (delivery.resultHandled) {
+        this.onTranscriptionComplete?.({ success: true, text: "" });
+      } else {
+        this._saveIgnoredDictation(
+          {
+            reason: "empty_transcript",
+            durationMs: Math.round((durationSeconds ?? 0) * 1000),
+            speechMs: dictationGate?.speechMs ?? null,
+          },
+          fallbackBlob,
+          analyticsOccurredAt.toISOString()
+        );
+        this.onTranscriptionComplete?.({ success: true, text: "", ignored: true });
+      }
     }
 
     if (this.shouldUseStreaming()) {

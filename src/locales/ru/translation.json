@@ -841,6 +841,14 @@
         "badge": "Отменено",
         "recording": "Отменённая запись",
         "recordingWithDuration": "Отменённая запись · {{duration}}",
+        "silenceGate": {
+          "badge": "Пропущено",
+          "tooShort": "Слишком коротко для речи · {{duration}}",
+          "littleSpeech": "Мало речи: {{speech}} из {{duration}}",
+          "energySilence": "Тишина (проверка энергии, без детектора речи) · {{duration}}",
+          "emptyTranscript": "Ничего не распознано: {{speech}} речи из {{duration}}",
+          "emptyTranscriptNoSpeech": "Ничего не распознано · {{duration}}"
+        },
         "recover": "Восстановить",
         "recovered": "Восстановлено"
       },

@@ -841,6 +841,14 @@
         "badge": "Scartata",
         "recording": "Registrazione scartata",
         "recordingWithDuration": "Registrazione scartata · {{duration}}",
+        "silenceGate": {
+          "badge": "Ignorata",
+          "tooShort": "Troppo breve per essere parlato · {{duration}}",
+          "littleSpeech": "Poco parlato: {{speech}} su {{duration}}",
+          "energySilence": "Silenzio (controllo dell'energia, senza rilevatore vocale) · {{duration}}",
+          "emptyTranscript": "Niente trascritto: {{speech}} di parlato su {{duration}}",
+          "emptyTranscriptNoSpeech": "Niente trascritto · {{duration}}"
+        },
         "recover": "Recupera",
         "recovered": "Recuperata"
       },

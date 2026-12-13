@@ -6160,6 +6160,16 @@ class IPCHandlers {
       return result;
     });
 
+    // The dictation speech gate (localSpeechGate.js): Silero VAD in the ONNX
+    // worker, warmed when a recording starts and asked once it stops. Local
+    // only, so it sits outside the product gate.
+    ipcMain.handle("warm-dictation-speech-detector", () =>
+      require("./dictationSpeechDetector").warm()
+    );
+    ipcMain.handle("measure-dictation-speech", (_event, pcm, options) =>
+      require("./dictationSpeechDetector").measure(pcm, options)
+    );
+
     handleProduct("transcribe-local-whisper", async (_event, audioBlob, options = {}) => {
       debugLogger.log("transcribe-local-whisper called", {
         audioBlobType: typeof audioBlob,

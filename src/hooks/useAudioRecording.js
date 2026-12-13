@@ -517,6 +517,7 @@ export const useAudioRecording = (toast, options = {}) => {
         ) {
           startMediaPauseSession();
           window.electronAPI?.registerCancelHotkey?.("Escape");
+          audioManagerRef.current?.markStartCue?.();
           void playStartCue();
         }
 
@@ -889,6 +890,7 @@ export const useAudioRecording = (toast, options = {}) => {
           window.electronAPI?.registerCancelHotkey?.("Escape");
           if (startCuePendingRef.current) {
             startCuePendingRef.current = false;
+            audioManagerRef.current?.markStartCue?.();
             void playStartCue();
           }
         }
@@ -1001,6 +1003,18 @@ export const useAudioRecording = (toast, options = {}) => {
         if (result.success) {
           dictationErrorGenerationRef.current += 1;
           dismissDictationError?.();
+          // Nothing was said (the speech gate ignored the recording, or the
+          // speech model found nothing in it): the pill just goes back to rest.
+          // Only the onboarding demo, which waits for an answer, hears of it.
+          if (result.ignored) {
+            window.electronAPI?.hideDictationPreview?.();
+            onDemoEventRef.current?.({
+              kind: demoKindRef.current,
+              status: "error",
+              message: t("hooks.audioRecording.noAudio.title"),
+            });
+            return;
+          }
           const transcribedText = result.text?.trim();
 
           if (!transcribedText) {

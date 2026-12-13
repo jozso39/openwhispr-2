@@ -841,6 +841,14 @@
         "badge": "Abandonnée",
         "recording": "Enregistrement abandonné",
         "recordingWithDuration": "Enregistrement abandonné · {{duration}}",
+        "silenceGate": {
+          "badge": "Ignoré",
+          "tooShort": "Trop court pour être de la parole · {{duration}}",
+          "littleSpeech": "Peu de parole : {{speech}} sur {{duration}}",
+          "energySilence": "Silencieux (contrôle d'énergie, sans détecteur de parole) · {{duration}}",
+          "emptyTranscript": "Rien de transcrit : {{speech}} de parole sur {{duration}}",
+          "emptyTranscriptNoSpeech": "Rien de transcrit · {{duration}}"
+        },
         "recover": "Récupérer",
         "recovered": "Récupérée"
       },

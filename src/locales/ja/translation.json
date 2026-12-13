@@ -841,6 +841,14 @@
         "badge": "破棄済み",
         "recording": "破棄した録音",
         "recordingWithDuration": "破棄した録音 · {{duration}}",
+        "silenceGate": {
+          "badge": "無視",
+          "tooShort": "短すぎて音声ではありません · {{duration}}",
+          "littleSpeech": "音声がわずか: {{duration}} 中 {{speech}}",
+          "energySilence": "無音（エネルギー判定、音声検出器なし） · {{duration}}",
+          "emptyTranscript": "文字起こし結果なし: {{duration}} 中 {{speech}} の音声",
+          "emptyTranscriptNoSpeech": "文字起こし結果なし · {{duration}}"
+        },
         "recover": "復元",
         "recovered": "復元しました"
       },
