@@ -11,6 +11,7 @@ import ruPrompts from "./ru/prompts.json";
 import skPrompts from "./sk/prompts.json";
 import zhCNPrompts from "./zh-CN/prompts.json";
 import zhTWPrompts from "./zh-TW/prompts.json";
+import promptOnlyLocales from "./promptOnlyLocales.json";
 
 export interface PromptBundle {
   cleanupPrompt: string;
@@ -54,8 +55,14 @@ export const PROMPTS_BY_LOCALE = {
 
 export type PromptLocale = keyof typeof PROMPTS_BY_LOCALE;
 
-/** Sets i18n doesn't carry (it holds only the UI languages' prompts). */
-export const PROMPT_ONLY_LOCALES: ReadonlySet<PromptLocale> = new Set(["cs", "sk"]);
+/**
+ * Sets i18n doesn't carry (it holds only the UI languages' prompts). The list
+ * lives in promptOnlyLocales.json so scripts/check-i18n.js and the locale tests
+ * read the same one: these folders hold prompts.json and no translation.json.
+ */
+export const PROMPT_ONLY_LOCALES: ReadonlySet<PromptLocale> = new Set(
+  promptOnlyLocales as PromptLocale[]
+);
 
 const PROMPT_LOCALES = Object.keys(PROMPTS_BY_LOCALE) as PromptLocale[];
 

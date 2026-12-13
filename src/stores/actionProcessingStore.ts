@@ -18,17 +18,14 @@ import {
 } from "./enterpriseIdentityStore";
 import { localModelRefusal } from "./policyRules";
 import { usePolicyStore } from "./policyStore";
-import {
-  appendDictionarySuffix,
-  getSummaryLanguageInstruction,
-  resolvePromptLanguage,
-} from "../config/prompts";
+import { appendDictionarySuffix, resolveSummaryLanguage } from "../config/prompts";
 import { getLlmDictionaryWords } from "../utils/snippets";
 import { generateNoteTitle } from "../utils/generateTitle";
 import { buildNoteFormattingOverrides } from "../helpers/noteFormattingOverrides";
 import { PROVIDER_ERROR_CODES } from "../helpers/providerHttpErrors.js";
 import { LLM_REQUEST_TIMEOUT_CODE } from "../helpers/llmRequestTimeout.js";
 import { tagActionItemOwners, type MentionPerson } from "../utils/mentionMarkdown";
+import { normalizeTaskLines } from "../utils/taskLines";
 import type { ActionItem, NoteItem } from "../types/electron";
 import { estimateNoteTokens, planNoteChunks, splitChunkInHalf } from "../helpers/noteChunking";
 import type { LocalInferenceError } from "../utils/localInferenceError";
@@ -664,20 +661,25 @@ export function runBackgroundAction(
             hasPlainTranscript: options.hasPlainTranscript,
           });
       const providerOverrides = buildNoteFormattingOverrides(noteFormatting, isCloudMode);
-      // Notes are recorded in the dictation language, so it is the language the
-      // transcript is expected in; the instruction still defers to the material.
-      const promptLanguage = {
+      // Write in the language the material is in, read from its text; the
+      // dictation language decides only when the text doesn't tell.
+      const summaryLanguage = resolveSummaryLanguage({
+        material: options.material?.transcript.trim()
+          ? options.material.transcript
+          : options.material?.notes.trim()
+            ? options.material.notes
+            : noteContent,
         language: settings.preferredLanguage,
         uiLanguage: settings.uiLanguage,
-      };
-      const languageInstruction = getSummaryLanguageInstruction(promptLanguage);
+      });
+      const languageInstruction = summaryLanguage.instruction;
       const systemPrompt = appendDictionarySuffix(
         `${instructions}\n\n${languageInstruction}`,
         // Any transcript is speech-to-text, which misspells names.
         options.isMeetingNote || options.hasPlainTranscript
           ? getLlmDictionaryWords(settings, { includeTriggers: false })
           : undefined,
-        resolvePromptLanguage(promptLanguage).promptLocale
+        summaryLanguage.promptLocale
       );
       const requestConfig: ReasoningConfig = {
         systemPrompt,
@@ -742,9 +744,10 @@ export function runBackgroundAction(
         return;
       }
 
+      const taskLines = normalizeTaskLines(enhanced);
       const enhancedContent = options.knownPeople?.length
-        ? tagActionItemOwners(enhanced, options.knownPeople)
-        : enhanced;
+        ? tagActionItemOwners(taskLines, options.knownPeople)
+        : taskLines;
       // A summary action keeps the template the summary was built from. Editing
       // a summary also keeps its material hash; writing one from the material
       // records that material, so later edits to it mark the summary stale.

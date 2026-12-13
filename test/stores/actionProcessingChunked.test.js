@@ -93,10 +93,14 @@ async function waitFor(predicate, label) {
   throw new Error(`timed out waiting for ${label}`);
 }
 
-const longMaterial = (lines) => ({
+const CZECH_LINE =
+  "Alice: dohodli jsme se, že migraci fakturace spustíme v pátek, až bude hotové testování.\n";
+const SLOVAK_LINE =
+  "Alice: dohodli sme sa, že migráciu fakturácie spustíme v piatok, keď bude hotové testovanie.\n";
+const longMaterial = (lines, line = LINE) => ({
   notes: "My own note: watch the QA date.",
   meetingContext: "## Meeting Context\nThe user taking these notes is Alice.",
-  transcript: LINE.repeat(lines).trim(),
+  transcript: line.repeat(lines).trim(),
 });
 
 const run = (store, noteId, material, options = {}, action = ACTION) =>
@@ -905,9 +909,9 @@ test("a long plain note keeps the translated refusal instead of being condensed"
 test("a Czech recording's parts and merge all carry the Czech output-language line", async (t) => {
   const { store, calls, updates } = await loadStore(t, {
     failFirst: true,
-    storage: { preferredLanguage: "cs" },
+    storage: { preferredLanguage: "auto" },
   });
-  run(store, 90, longMaterial(400));
+  run(store, 90, longMaterial(400, CZECH_LINE));
   await waitFor(() => updates.length > 0, "save");
 
   const parts = calls.slice(1, -1);
@@ -919,39 +923,81 @@ test("a Czech recording's parts and merge all carry the Czech output-language li
   assert.match(final.config.systemPrompt, /\nJAZYK VÝSTUPU: [^\n]*čeština/);
 });
 
-for (const [language, heading] of [
-  ["cs", "JAZYK VÝSTUPU: "],
-  ["sk", "JAZYK VÝSTUPU: "],
-  ["en", "OUTPUT LANGUAGE: "],
+// The line names the language the transcript is in; the dictation setting
+// only decides when the text doesn't tell.
+for (const [label, line, setting, heading, named] of [
+  [
+    "English recording, Czech setting",
+    LINE,
+    "cs",
+    "OUTPUT LANGUAGE: ",
+    "The material is in English.",
+  ],
+  [
+    "English recording, Slovak setting",
+    LINE,
+    "sk",
+    "OUTPUT LANGUAGE: ",
+    "The material is in English.",
+  ],
+  [
+    "English recording, English setting",
+    LINE,
+    "en",
+    "OUTPUT LANGUAGE: ",
+    "The material is in English.",
+  ],
+  [
+    "Czech recording, auto",
+    CZECH_LINE,
+    "auto",
+    "JAZYK VÝSTUPU: ",
+    "Podklady jsou v jazyce: čeština.",
+  ],
+  [
+    "Czech recording, Czech setting",
+    CZECH_LINE,
+    "cs",
+    "JAZYK VÝSTUPU: ",
+    "Podklady jsou v jazyce: čeština.",
+  ],
+  [
+    "Slovak recording, auto",
+    SLOVAK_LINE,
+    "auto",
+    "JAZYK VÝSTUPU: ",
+    "Podklady sú v jazyku: slovenčina.",
+  ],
 ]) {
-  test(`with ${language} dictation, templates and summary actions end with the ${language} output-language line`, async (t) => {
+  test(`${label}: templates and summary actions end with the transcript's language line`, async (t) => {
     const { compileTemplatePrompt, compileSummaryActionPrompt } =
       await import("../../src/helpers/templatePrompts.js");
-    const { getSummaryLanguageInstruction } =
-      await import("../../src/config/prompts/summaryLanguage.ts");
     const { store, calls, updates } = await loadStore(t, {
       budget: BIG_BUDGET,
-      storage: { preferredLanguage: language },
+      storage: { preferredLanguage: setting },
     });
-    const instruction = getSummaryLanguageInstruction({ language });
-    assert.ok(instruction.startsWith(heading));
     const meeting = { isMeetingNote: true };
+    const endsWithLine = (prompt, before) => {
+      assert.ok(
+        prompt.startsWith(`${before}\n\n${heading}`),
+        prompt.slice(before.length, before.length + 40)
+      );
+      const instruction = prompt.slice(before.length + 2);
+      assert.ok(instruction.includes(named), instruction);
+      assert.doesNotMatch(instruction, /\n/);
+    };
 
-    run(store, 70, longMaterial(5));
+    run(store, 70, longMaterial(5, line));
     await waitFor(() => updates.length === 1, "the template's save");
-    assert.equal(
-      calls.at(-1).config.systemPrompt,
-      `${compileTemplatePrompt(ACTION, meeting)}\n\n${instruction}`
-    );
+    endsWithLine(calls.at(-1).config.systemPrompt, compileTemplatePrompt(ACTION, meeting));
 
     const shorten = { id: 2, kind: "action", output: "summary", prompt: "Make it shorter." };
     for (const fromSummary of [false, true]) {
-      run(store, 71 + Number(fromSummary), longMaterial(5), { fromSummary }, shorten);
+      run(store, 71 + Number(fromSummary), longMaterial(5, line), { fromSummary }, shorten);
       await waitFor(() => updates.length === 2 + Number(fromSummary), "the action's save");
-      assert.equal(
+      endsWithLine(
         calls.at(-1).config.systemPrompt,
-        `${compileSummaryActionPrompt(shorten, { fromSummary, ...meeting })}\n\n${instruction}`,
-        `summary action, fromSummary ${fromSummary}`
+        compileSummaryActionPrompt(shorten, { fromSummary, ...meeting })
       );
     }
   });

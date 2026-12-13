@@ -142,39 +142,129 @@ test("translation keeps the UI language's prompt set", async (t) => {
   assert.equal(prompt, EN.translatePrompt.replace("{{targetLanguage}}", "German"));
 });
 
-for (const [language, heading, name, uiLanguage] of [
-  ["cs", /^JAZYK VÝSTUPU: /, "čeština", "en"],
-  ["sk", /^JAZYK VÝSTUPU: /, "slovenčina", "en"],
-  ["en", /^OUTPUT LANGUAGE: /, "English", "de"],
+const CZECH_MEETING =
+  "Dobrý den, vítám vás na poradě k projektu nového e-shopu. Košík a platby kartou jsou hotové, zbývá dodělat registraci zákazníků. Petr říká, že napojení na sklad bude hotové do příští středy.";
+const SLOVAK_MEETING =
+  "Dobrý deň, vítam vás na porade k projektu nového e-shopu. Košík a platby kartou sú hotové, zostáva dokončiť registráciu zákazníkov. Peter hovorí, že napojenie na sklad bude hotové do budúcej stredy.";
+const ENGLISH_MEETING =
+  "Good morning, welcome to the planning meeting for the new online store. The cart and card payments are done, and the warehouse integration is still open. Peter says it will be finished by next Wednesday.";
+
+for (const [label, material, setting, heading, line] of [
+  [
+    "Czech text, Czech setting",
+    CZECH_MEETING,
+    "cs",
+    /^JAZYK VÝSTUPU: /,
+    "Podklady jsou v jazyce: čeština.",
+  ],
+  [
+    "Czech text, auto",
+    CZECH_MEETING,
+    "auto",
+    /^JAZYK VÝSTUPU: /,
+    "Podklady jsou v jazyce: čeština.",
+  ],
+  [
+    "Czech text, English setting",
+    CZECH_MEETING,
+    "en",
+    /^JAZYK VÝSTUPU: /,
+    "Podklady jsou v jazyce: čeština.",
+  ],
+  [
+    "Slovak text, auto",
+    SLOVAK_MEETING,
+    "auto",
+    /^JAZYK VÝSTUPU: /,
+    "Podklady sú v jazyku: slovenčina.",
+  ],
+  [
+    "Slovak text, Czech setting",
+    SLOVAK_MEETING,
+    "cs",
+    /^JAZYK VÝSTUPU: /,
+    "Podklady sú v jazyku: slovenčina.",
+  ],
+  [
+    "English text, Czech setting",
+    ENGLISH_MEETING,
+    "cs",
+    /^OUTPUT LANGUAGE: /,
+    "The material is in English.",
+  ],
+  [
+    "English text, Slovak setting",
+    ENGLISH_MEETING,
+    "sk",
+    /^OUTPUT LANGUAGE: /,
+    "The material is in English.",
+  ],
+  [
+    "English text, auto",
+    ENGLISH_MEETING,
+    "auto",
+    /^OUTPUT LANGUAGE: /,
+    "The material is in English.",
+  ],
 ]) {
   // The store-level check (what the app sends) is in actionProcessingChunked.test.js.
-  test(`the ${language} summary output-language instruction is worded in ${language} and names it`, async () => {
-    const { getSummaryLanguageInstruction } = await load();
-    const instruction = getSummaryLanguageInstruction({ language, uiLanguage });
+  test(`the summary language line follows the material's text: ${label}`, async () => {
+    const { resolveSummaryLanguage } = await load();
+    const { instruction, promptLocale } = resolveSummaryLanguage({
+      material,
+      language: setting,
+      uiLanguage: "de",
+    });
     assert.match(instruction, heading);
-    assert.ok(instruction.includes(name), `${language} names the expected language`);
-    assert.ok(instruction.includes("(- [ ])"), "keeps the checkbox syntax");
-    assert.doesNotMatch(instruction, /\{\{|\n/);
+    assert.ok(instruction.includes(line), `names the material's language: ${instruction}`);
+    assert.equal(
+      promptLocale,
+      heading.source.includes("JAZYK") ? (line.includes("sú") ? "sk" : "cs") : "en"
+    );
+    assert.ok(instruction.includes("- [ ] "), "describes the checkbox line");
+    assert.doesNotMatch(instruction, /\{\{|\n|expected to be|Očekávaný|Očakávaný/);
   });
 }
+
+for (const [setting, heading, expected] of [
+  [
+    "cs",
+    /^JAZYK VÝSTUPU: /,
+    "Očekávaný jazyk: čeština. Pokud jsou podklady zjevně v jiném jazyce, použij ten.",
+  ],
+  [
+    "sk",
+    /^JAZYK VÝSTUPU: /,
+    "Očakávaný jazyk: slovenčina. Ak sú podklady zjavne v inom jazyku, použi ten.",
+  ],
+  ["en", /^OUTPUT LANGUAGE: /, "That language is expected to be English;"],
+]) {
+  test(`text too short to tell: the ${setting} setting names the expected language`, async () => {
+    const { resolveSummaryLanguage } = await load();
+    const { instruction } = resolveSummaryLanguage({ material: "Koupit mléko", language: setting });
+    assert.match(instruction, heading);
+    assert.ok(instruction.includes(expected), instruction);
+  });
+}
+
+test("neither the text nor the setting tells: the line names no language", async () => {
+  const { resolveSummaryLanguage } = await load();
+  const { instruction, promptLocale } = resolveSummaryLanguage({
+    material: "Koupit mléko",
+    language: "auto",
+    uiLanguage: "cs",
+  });
+  // No spoken language: the UI language's wording is not used for a guess either.
+  assert.match(
+    instruction,
+    /^OUTPUT LANGUAGE: Write the whole output, headings included, in the language of the source material/
+  );
+  assert.doesNotMatch(instruction, /expected to be|The material is in/);
+  assert.equal(promptLocale, "en");
+});
 
 test("the screen-context suffix stays on the UI language's set", async (t) => {
   const { appendScreenContextSuffix, useSettingsStore } = await load();
   withSettings(t, useSettingsStore, { preferredLanguage: "cs" });
   assert.equal(appendScreenContextSuffix("BASE", "en"), `BASE${EN.screenContextSuffix}`);
-});
-
-test("under auto-detect the summary instruction names no language and defers to the transcript", async () => {
-  const { getSummaryLanguageInstruction } = await load();
-  const instruction = getSummaryLanguageInstruction({ language: "auto", uiLanguage: "cs" });
-  // No spoken language: the UI language's wording is not used for a guess either.
-  assert.match(
-    instruction,
-    /^OUTPUT LANGUAGE: Write the whole output in the language of the source material/
-  );
-  assert.doesNotMatch(instruction, /expected to be/);
-  assert.equal(
-    getSummaryLanguageInstruction({ language: "auto", detectedLanguage: "cs" }).slice(0, 14),
-    "JAZYK VÝSTUPU:"
-  );
 });

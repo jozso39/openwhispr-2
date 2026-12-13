@@ -6,6 +6,9 @@ const path = require("path");
 const LOCALES_DIR = path.join(__dirname, "..", "src", "locales");
 const BASE_LANG = "en";
 const NAMESPACES = ["translation", "prompts"];
+// Locales with a prompt set and no UI translation (prompts follow the spoken
+// language). Every other locale folder must hold every namespace.
+const PROMPT_ONLY_LOCALES = new Set(readJson(path.join(LOCALES_DIR, "promptOnlyLocales.json")));
 
 function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
@@ -126,6 +129,7 @@ for (const namespace of NAMESPACES) {
 
   for (const lang of languages) {
     if (lang === BASE_LANG) continue;
+    if (namespace !== "prompts" && PROMPT_ONLY_LOCALES.has(lang)) continue;
 
     const file = path.join(LOCALES_DIR, lang, `${namespace}.json`);
     if (!fs.existsSync(file)) {

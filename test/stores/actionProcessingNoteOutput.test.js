@@ -88,9 +88,7 @@ test("AI Summary generates from meeting or personal material with the detailed t
     await import("../../src/helpers/builtinActions.js");
   const { compileTemplatePrompt } = await import("../../src/helpers/templatePrompts.js");
   const { store, calls, updates, vite } = await loadStore(t);
-  const { getSummaryLanguageInstruction } = await vite.ssrLoadModule(
-    "/config/prompts/summaryLanguage.ts"
-  );
+  const { resolveSummaryLanguage } = await vite.ssrLoadModule("/config/prompts/summaryLanguage.ts");
   const builtin = BUILTIN_ACTIONS.find((action) => action.translationKey === GENERATE_NOTES_KEY);
   const action = {
     ...builtin,
@@ -113,7 +111,8 @@ test("AI Summary generates from meeting or personal material with the detailed t
     );
     await waitFor(() => updates.some((update) => update.noteId === noteId), "summary save");
     assert.equal(calls.at(-1).text, input);
-    // The template, then the output-language line (auto-detect: no language named).
+    // The template, then the output-language line (too little text to tell its
+    // language, dictation on auto: no language named).
     assert.equal(
       calls.at(-1).config.systemPrompt,
       compileTemplatePrompt(
@@ -121,7 +120,7 @@ test("AI Summary generates from meeting or personal material with the detailed t
         { isMeetingNote }
       ) +
         "\n\n" +
-        getSummaryLanguageInstruction({ language: "auto" })
+        resolveSummaryLanguage({ material: input, language: "auto" }).instruction
     );
     assert.equal(updates.at(-1).payload.enhancement_template_id, GENERATE_NOTES_KEY);
   }
@@ -215,6 +214,36 @@ test("a truncated summary is still saved rather than discarded", async (t) => {
 
   await waitFor(() => updates.length > 0, "the note to be written");
   assert.notEqual(calls[0].config.requireCompleteOutput, true);
+});
+
+test("checkbox lines a model bent are saved as plain task lines", async (t) => {
+  const { store, updates } = await loadStore(t);
+  globalThis.__processTextResult = [
+    "## Akční body",
+    "*   `- [ ] Opravit chybu v platbách — Jana`",
+    "*   - [ ] Napojit sklad — Petr",
+    "*   [- ] Připravit kampaň — Tomáš",
+  ].join("\n");
+
+  store.runBackgroundAction(
+    9,
+    "some notes",
+    "hash",
+    ACTION,
+    { modelId: "gpt-4.1", isCloudMode: true, isMeetingNote: true },
+    LABELS
+  );
+
+  await waitFor(() => updates.length > 0, "the note to be written");
+  assert.equal(
+    updates[0].payload.enhanced_content,
+    [
+      "## Akční body",
+      "- [ ] Opravit chybu v platbách — Jana",
+      "- [ ] Napojit sklad — Petr",
+      "- [ ] Připravit kampaň — Tomáš",
+    ].join("\n")
+  );
 });
 
 test("a blank result is reported as an error and never saved as the enhanced note", async (t) => {

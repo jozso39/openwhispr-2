@@ -1,46 +1,81 @@
 import type { PromptLocale } from "../../locales/prompts";
 import { formatLanguageList } from "../../utils/languageSupport";
-import { resolvePromptLanguage, type PromptLanguageInput } from "./index";
+import { detectTextLanguage } from "../../utils/textLanguage";
+import { resolvePromptLanguage } from "./index";
+
+interface InstructionSet {
+  instruction: string;
+  /** The material's language, read from its text. */
+  known: string;
+  /** The dictation language, when the text doesn't tell. */
+  expected: string;
+}
 
 // The note templates and actions are English in every locale, so a model left
 // to itself answers a Czech meeting in English. This line closes every summary
-// prompt and says which language to write in. `expected` is added only when the
-// spoken language is known; under auto-detect the transcript alone decides.
-const SUMMARY_LANGUAGE_INSTRUCTIONS: Partial<
-  Record<PromptLocale, { instruction: string; expected: string }>
-> & { en: { instruction: string; expected: string } } = {
+// prompt and says which language to write in. Small local models write the
+// language the line names and follow no "unless the material is in another
+// language" clause, so the line names the language the material's text is in,
+// falls back to the dictation language only when the text doesn't tell, and
+// names none when neither does.
+const SUMMARY_LANGUAGE_INSTRUCTIONS: Partial<Record<PromptLocale, InstructionSet>> & {
+  en: InstructionSet;
+} = {
   en: {
     instruction:
-      "OUTPUT LANGUAGE: Write the whole output in the language of the source material: the transcript, or the notes or the current summary when there is no transcript.{{expected}} Never translate the content into English just because these instructions are in English. Write the section headings these instructions name in the output language too. Keep names, speaker labels, technical terms, the checkbox syntax (- [ ]) and any literal marker these instructions tell you to answer with exactly as they are.",
+      'OUTPUT LANGUAGE: Write the whole output, headings included, in the language of the source material: the transcript, or the notes or the current summary when there is no transcript.{{language}} Never translate the content into English just because these instructions are in English. Translate every section heading these instructions name into that language, the first one too (for example "Summary"). Keep names, speaker labels, technical terms and any literal marker these instructions tell you to answer with exactly as they are. Write each checkbox item on its own line starting with "- [ ] ", with no other bullet before it and no backticks around it.',
+    known: " The material is in {{language}}.",
     expected:
       " That language is expected to be {{language}}; if the material is clearly in another language, use that one.",
   },
   cs: {
     instruction:
-      "JAZYK VÝSTUPU: Celý výstup piš v jazyce podkladů, tedy přepisu, a když přepis chybí, poznámek nebo stávajícího shrnutí.{{expected}} Obsah nikdy nepřekládej do angličtiny jen proto, že jsou předchozí pokyny anglicky. V jazyce výstupu piš i nadpisy sekcí, které pokyny uvádějí. Jména, označení mluvčích, odborné výrazy, zápis zaškrtávacích políček (- [ ]) a doslovné značky, kterými máš podle pokynů odpovědět, ponech přesně tak, jak jsou.",
+      "JAZYK VÝSTUPU: Celý výstup včetně nadpisů piš v jazyce podkladů, tedy přepisu, a když přepis chybí, poznámek nebo stávajícího shrnutí.{{language}} Obsah nikdy nepřekládej do angličtiny jen proto, že jsou předchozí pokyny anglicky. Do tohoto jazyka přelož i všechny nadpisy sekcí, které pokyny uvádějí, včetně prvního (například „Summary“ jako „Shrnutí“). Jména, označení mluvčích, odborné výrazy a doslovné značky, kterými máš podle pokynů odpovědět, ponech přesně tak, jak jsou. Každou položku se zaškrtávacím políčkem piš na samostatný řádek, který začíná „- [ ] “, bez další odrážky před ním a bez zpětných apostrofů kolem.",
+    known: " Podklady jsou v jazyce: {{language}}.",
     expected:
       " Očekávaný jazyk: {{language}}. Pokud jsou podklady zjevně v jiném jazyce, použij ten.",
   },
   sk: {
     instruction:
-      "JAZYK VÝSTUPU: Celý výstup píš v jazyku podkladov, teda prepisu, a keď prepis chýba, poznámok alebo existujúceho zhrnutia.{{expected}} Obsah nikdy neprekladaj do angličtiny len preto, že sú predchádzajúce pokyny po anglicky. V jazyku výstupu píš aj nadpisy sekcií, ktoré pokyny uvádzajú. Mená, označenia hovoriacich, odborné výrazy, zápis zaškrtávacích políčok (- [ ]) a doslovné značky, ktorými máš podľa pokynov odpovedať, ponechaj presne tak, ako sú.",
+      "JAZYK VÝSTUPU: Celý výstup vrátane nadpisov píš v jazyku podkladov, teda prepisu, a keď prepis chýba, poznámok alebo existujúceho zhrnutia.{{language}} Obsah nikdy neprekladaj do angličtiny len preto, že sú predchádzajúce pokyny po anglicky. Do tohto jazyka prelož aj všetky nadpisy sekcií, ktoré pokyny uvádzajú, vrátane prvého (napríklad „Summary“ ako „Zhrnutie“). Mená, označenia hovoriacich, odborné výrazy a doslovné značky, ktorými máš podľa pokynov odpovedať, ponechaj presne tak, ako sú. Každú položku so zaškrtávacím políčkom píš na samostatný riadok, ktorý začína „- [ ] “, bez ďalšej odrážky pred ním a bez spätných apostrofov okolo.",
+    known: " Podklady sú v jazyku: {{language}}.",
     expected: " Očakávaný jazyk: {{language}}. Ak sú podklady zjavne v inom jazyku, použi ten.",
   },
 };
 
+export interface SummaryLanguageInput {
+  /** The text the summary is written from: the transcript, else the notes or the current summary. */
+  material?: string | null;
+  /** The dictation language setting; `undefined` reads it from the store. */
+  language?: string | null;
+  uiLanguage?: string | null;
+}
+
+export interface SummaryLanguage {
+  /** The closing line of the summary prompt. */
+  instruction: string;
+  /** The prompt set the rest of the prompt (its dictionary line) is worded in. */
+  promptLocale: PromptLocale;
+}
+
 /**
- * The closing line of a note or meeting summary prompt: write in the language
- * of the transcript. Worded in the spoken language's prompt set where one has
- * it, in English otherwise, and it names the spoken language when it is known.
+ * Which language a note or meeting summary is written in, and the line that
+ * says so: the language the material's text is in, else the dictation
+ * language, else none (the model is told to follow the material). The line is
+ * worded in that language's prompt set where it has one, in English otherwise.
  */
-export function getSummaryLanguageInstruction(input: PromptLanguageInput = {}): string {
-  const { spokenLanguage, promptLocale } = resolvePromptLanguage(input);
-  const wordedIn = promptLocale in SUMMARY_LANGUAGE_INSTRUCTIONS ? promptLocale : "en";
-  const { instruction, expected } =
-    SUMMARY_LANGUAGE_INSTRUCTIONS[wordedIn] ?? SUMMARY_LANGUAGE_INSTRUCTIONS.en;
-  const language = spokenLanguage ? formatLanguageList([spokenLanguage], wordedIn) : "";
-  return instruction.replace(
-    "{{expected}}",
-    language ? expected.replace("{{language}}", language) : ""
+export function resolveSummaryLanguage(input: SummaryLanguageInput = {}): SummaryLanguage {
+  const fromText = detectTextLanguage(input.material);
+  const { spokenLanguage, promptLocale } = resolvePromptLanguage(
+    fromText
+      ? { language: fromText, uiLanguage: input.uiLanguage }
+      : { language: input.language, uiLanguage: input.uiLanguage }
   );
+  const wordedIn = promptLocale in SUMMARY_LANGUAGE_INSTRUCTIONS ? promptLocale : "en";
+  const set = SUMMARY_LANGUAGE_INSTRUCTIONS[wordedIn] ?? SUMMARY_LANGUAGE_INSTRUCTIONS.en;
+  const language = spokenLanguage ? formatLanguageList([spokenLanguage], wordedIn) : "";
+  const named = language
+    ? (fromText ? set.known : set.expected).replace("{{language}}", language)
+    : "";
+  return { instruction: set.instruction.replace("{{language}}", named), promptLocale };
 }
