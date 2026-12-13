@@ -4,9 +4,10 @@ const path = require("path");
 const { app, safeStorage } = require("electron");
 const debugLogger = require("./debugLogger");
 
-// OpenWispr 2 keeps its own keychain item, so it never reads or replaces the master key
+// JožinWispr keeps its own keychain item, so it never reads or replaces the master key
 // upstream OpenWhispr encrypts its saved keys with. Secrets saved under the old item
-// no longer decrypt; they read as missing and are entered again.
+// no longer decrypt; they read as missing and are entered again. The item keeps the
+// fork's earlier name, "OpenWispr 2", so keys saved before the rename still decrypt.
 const SERVICE = "OpenWispr 2";
 const ACCOUNT = "secrets-master-key";
 const ALGO = "aes-256-gcm";
