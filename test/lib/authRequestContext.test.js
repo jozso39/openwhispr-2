@@ -137,6 +137,40 @@ test("a token replacement before fetch prevents the request from leaving", async
   assert.equal(fetchCalls, 0);
 });
 
+test("with no stored credential the session check answers no session without the network", async (t) => {
+  const auth = await import("../../src/lib/authRequestContext.ts");
+  auth.resetAuthRequestContextForTests();
+  const state = { current: { token: null, generation: 3 } };
+  t.after(installWindow(state));
+  let fetchCalls = 0;
+  const previousFetch = global.fetch;
+  global.fetch = async () => {
+    fetchCalls += 1;
+    return new Response("null");
+  };
+  t.after(() => {
+    global.fetch = previousFetch;
+  });
+
+  const request = await auth.prepareAuthRequest({
+    url: "https://auth.openwhispr.test/api/auth/get-session",
+    headers: new Headers(),
+  });
+  const response = await auth.authContextFetch(request.url, request);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "null");
+  assert.equal(fetchCalls, 0);
+
+  // A stored sign-in still asks the server.
+  state.current = { token: "token-a", generation: 4 };
+  const signedIn = await auth.prepareAuthRequest({
+    url: "https://auth.openwhispr.test/api/auth/get-session",
+    headers: new Headers(),
+  });
+  await auth.authContextFetch(signedIn.url, signedIn);
+  assert.equal(fetchCalls, 1);
+});
+
 test("a token replacement while fetch is in flight discards the old response", async (t) => {
   const auth = await import("../../src/lib/authRequestContext.ts");
   auth.resetAuthRequestContextForTests();
