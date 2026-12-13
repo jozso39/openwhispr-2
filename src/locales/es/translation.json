@@ -786,6 +786,14 @@
         "badge": "Descartada",
         "recording": "Grabación descartada",
         "recordingWithDuration": "Grabación descartada · {{duration}}",
+        "silenceGate": {
+          "badge": "Ignorada",
+          "tooShort": "Demasiado corta para ser voz · {{duration}}",
+          "littleSpeech": "Poca voz: {{speech}} en {{duration}}",
+          "energySilence": "En silencio (comprobación de energía, sin detector de voz) · {{duration}}",
+          "emptyTranscript": "No se transcribió nada: {{speech}} de voz en {{duration}}",
+          "emptyTranscriptNoSpeech": "No se transcribió nada · {{duration}}"
+        },
         "recover": "Recuperar",
         "recovered": "Recuperada"
       },

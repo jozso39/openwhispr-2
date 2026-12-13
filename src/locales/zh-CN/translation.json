@@ -840,6 +840,14 @@
         "badge": "已放弃",
         "recording": "已放弃的录音",
         "recordingWithDuration": "已放弃的录音 · {{duration}}",
+        "silenceGate": {
+          "badge": "已忽略",
+          "tooShort": "太短，不是语音 · {{duration}}",
+          "littleSpeech": "语音很少：{{duration}} 中 {{speech}}",
+          "energySilence": "静音（能量检测，无语音检测器） · {{duration}}",
+          "emptyTranscript": "未转写出内容：{{duration}} 中有 {{speech}} 语音",
+          "emptyTranscriptNoSpeech": "未转写出内容 · {{duration}}"
+        },
         "recover": "恢复",
         "recovered": "已恢复"
       },

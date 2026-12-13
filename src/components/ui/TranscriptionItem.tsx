@@ -28,6 +28,7 @@ import { getCachedPlatform, showInFolderLabelKey } from "../../utils/platform";
 import { formatMmSs } from "../../utils/formatDuration";
 import { describeProviderError } from "../../utils/describeProviderError";
 import { asCloudNetworkError } from "../../helpers/providerHttpErrors.js";
+import { readSilenceGateRecord } from "../../helpers/localSpeechGate.js";
 
 const platform = getCachedPlatform();
 
@@ -52,6 +53,36 @@ interface TranscriptionItemProps {
   onShowAudioInFolder?: (id: number) => void;
   onRetryTranscription?: (id: number, options?: { isRecover?: boolean }) => Promise<void>;
   onOpenSettings?: (section?: string) => void;
+}
+
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
+// "Little speech: 192 ms in 2.1 s" and the like, from the record the silence
+// gate keeps with an ignored dictation (localSpeechGate.js).
+function describeSilenceGateRecord(
+  record: { rule: string; durationMs: number | null; speechMs: number | null },
+  t: (key: string, options?: Record<string, unknown>) => string
+): string | null {
+  if (record.durationMs === null) return null;
+  const duration = seconds(record.durationMs);
+  const speech = record.speechMs === null ? null : `${Math.round(record.speechMs)} ms`;
+  switch (record.rule) {
+    case "too_short":
+      return t("controlPanel.history.discarded.silenceGate.tooShort", { duration });
+    case "too_little_speech":
+      return t("controlPanel.history.discarded.silenceGate.littleSpeech", {
+        speech: speech ?? "0 ms",
+        duration,
+      });
+    case "energy_silence":
+      return t("controlPanel.history.discarded.silenceGate.energySilence", { duration });
+    case "empty_transcript":
+      return speech
+        ? t("controlPanel.history.discarded.silenceGate.emptyTranscript", { speech, duration })
+        : t("controlPanel.history.discarded.silenceGate.emptyTranscriptNoSpeech", { duration });
+    default:
+      return null;
+  }
 }
 
 export default function TranscriptionItem({
@@ -92,6 +123,11 @@ export default function TranscriptionItem({
     item.audio_duration_ms && item.audio_duration_ms > 0
       ? formatMmSs(Math.round(item.audio_duration_ms / 1000))
       : null;
+  // A dictation the silence gate ignored names the rule and what it measured.
+  const silenceGate = isDiscarded
+    ? readSilenceGateRecord(item.error_code, item.error_message)
+    : null;
+  const silenceGateLabel = silenceGate ? describeSilenceGateRecord(silenceGate, t) : null;
   const rawText = item.raw_text;
   const hasAudio = item.has_audio === 1;
   // A failed row keeps the transcript when only a later step failed.
@@ -295,10 +331,12 @@ export default function TranscriptionItem({
         ) : isDiscarded ? (
           <div className="flex items-center gap-2">
             <span className="shrink-0 rounded-sm bg-surface-secondary px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-secondary">
-              {t("controlPanel.history.discarded.badge")}
+              {silenceGateLabel
+                ? t("controlPanel.history.discarded.silenceGate.badge")
+                : t("controlPanel.history.discarded.badge")}
             </span>
             <span className="truncate text-sm text-secondary">
-              {discardedDuration
+              {(silenceGateLabel ?? discardedDuration)
                 ? t("controlPanel.history.discarded.recordingWithDuration", {
                     duration: discardedDuration,
                   })

@@ -491,7 +491,7 @@ test("GPT Live retries a failed commit with the full recording, but trusts compl
         assert.equal(completions[0].text, "Send the release after legal approves.");
       } else {
         assert.deepEqual(batchAudio, []);
-        assert.deepEqual(completions, [{ success: true, text: "" }]);
+        assert.deepEqual(completions, [{ success: true, text: "", ignored: true }]);
       }
     });
   }
@@ -1209,6 +1209,8 @@ test("a no-final stream whose Cloud upload finds no speech keeps the recording q
     ...globalThis.__streamingFinalizationSettings,
     cloudTranscriptionMode: "openwhispr",
     isSignedIn: true,
+    dataRetentionEnabled: true,
+    audioRetentionDays: 30,
   };
   const { manager } = createFinalizingManager(AudioManager);
   manager.recordingStartTime = Date.now() - 5000;
@@ -1217,6 +1219,8 @@ test("a no-final stream whose Cloud upload finds no speech keeps the recording q
   const errors = [];
   const completions = [];
   manager.saveFailedTranscription = (message, code) => saved.push({ message, code });
+  manager.saveDiscardedTranscription = async (_audio, _seconds, _at, { errorMessage }) =>
+    saved.push({ rule: JSON.parse(errorMessage).rule });
   manager.onError = (error) => errors.push(error);
   manager.onTranscriptionComplete = (result) => completions.push(result);
   manager.processWithOpenWhisprCloud = async () => {
@@ -1225,9 +1229,10 @@ test("a no-final stream whose Cloud upload finds no speech keeps the recording q
 
   await manager.stopStreamingRecording();
 
-  assert.deepEqual(saved, [{ message: "No speech detected in audio", code: "NO_SPEECH_DETECTED" }]);
+  // Kept with the ignored dictations, where Recover retries it.
+  assert.deepEqual(saved, [{ rule: "empty_transcript" }]);
   assert.deepEqual(errors, []);
-  assert.deepEqual(completions, [{ success: true, text: "" }]);
+  assert.deepEqual(completions, [{ success: true, text: "", ignored: true }]);
 });
 
 test("a no-final stream whose upload transcribed but failed its selection edit keeps the text", async (t) => {
@@ -2457,7 +2462,7 @@ test("a silent failed-over tap is not uploaded", async (t) => {
 
   assert.deepEqual(uploads, []);
   assert.deepEqual(errors, []);
-  assert.deepEqual(completions, [{ success: true, text: "" }]);
+  assert.deepEqual(completions, [{ success: true, text: "", ignored: true }]);
 });
 
 test("a failed-over selection edit that fails is reported as a selection edit failure", async (t) => {
@@ -2807,25 +2812,27 @@ test("a failed re-transcription is reported and kept for retry, never pasting Or
   assert.deepEqual(usage, []);
 });
 
-test("a re-transcription that returns no text ends empty and keeps the recording", async (t) => {
+test("a re-transcription that returns no text ends quietly and keeps the recording", async (t) => {
   const AudioManager = await loadManagerClass(t);
   const saved = [];
   const { reasonCalls, usage, published, errors } = await stopManagedDictation(AudioManager, {
     final: JA_FINAL,
+    settings: { dataRetentionEnabled: true, audioRetentionDays: 30 },
     upload: async () => ({ text: "" }),
-    overrides: { saveFailedTranscription: (...args) => saved.push(args) },
+    overrides: {
+      saveFailedTranscription: (...args) => saved.push(args),
+      saveDiscardedTranscription: async (_audio, _seconds, _at, { errorMessage }) =>
+        saved.push(JSON.parse(errorMessage).rule),
+    },
   });
-  assert.deepEqual(published, [{ success: true, text: "" }]);
-  assert.deepEqual(
-    saved.map(([, code]) => code),
-    ["NO_SPEECH_DETECTED"]
-  );
+  assert.deepEqual(published, [{ success: true, text: "", ignored: true }]);
+  assert.deepEqual(saved, ["empty_transcript"]);
   assert.deepEqual(errors, []);
   assert.deepEqual(reasonCalls, []);
   assert.deepEqual(usage, []);
 });
 
-test("Cloud finding no speech ends the dictation empty and keeps the recording", async (t) => {
+test("Cloud finding no speech ends the dictation quietly and keeps the recording", async (t) => {
   const AudioManager = await loadManagerClass(t);
   const { dictionaryEchoError } = await import("../../src/utils/dictionaryEchoFilter.js");
   for (const error of [
@@ -2835,20 +2842,29 @@ test("Cloud finding no speech ends the dictation empty and keeps the recording",
     const saved = [];
     const { uploads, reasonCalls, usage, published } = await stopManagedDictation(AudioManager, {
       final: JA_FINAL,
+      settings: { dataRetentionEnabled: true, audioRetentionDays: 30 },
       upload: async () => {
         throw error;
       },
-      overrides: { saveFailedTranscription: (...args) => saved.push(args) },
+      overrides: {
+        saveFailedTranscription: (_message, code) => saved.push(code),
+        saveDiscardedTranscription: async (_audio, _seconds, _at, { errorMessage }) =>
+          saved.push(JSON.parse(errorMessage).rule),
+      },
     });
     assert.equal(uploads.length, 1, error.code);
-    assert.deepEqual(published, [{ success: true, text: "" }], error.code);
+    // Silence ends quietly with the ignored dictations; a dictionary echo keeps
+    // its warning and failed row (#1547).
+    const echo = error.code !== "NO_SPEECH_DETECTED";
+    assert.deepEqual(
+      published,
+      [echo ? { success: true, text: "" } : { success: true, text: "", ignored: true }],
+      error.code
+    );
     // Neither Orukeet's text nor a second metering (an echo was already metered).
     assert.deepEqual(reasonCalls, [], error.code);
     assert.deepEqual(usage, [], error.code);
-    assert.deepEqual(
-      saved.map(([, code]) => code),
-      [error.code]
-    );
+    assert.deepEqual(saved, [echo ? error.code : "empty_transcript"], error.code);
   }
 });
 

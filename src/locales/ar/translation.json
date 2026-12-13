@@ -758,6 +758,14 @@
         "badge": "مستبعد",
         "recording": "تسجيل مستبعد",
         "recordingWithDuration": "تسجيل مستبعد · {{duration}}",
+        "silenceGate": {
+          "badge": "متجاهَل",
+          "tooShort": "أقصر من أن يكون كلامًا · {{duration}}",
+          "littleSpeech": "كلام قليل: {{speech}} من {{duration}}",
+          "energySilence": "صامت (فحص الطاقة، بلا كاشف كلام) · {{duration}}",
+          "emptyTranscript": "لم يُفرَّغ شيء: {{speech}} من الكلام في {{duration}}",
+          "emptyTranscriptNoSpeech": "لم يُفرَّغ شيء · {{duration}}"
+        },
         "recover": "استعادة",
         "recovered": "تمت الاستعادة"
       },

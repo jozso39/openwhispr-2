@@ -840,6 +840,14 @@
         "badge": "Verworfen",
         "recording": "Verworfene Aufnahme",
         "recordingWithDuration": "Verworfene Aufnahme · {{duration}}",
+        "silenceGate": {
+          "badge": "Ignoriert",
+          "tooShort": "Zu kurz für Sprache · {{duration}}",
+          "littleSpeech": "Wenig Sprache: {{speech}} in {{duration}}",
+          "energySilence": "Still (Energieprüfung, ohne Spracherkennung) · {{duration}}",
+          "emptyTranscript": "Nichts transkribiert: {{speech}} Sprache in {{duration}}",
+          "emptyTranscriptNoSpeech": "Nichts transkribiert · {{duration}}"
+        },
         "recover": "Wiederherstellen",
         "recovered": "Wiederhergestellt"
       },

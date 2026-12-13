@@ -840,6 +840,14 @@
         "badge": "已捨棄",
         "recording": "已捨棄的錄音",
         "recordingWithDuration": "已捨棄的錄音 · {{duration}}",
+        "silenceGate": {
+          "badge": "已忽略",
+          "tooShort": "太短，不是語音 · {{duration}}",
+          "littleSpeech": "語音很少：{{duration}} 中 {{speech}}",
+          "energySilence": "靜音（能量檢測，無語音偵測器） · {{duration}}",
+          "emptyTranscript": "未轉寫出內容：{{duration}} 中有 {{speech}} 語音",
+          "emptyTranscriptNoSpeech": "未轉寫出內容 · {{duration}}"
+        },
         "recover": "復原",
         "recovered": "已復原"
       },
