@@ -237,7 +237,7 @@ export function resetOnboardingProgress(storage: OnboardingStorage): void {
 }
 
 /**
- * OpenWispr 2 runs on this computer, so onboarding opens past the account step as
+ * JožinWispr runs on this computer, so onboarding opens past the account step as
  * a guest. The step still shows when the user asks for OpenWhispr Cloud (setup
  * choice's Cloud card or local setup's Use cloud set setupMode "cloud"), comes
  * Back to it, or a device policy requires signing in. A local-only device policy
@@ -246,7 +246,7 @@ export function resetOnboardingProgress(storage: OnboardingStorage): void {
 export const ACCOUNT_STEP_SKIPPED_BY_DEFAULT = true;
 
 /**
- * OpenWispr 2 sets a guest up on this computer: no Cloud / own-key / local choice,
+ * JožinWispr sets a guest up on this computer: no Cloud / own-key / local choice,
  * straight from the hotkey to the local setup step. Set to false to bring the
  * setup choice back for guests; the account route is unchanged either way.
  */

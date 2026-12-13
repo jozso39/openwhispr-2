@@ -29,6 +29,7 @@ function runStartup({ lockAvailable, hidden, extraArgs = [], expectExit = false 
   };
   const mocks = {
     electron: { app },
+    fs: { existsSync: () => false, renameSync() {} },
     path,
     http: {},
     tls: { getCACertificates: () => [] },
@@ -109,6 +110,6 @@ test("Linux CLI control flag forwards silently when running and exits 1 when not
   );
   assert.deepEqual(
     runStartup({ lockAvailable: true, extraArgs: ["--toggle-dictation"], expectExit: true }),
-    [["lock"], ["stderr", "OpenWhispr is not running.\n"], ["exit", 1]]
+    [["lock"], ["stderr", "JožinWispr is not running.\n"], ["exit", 1]]
   );
 });

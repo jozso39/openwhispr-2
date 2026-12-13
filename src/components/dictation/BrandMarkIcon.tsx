@@ -6,23 +6,28 @@ interface BrandMarkIconProps {
 }
 
 /**
- * Circled sound-bars brand mark. Draws in `currentColor` so it follows the
- * neutral foreground treatment of the surface that contains it.
+ * JožinWispr's mark: a háček over a sound wave. Draws in `currentColor` so it
+ * follows the foreground treatment of the surface that contains it. A sizing
+ * class in `className` overrides `size`.
  */
 export function BrandMarkIcon({ size = 24, className }: BrandMarkIconProps) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox="0 0 1024 1024"
       fill="none"
       className={className}
       aria-hidden="true"
     >
-      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" />
-      <rect x="7.75" y="9.5" width="2" height="5" rx="1" fill="currentColor" />
-      <rect x="11" y="7" width="2" height="10" rx="1" fill="currentColor" />
-      <rect x="14.25" y="9.5" width="2" height="5" rx="1" fill="currentColor" />
+      <g stroke="currentColor" strokeWidth="77" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M425 146 L512 211 L599 146" />
+        <path d="M276 593V693" />
+        <path d="M394 519V767" />
+        <path d="M512 407V879" />
+        <path d="M630 519V767" />
+        <path d="M748 593V693" />
+      </g>
     </svg>
   );
 }

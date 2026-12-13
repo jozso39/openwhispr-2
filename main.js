@@ -34,6 +34,7 @@ const {
   net,
   session,
 } = require("electron");
+const fs = require("fs");
 const path = require("path");
 const http = require("http");
 const tls = require("tls");
@@ -55,14 +56,18 @@ try {
 
 const VALID_CHANNELS = new Set(["development", "staging", "production"]);
 const DEFAULT_OAUTH_PROTOCOL_BY_CHANNEL = {
-  development: "openwispr2-dev",
-  staging: "openwispr2-staging",
-  production: "openwispr2",
+  development: "jozinwispr-dev",
+  staging: "jozinwispr-staging",
+  production: "jozinwispr",
 };
-// OpenWispr 2 installs beside OpenWhispr: its own app id, URL scheme and data
+// JožinWispr installs beside OpenWhispr: its own app id, URL scheme and data
 // folders, so neither app opens the other's links or reads the other's data.
-const APP_DISPLAY_NAME = "OpenWispr 2";
-const BASE_WINDOWS_APP_ID = "com.openwispr2.app";
+// The name people see carries the Ž; every identifier and folder stays ASCII.
+const APP_DISPLAY_NAME = "JožinWispr";
+const APP_DATA_DIR_NAME = "JozinWispr";
+// The fork's name before JožinWispr: its data folders move over on first launch.
+const PREVIOUS_APP_DATA_DIR_NAME = "OpenWispr 2";
+const BASE_WINDOWS_APP_ID = "com.jozinwispr.app";
 const DEFAULT_AUTH_BRIDGE_PORT = 5199;
 
 function isElectronBinaryExec() {
@@ -97,12 +102,27 @@ const APP_CHANNEL = resolveAppChannel();
 process.env.OPENWHISPR_CHANNEL = APP_CHANNEL;
 
 function configureChannelUserDataPath() {
-  if (APP_CHANNEL === "production") {
+  const suffix = APP_CHANNEL === "production" ? "" : `-${APP_CHANNEL}`;
+  const appData = app.getPath("appData");
+  const userDataPath = path.join(appData, `${APP_DATA_DIR_NAME}${suffix}`);
+  moveUserDataFromPreviousName(
+    path.join(appData, `${PREVIOUS_APP_DATA_DIR_NAME}${suffix}`),
+    userDataPath
+  );
+  app.setPath("userData", userDataPath);
+}
+
+// Moves the data folder the fork used under its previous name, once: only while the
+// new folder doesn't exist yet, so a profile already in use is never replaced.
+function moveUserDataFromPreviousName(previousPath, userDataPath) {
+  if (fs.existsSync(userDataPath) || !fs.existsSync(previousPath)) {
     return;
   }
-
-  const isolatedPath = path.join(app.getPath("appData"), `${APP_DISPLAY_NAME}-${APP_CHANNEL}`);
-  app.setPath("userData", isolatedPath);
+  try {
+    fs.renameSync(previousPath, userDataPath);
+  } catch (error) {
+    console.error(`Could not move ${previousPath} to ${userDataPath}:`, error.message);
+  }
 }
 
 configureChannelUserDataPath();
@@ -290,7 +310,7 @@ if (!gotSingleInstanceLock) {
   }
   app.exit(0);
 } else if (initialLinuxControl) {
-  process.stderr.write("OpenWhispr is not running.\n");
+  process.stderr.write("JožinWispr is not running.\n");
   app.exit(1);
 }
 
@@ -1250,8 +1270,8 @@ async function confirmAccountSwitch({ currentEmail, incomingEmail }) {
     defaultId: 0,
     cancelId: 0,
     noLink: true,
-    title: "Switch OpenWhispr account?",
-    message: "Replace your current OpenWhispr session?",
+    title: "Switch JožinWispr account?",
+    message: "Replace your current JožinWispr session?",
     detail,
   };
   const { response } = parent
@@ -1492,7 +1512,7 @@ function startAuthBridgeServer() {
 
     if (hasToken || !code || !state) {
       res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Sign-in link not accepted. Start signing in again from OpenWhispr.");
+      res.end("Sign-in link not accepted. Start signing in again from JožinWispr.");
       return;
     }
 
@@ -1510,13 +1530,13 @@ function startAuthBridgeServer() {
 
     if (!result?.accepted) {
       res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Sign-in link not accepted. Start signing in again from OpenWhispr.");
+      res.end("Sign-in link not accepted. Start signing in again from JožinWispr.");
       return;
     }
 
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(
-      "<html><body><h3>OpenWhispr sign-in complete.</h3><p>You can close this tab.</p></body></html>"
+      "<html><body><h3>JožinWispr sign-in complete.</h3><p>You can close this tab.</p></body></html>"
     );
   });
 

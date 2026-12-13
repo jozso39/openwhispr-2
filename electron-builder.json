@@ -1,14 +1,15 @@
 {
-  "appId": "com.openwispr2.app",
+  "appId": "com.jozinwispr.app",
   "afterPack": "scripts/afterPack.js",
   "afterSign": "scripts/afterSign.js",
   "extraMetadata": {
     "windowsTrayIdentity": true
   },
-  "productName": "OpenWispr 2",
+  "productName": "JožinWispr",
+  "artifactName": "JozinWispr-${version}-${os}-${arch}.${ext}",
   "protocols": {
-    "name": "OpenWispr 2 Protocol",
-    "schemes": ["openwispr2"]
+    "name": "JožinWispr Protocol",
+    "schemes": ["jozinwispr"]
   },
   "directories": {
     "output": "dist"
@@ -182,16 +183,17 @@
     "extendInfo": {
       "LSUIElement": false,
       "CFBundleIconName": "openwhispr",
-      "NSMicrophoneUsageDescription": "OpenWispr 2 uses the microphone to capture your voice for transcription.",
-      "NSAudioCaptureUsageDescription": "OpenWispr 2 uses system audio to capture other participants' audio from calls and meetings.",
-      "NSAccessibilityUsageDescription": "OpenWispr 2 needs accessibility permissions to paste transcribed text into other applications.",
-      "NSCalendarsUsageDescription": "OpenWispr 2 reads your calendar to detect upcoming meetings and link meeting notes to events.",
-      "NSCalendarsFullAccessUsageDescription": "OpenWispr 2 reads your calendar to detect upcoming meetings and link meeting notes to events."
+      "NSMicrophoneUsageDescription": "JožinWispr uses the microphone to capture your voice for transcription.",
+      "NSAudioCaptureUsageDescription": "JožinWispr uses system audio to capture other participants' audio from calls and meetings.",
+      "NSAccessibilityUsageDescription": "JožinWispr needs accessibility permissions to paste transcribed text into other applications.",
+      "NSCalendarsUsageDescription": "JožinWispr reads your calendar to detect upcoming meetings and link meeting notes to events.",
+      "NSCalendarsFullAccessUsageDescription": "JožinWispr reads your calendar to detect upcoming meetings and link meeting notes to events."
     }
   },
   "win": {
     "target": ["nsis"],
     "icon": "src/assets/icon.ico",
+    "executableName": "JozinWispr",
     "forceCodeSigning": true,
     "azureSignOptions": {
       "endpoint": "https://eus.codesigning.azure.net/",
@@ -205,7 +207,7 @@
     "target": ["AppImage", "deb", "rpm", "tar.gz"],
     "icon": "src/assets/icon.png",
     "category": "Utility",
-    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}"
+    "artifactName": "JozinWispr-${version}-${os}-${arch}.${ext}"
   },
   "flatpak": {
     "runtime": "org.freedesktop.Platform",
@@ -278,7 +280,7 @@
     "include": "resources/nsis/installer.nsh"
   },
   "dmg": {
-    "title": "OpenWispr 2",
+    "title": "JožinWispr",
     "icon": "src/assets/icon.icns",
     "window": {
       "width": 540,

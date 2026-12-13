@@ -11,7 +11,7 @@ const originalAppImage = process.env.APPIMAGE;
 const modulePath = require.resolve("../../src/updater.js");
 
 // These cover the updater itself, which OpenWispr 2 keeps off unless asked (src/updater.js).
-process.env.OPENWISPR2_ENABLE_AUTO_UPDATE = "1";
+process.env.JOZINWISPR_ENABLE_AUTO_UPDATE = "1";
 const managers = [];
 const flush = () => new Promise(setImmediate);
 const managed = (mode) => ({ success: true, managed: true, policy: { updates: { mode } } });

@@ -295,7 +295,7 @@ export default function SetupChoiceStep({
     <div className="mx-auto mt-4 flex w-full flex-col items-center gap-3">
       {!localAllowed && <LocalModelPolicyNotice scope="transcription" hasSupportedModel={false} />}
       <div className="onboarding-stagger flex items-stretch justify-center gap-3.5">
-        {/* OpenWispr 2 is local first: the local setup leads and is the recommended one. */}
+        {/* JožinWispr is local first: the local setup leads and is the recommended one. */}
         {localAllowed && (
           <SetupCard featured>
             <div

@@ -11,7 +11,7 @@ export interface UpsellInput {
 }
 
 /**
- * OpenWispr 2 works without an account, so a signed-out user is never pitched Pro.
+ * JožinWispr works without an account, so a signed-out user is never pitched Pro.
  * Set to true to bring upstream's signed-out upsell back.
  */
 export const SIGNED_OUT_UPSELL = false;
