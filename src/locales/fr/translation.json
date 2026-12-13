@@ -94,7 +94,7 @@
       "message": "Impossible d'ouvrir le lien dans votre navigateur :\n{{url}}\n\nErreur : {{error}}"
     },
     "loadFailure": {
-      "title": "Échec du chargement d'JožinWispr",
+      "title": "Échec du chargement de JožinWispr",
       "message": "JožinWispr n'a pas pu charger son interface.",
       "detail": {
         "window": "Fenêtre : {{windowName}}",
@@ -134,7 +134,7 @@
       "holdNeedsReleaseKey": "Maintenir pour parler nécessite une touche dont macOS détecte le relâchement : Globe, une touche droite comme Option droite, ou un raccourci avec modificateur. Appuyer fonctionne avec n’importe quelle touche.",
       "holdNeedsRegularKey": "Pour utiliser le mode Maintenir, ajoutez une touche normale au raccourci, par exemple Control+Alt+Space. Votre bureau ne peut pas signaler le maintien de touches de modification seules.",
       "holdNeedsGnomePortal": "Pour utiliser le mode Maintenir, GNOME a besoin de son portail de raccourcis globaux, inclus à partir de GNOME 48. Le mode Appui fonctionne sans lui.",
-      "holdKeyNotRecognized": "Pour utiliser le mode Maintenir, choisissez un autre raccourci : l'écouteur de touches d'JožinWispr ne reconnaît pas une touche de \"{{hotkey}}\". Le mode Appui fonctionne avec lui.",
+      "holdKeyNotRecognized": "Pour utiliser le mode Maintenir, choisissez un autre raccourci : l'écouteur de touches de JožinWispr ne reconnaît pas une touche de \"{{hotkey}}\". Le mode Appui fonctionne avec lui.",
       "registrationFailed": "Impossible d'enregistrer \"{{hotkey}}\". Il est peut-être utilisé par une autre application.",
       "windowsKeyListenerMissing": "\"{{hotkey}}\" nécessite l'écouteur de touches Windows, absent de cette installation. Choisissez un raccourci avec une touche classique.",
       "updateFailedCheckFormat": "Impossible de mettre à jour le raccourci vers \"{{hotkey}}\". Vérifiez que le format est valide.",
@@ -188,8 +188,8 @@
     "close": "Fermer"
   },
   "windows": {
-    "pttUnavailable": "L'écouteur de touches d'JožinWispr n'est pas disponible.",
-    "listenerBlocked": "Windows a bloqué l'écouteur de touches d'JožinWispr, ce que peut faire un antivirus. Jusqu'au redémarrage d'JožinWispr, la dictée utilise \"{{hotkey}}\" en mode Appui, et Maintenir ainsi que les raccourcis composés uniquement de touches de modification sont désactivés."
+    "pttUnavailable": "L'écouteur de touches de JožinWispr n'est pas disponible.",
+    "listenerBlocked": "Windows a bloqué l'écouteur de touches de JožinWispr, ce que peut faire un antivirus. Jusqu'au redémarrage de JožinWispr, la dictée utilise \"{{hotkey}}\" en mode Appui, et Maintenir ainsi que les raccourcis composés uniquement de touches de modification sont désactivés."
   },
   "common": {
     "continue": "Continuer",
@@ -312,7 +312,7 @@
         "titleLineTwo": "première dictée",
         "description": "Appuyez sur {{hotkey}} et parlez. JožinWispr transformera votre voix en texte.",
         "founder": "Bonjour, je suis Gabe, le fondateur. Merci d’essayer JožinWispr !",
-        "prompt": "Cliquez dans le champ ci-dessous, appuyez sur votre raccourci et dites-moi : qu’aimeriez-vous qu’JožinWispr fasse pour vous ?",
+        "prompt": "Cliquez dans le champ ci-dessous, appuyez sur votre raccourci et dites-moi : qu’aimeriez-vous que JožinWispr fasse pour vous ?",
         "placeholder": "Cliquez ici, puis appuyez sur votre raccourci. JožinWispr écrit dans n’importe quel champ de texte."
       },
       "assistantDemo": {
@@ -607,14 +607,14 @@
       "accessibilityTitle": "Accessibilité",
       "accessibilityDescription": "Saisit le texte final directement dans l'application où vous êtes : documents, e-mail, chat.",
       "testAndGrant": "Tester et autoriser",
-      "requiredForApp": "Nécessaire pour le bon fonctionnement d'JožinWispr",
+      "requiredForApp": "Nécessaire pour le bon fonctionnement de JožinWispr",
       "microphoneRequired": "Accès microphone requis",
       "openSystemSettings": "Ouvrir les Réglages Système",
       "systemAudioTitle": "Audio Système",
       "systemAudioDescription": "Permet à l'enregistreur de réunion d'entendre vos interlocuteurs : réunions, cours, podcasts. Activable plus tard dans les Réglages.",
       "optional": "Facultatif",
       "recommended": "Recommandé",
-      "accessibilityTroubleshooting": "Dans Réglages Système → Accessibilité, désactivez le bouton d'JožinWispr puis réactivez-le. Si JožinWispr n'apparaît pas du tout dans la liste, cliquez sur + et ajoutez-le depuis le dossier Applications. Toujours bloqué ? Écrivez à support@openwhispr.com."
+      "accessibilityTroubleshooting": "Dans Réglages Système → Accessibilité, désactivez le bouton de JožinWispr puis réactivez-le. Si JožinWispr n'apparaît pas du tout dans la liste, cliquez sur + et ajoutez-le depuis le dossier Applications. Toujours bloqué ? Écrivez à support@openwhispr.com."
     },
     "transcription": {
       "title": "Configuration de la transcription",
@@ -769,7 +769,7 @@
     },
     "accessibilityMissing": {
       "title": "Autorisations d'accessibilité nécessaires",
-      "description": "Nous avons détecté qu'JožinWispr a besoin des autorisations d'accessibilité pour fonctionner correctement. Veuillez les activer ci-dessous."
+      "description": "Nous avons détecté que JožinWispr a besoin des autorisations d'accessibilité pour fonctionner correctement. Veuillez les activer ci-dessous."
     },
     "billing": {
       "pastDueTitle": "Nous n'avons pas pu traiter votre paiement",
@@ -986,7 +986,7 @@
           "modelNotFound": "AWS Bedrock n’a pas trouvé le modèle sélectionné dans la région {{region}}. Vérifiez l’ID du modèle et sa disponibilité dans cette région.",
           "configurationRejected": "AWS Bedrock a refusé la configuration du modèle pour la région {{region}}. Vérifiez l’ID du modèle, le profil d’inférence et la région.",
           "notConfigured": "AWS Bedrock n’est pas configuré correctement. Vérifiez la région et les identifiants AWS.",
-          "serviceUnavailable": "AWS Bedrock est temporairement indisponible en raison d’une forte demande. Il s’agit d’un problème du service AWS, et non d’une panne d’JožinWispr. Réessayez dans quelques minutes.",
+          "serviceUnavailable": "AWS Bedrock est temporairement indisponible en raison d’une forte demande. Il s’agit d’un problème du service AWS, et non d’une panne de JožinWispr. Réessayez dans quelques minutes.",
           "throttled": "AWS Bedrock limite temporairement les requêtes car il en reçoit trop. Patientez un instant et réessayez. Si le problème persiste, demandez à votre administrateur AWS de vérifier l’utilisation et les quotas Bedrock.",
           "timeout": "AWS Bedrock n’a pas répondu à temps. Réessayez. Si le problème persiste, vérifiez votre connexion Internet et l’état du service AWS Bedrock.",
           "network": "AWS Bedrock est inaccessible. Vérifiez votre connexion Internet et réessayez.",
@@ -1166,7 +1166,7 @@
         "managedRouteInvalid": "La transcription gérée n'a pas pu démarrer en raison d'une incohérence de configuration. Réessayez ou contactez votre administrateur.",
         "managedAuthRejected": "Les identifiants de transcription gérée de votre organisation ont été refusés. Contactez votre administrateur.",
         "managedRequestRejected": "Le service de transcription de votre organisation a refusé cet audio (HTTP {{status}}). Réessayez ou contactez votre administrateur.",
-        "managedResponseMalformed": "Le service de transcription de votre organisation a envoyé une réponse qu'JožinWispr n'a pas pu lire. Réessayez ou contactez votre administrateur.",
+        "managedResponseMalformed": "Le service de transcription de votre organisation a envoyé une réponse que JožinWispr n'a pas pu lire. Réessayez ou contactez votre administrateur.",
         "managedChunkTooLarge": "Cet audio n'a pas pu être découpé en parties assez petites pour le service de transcription de votre organisation. Contactez votre administrateur.",
         "streamingOnlyProvider": "Ce fournisseur ne prend en charge que la transcription en direct. Choisissez un autre fournisseur pour les imports de fichiers et les nouvelles tentatives.",
         "providerKeyMissing": "Aucune clé API n'est définie pour votre fournisseur de transcription. Ajoutez-la dans Réglages → Reconnaissance vocale.",
@@ -1226,7 +1226,7 @@
       "pasteFailed": {
         "title": "Collage automatique impossible"
       },
-      "interruptedRecordingRecovered": "Récupérée après la fermeture d'JožinWispr avant la fin de cette dictée.",
+      "interruptedRecordingRecovered": "Récupérée après la fermeture de JožinWispr avant la fin de cette dictée.",
       "waylandClipboard": {
         "title": "Transcription non collée",
         "wlCopyMissing": "Sur ce bureau, les applications Wayland ne peuvent lire le texte collé que via wl-copy. Installez wl-clipboard pour coller vos dictées.",
@@ -1434,12 +1434,12 @@
       "continueWithApple": "Continuer avec Apple",
       "continueWithGoogle": "Continuer avec Google",
       "continueWithMicrosoft": "Continuer avec Microsoft",
-      "protocolUnavailable": "Connexion par navigateur indisponible — réenregistrez le protocole openwhispr:// dans les paramètres Applications par défaut du système."
+      "protocolUnavailable": "Connexion par navigateur indisponible — réenregistrez le protocole jozinwispr:// dans les paramètres Applications par défaut du système."
     },
     "welcomeSubtitle": "Le pouvoir de votre voix. À vos conditions.",
     "welcomeTitle": "Bienvenue sur JožinWispr",
     "sessionExpired": "Session expirée. Veuillez relancer le processus d'inscription.",
-    "unconfirmedSession": "Nous n'avons pas pu confirmer votre connexion, donc rien n'a été modifié. Réessayez dès qu'JožinWispr pourra joindre ses serveurs."
+    "unconfirmedSession": "Nous n'avons pas pu confirmer votre connexion, donc rien n'a été modifié. Réessayez dès que JožinWispr pourra joindre ses serveurs."
   },
   "calendar": {
     "title": "Google Agenda",
@@ -2607,7 +2607,7 @@
       "offline": "Hors ligne",
       "offlineAccount": {
         "title": "Affichage de votre dernière connexion",
-        "description": "La synchronisation et les modifications du compte sont en pause jusqu'à ce qu'JožinWispr puisse joindre ses serveurs."
+        "description": "La synchronisation et les modifications du compte sont en pause jusqu'à ce que JožinWispr puisse joindre ses serveurs."
       },
       "planLabels": {
         "free": "Gratuit",
@@ -2868,7 +2868,7 @@
       "appearance": {
         "auto": "Auto",
         "dark": "Sombre",
-        "description": "Contrôlez l'apparence d'JožinWispr",
+        "description": "Contrôlez l'apparence de JožinWispr",
         "light": "Clair",
         "theme": "Thème",
         "themeDescription": "Choisissez clair, sombre ou suivre le système",
@@ -2903,7 +2903,7 @@
         "hyprlandUnbindDescription": "Sous Hyprland, JožinWispr réserve le raccourci sélectionné. Tout raccourci Hyprland existant utilisant la même combinaison de touches sera supprimé quand JožinWispr enregistrera son raccourci.",
         "waylandXWaylandOnlyTitle": "Les applications Wayland nécessitent un raccourci du compositeur ou un accès aux entrées",
         "waylandXWaylandOnlyDescription": "Sur ce bureau Wayland, JožinWispr ne détecte les raccourcis que lorsqu'une fenêtre XWayland a le focus. Associez cette commande dans la configuration de votre compositeur pour dicter partout :",
-        "waylandInputGroupOption": "Ou accordez l'accès aux périphériques d'entrée clavier pour que les raccourcis Appuyer et Maintenir d'JožinWispr fonctionnent directement (déconnectez-vous puis reconnectez-vous ensuite) :"
+        "waylandInputGroupOption": "Ou accordez l'accès aux périphériques d'entrée clavier pour que les raccourcis Appuyer et Maintenir de JožinWispr fonctionnent directement (déconnectez-vous puis reconnectez-vous ensuite) :"
       },
       "meetingHotkey": {
         "title": "Raccourci mode réunion",
@@ -2929,7 +2929,7 @@
       },
       "notifications": {
         "title": "Notifications",
-        "description": "Choisissez les notifications qu'JožinWispr peut afficher",
+        "description": "Choisissez les notifications que JožinWispr peut afficher",
         "disableAll": "Désactiver toutes les notifications",
         "disableAllDescription": "Tout couper sauf les messages d'erreur",
         "meetingDetection": "Détection de réunion",
@@ -2951,7 +2951,7 @@
         "launchAtLogin": "Lancer au démarrage",
         "launchAtLoginDescription": "Lancer JožinWispr en arrière-plan à l'ouverture de session",
         "title": "Démarrage",
-        "description": "Contrôlez le comportement d'JožinWispr au lancement",
+        "description": "Contrôlez le comportement de JožinWispr au lancement",
         "startMinimized": "Démarrer réduit",
         "startMinimizedDescription": "Lancer sans afficher la fenêtre du panneau de contrôle",
         "needsApproval": {
@@ -3107,7 +3107,7 @@
     "permissions": {
       "accessibilityDescription": "Requis pour que le collage automatique fonctionne après la transcription",
       "accessibilityTitle": "Accessibilité",
-      "description": "Testez et gérez les permissions système requises pour le bon fonctionnement d'JožinWispr",
+      "description": "Testez et gérez les permissions système requises pour le bon fonctionnement de JožinWispr",
       "microphoneDescription": "Capture votre voix pour la dictée et la transcription",
       "microphoneTitle": "Microphone",
       "resetAccessibility": {
@@ -3143,7 +3143,7 @@
       "usageAnalytics": "Analyse d'utilisation",
       "usageAnalyticsDescription": "Aidez-nous à améliorer JožinWispr en partageant des métriques de performance anonymes. Nous n'envoyons jamais le contenu de vos transcriptions — uniquement des données de performance et d'erreurs.",
       "modelListUpdates": "Mises à jour de la liste des modèles",
-      "modelListUpdatesDescription": "Consulte toutes les 15 minutes la liste publique des modèles d'JožinWispr sur GitHub pour repérer les modèles nouveaux et retirés. Les changements prennent pleinement effet après un redémarrage.",
+      "modelListUpdatesDescription": "Consulte toutes les 15 minutes la liste publique des modèles de JožinWispr sur GitHub pour repérer les modèles nouveaux et retirés. Les changements prennent pleinement effet après un redémarrage.",
       "audioRetention": "Conservation de l'audio",
       "audioRetentionDescription": "Stocke l'audio des dictées et des réunions localement pour la retranscription et le téléchargement. Les fichiers audio de cet appareil sont automatiquement supprimés après la période de conservation, quel que soit le compte qui les a enregistrés. Supprimer une note supprime ses enregistrements.",
       "audioRetentionDisabled": "Désactivé",
@@ -3793,7 +3793,7 @@
         "nemotron_3_5_asr_streaming_0_6b": "ASR multilingue en streaming de NVIDIA Nemotron avec détection automatique de langue (15 langues)",
         "orukeet": "Parakeet affiné pour la reconnaissance vocale multilingue",
         "parakeet_tdt_110m_en": "ASR anglais léger avec ponctuation pour les machines modestes",
-        "ribbon_1": "Le modèle vocal rapide d'JožinWispr en 25 langues, entraîné pour la dictée et le code dicté"
+        "ribbon_1": "Le modèle vocal rapide de JožinWispr en 25 langues, entraîné pour la dictée et le code dicté"
       },
       "diarization": {
         "segmentation": "Détection des limites de parole pour l'identification des intervenants",
@@ -3989,9 +3989,9 @@
         "mistral_ministral_3_8b_instruct_2512_q4_k_m": "Modèle rapide sans phase de réflexion pour le nettoyage et les outils",
         "mistral_ministral_3_3b_instruct_2512_q4_k_m": "Petit et rapide pour nettoyer la dictée",
         "gemma_gemma_4_12b_it_qat_q4_0": "Build QAT officiel de Google, idéal pour les machines de 16 Go",
-        "openwhispr_text_edit_0_8b_v1_q8_0": "Le modèle de nettoyage le plus rapide d'JožinWispr, entraîné pour la dictée",
-        "openwhispr_text_edit_2b_v1_q4_k_m": "Le modèle de nettoyage équilibré d'JožinWispr, entraîné pour la dictée",
-        "openwhispr_text_edit_4b_v1_q4_k_m": "Le modèle de nettoyage le plus précis d'JožinWispr, entraîné pour la dictée"
+        "openwhispr_text_edit_0_8b_v1_q8_0": "Le modèle de nettoyage le plus rapide de JožinWispr, entraîné pour la dictée",
+        "openwhispr_text_edit_2b_v1_q4_k_m": "Le modèle de nettoyage équilibré de JožinWispr, entraîné pour la dictée",
+        "openwhispr_text_edit_4b_v1_q4_k_m": "Le modèle de nettoyage le plus précis de JožinWispr, entraîné pour la dictée"
       }
     },
     "errors": {
@@ -5079,7 +5079,7 @@
       "systemAudioSilent": {
         "title": "Aucun son de réunion détecté pour le moment",
         "description": "Seul votre microphone a capté du son jusqu'à présent. Vous êtes en visioconférence ? Vérifiez que le son de la réunion est diffusé sur cet ordinateur et qu'il n'est pas coupé. Vous enregistrez en présentiel ? Vous pouvez ignorer ce message : votre microphone capte la salle.",
-        "descriptionMac": "Seul votre micro a capté du son jusqu'ici. En visioconférence ? Vérifiez que l'audio de la réunion est lu sur cet ordinateur et qu'JožinWispr est activé dans Réglages Système → Confidentialité et sécurité → Enregistrement de l'écran et de l'audio système. Enregistrement en présentiel ? Vous pouvez ignorer ce message.",
+        "descriptionMac": "Seul votre micro a capté du son jusqu'ici. En visioconférence ? Vérifiez que l'audio de la réunion est lu sur cet ordinateur et que JožinWispr est activé dans Réglages Système → Confidentialité et sécurité → Enregistrement de l'écran et de l'audio système. Enregistrement en présentiel ? Vous pouvez ignorer ce message.",
         "openSettings": "Ouvrir Réglages Système"
       },
       "audioRestarted": {
@@ -5090,7 +5090,7 @@
         "title": "L'audio de la réunion n'est plus enregistré",
         "description": "L'enregistreur audio s'arrête sans cesse : la suite de cette réunion n'aura pas d'enregistrement. L'audio déjà enregistré est conservé et la transcription en direct continue."
       },
-      "recordingCopyFailed": "La note de cet enregistrement a été supprimée et une nouvelle note n'a pas pu être créée, donc la transcription ne sera pas enregistrée. L'audio déjà enregistré reste sur cet appareil jusqu'au redémarrage d'JožinWispr.",
+      "recordingCopyFailed": "La note de cet enregistrement a été supprimée et une nouvelle note n'a pas pu être créée, donc la transcription ne sera pas enregistrée. L'audio déjà enregistré reste sur cet appareil jusqu'au redémarrage de JožinWispr.",
       "micInput2": {
         "title": "Votre microphone est peut-être sur l’entrée 2",
         "description": "L’entrée 1 est silencieuse alors que l’entrée 2 capte de la voix. Passer l’enregistrement de notes sur l’entrée 2 ?",
@@ -5787,7 +5787,7 @@
         "tab": "Idée",
         "title": "Proposer une idée",
         "description": "Qu'est-ce qui rendrait JožinWispr plus utile ? Dites-nous à quoi vous l'utiliseriez.",
-        "placeholder": "Ce que vous aimeriez qu'JožinWispr fasse et en quoi cela vous aiderait",
+        "placeholder": "Ce que vous aimeriez que JožinWispr fasse et en quoi cela vous aiderait",
         "send": "Envoyer l'idée",
         "sentTitle": "Merci, votre idée nous est bien parvenue."
       },
@@ -5873,7 +5873,7 @@
     "reasoningActivationFailedDescription": "JožinWispr est passé au traitement par CPU.",
     "retryActivation": "Réessayer l'accélération GPU",
     "redownloadNeeded": "Le pack GPU doit être retéléchargé",
-    "redownloadNeededDescription": "Cette version d'JožinWispr ne peut pas utiliser votre pack GPU installé. Retéléchargez-le pour réactiver l'accélération GPU.",
+    "redownloadNeededDescription": "Cette version de JožinWispr ne peut pas utiliser votre pack GPU installé. Retéléchargez-le pour réactiver l'accélération GPU.",
     "redownloadButton": "Retélécharger le pack GPU",
     "downloadFailed": "Impossible de télécharger le pack GPU.",
     "removeFailed": "Impossible de supprimer tous les fichiers {{backend}} : l'accélération {{backend}} est donc désactivée. Pour libérer l'espace, quittez JožinWispr et supprimez ce dossier :",
@@ -5946,7 +5946,7 @@
       "visionModelDescription": "Envoie les commandes incluant une capture vers un autre modèle capable de vision.",
       "permissionTitle": "Enregistrement de l'écran",
       "permissionDescription": "macOS exige l'autorisation d'enregistrement de l'écran pour capturer votre écran.",
-      "relaunchHint": "L'enregistrement d'écran a été autorisé pendant qu'JožinWispr était en cours d'exécution. Quittez et rouvrez JožinWispr pour commencer à capturer des captures d'écran."
+      "relaunchHint": "L'enregistrement d'écran a été autorisé pendant que JožinWispr était en cours d'exécution. Quittez et rouvrez JožinWispr pour commencer à capturer des captures d'écran."
     },
     "prompt": {
       "title": "Invite de l'assistant",
@@ -6375,7 +6375,7 @@
       "local": {
         "label": "Local",
         "freeBadge": "Gratuit",
-        "description": "Lisez vos notes locales directement. Aucun compte ni clé API — fonctionne tant qu'JožinWispr est ouvert."
+        "description": "Lisez vos notes locales directement. Aucun compte ni clé API — fonctionne tant que JožinWispr est ouvert."
       },
       "cloud": {
         "label": "Cloud",
@@ -6751,7 +6751,7 @@
       "connectedAs_unknown": "Connecté en tant que {{account}}",
       "needsReconnect": "GitHub doit être reconnecté.",
       "reviewOnGithub": "Vérifier sur GitHub",
-      "disconnectedHint": "Déconnecté de cet ordinateur. GitHub conserve l'autorisation d'JožinWispr jusqu'à ce que vous la retiriez sur GitHub.",
+      "disconnectedHint": "Déconnecté de cet ordinateur. GitHub conserve l'autorisation de JožinWispr jusqu'à ce que vous la retiriez sur GitHub.",
       "errors": {
         "connect_failed": "Impossible de connecter GitHub. Réessayez.",
         "disconnect_failed": "Impossible de déconnecter GitHub. Réessayez.",
@@ -7281,7 +7281,7 @@
       "reservedWord": "Les noms contenant « claude » ou « anthropic » ne peuvent pas être importés dans Claude",
       "longBody": "Les instructions dépassent 500 lignes, ce qui peut ralentir l'assistant",
       "longDescription": "La description dépasse 300 caractères ; les plus courtes sont choisies de façon plus fiable",
-      "unknownKeys": "Il y a en haut des informations supplémentaires qu'JožinWispr conserve sans les utiliser"
+      "unknownKeys": "Il y a en haut des informations supplémentaires que JožinWispr conserve sans les utiliser"
     },
     "recommended": {
       "action-items-to-linear": {
@@ -7781,7 +7781,7 @@
         "timeout": "Le fournisseur audio n’a pas répondu à temps. Vérifiez votre réseau ou votre VPN.",
         "credentialMissing": "Un identifiant requis pour cette connexion n’est pas provisionné sur cet appareil.",
         "configChanged": "Votre organisation a modifié cette configuration audio. Rouvrez la configuration et réessayez.",
-        "protocolFailed": "Le fournisseur audio a répondu dans un format qu’JožinWispr ne prend pas en charge. Vérifiez le déploiement et le protocole.",
+        "protocolFailed": "Le fournisseur audio a répondu dans un format que JožinWispr ne prend pas en charge. Vérifiez le déploiement et le protocole.",
         "networkFailed": "Le fournisseur audio est injoignable. Vérifiez votre réseau, votre VPN et le DNS.",
         "secureStorageUnavailable": "Cet appareil n’a pas de stockage sécurisé des identifiants. Sous Linux, installez et déverrouillez un trousseau (comme GNOME Keyring ou KWallet), puis réessayez."
       },

@@ -1948,7 +1948,7 @@
       "continueWithApple": "المتابعة باستخدام Apple",
       "continueWithGoogle": "المتابعة باستخدام Google",
       "continueWithMicrosoft": "المتابعة باستخدام Microsoft",
-      "protocolUnavailable": "تسجيل الدخول عبر المتصفح غير متوفر — أعد تسجيل بروتوكول openwhispr:// في إعدادات التطبيقات الافتراضية بنظامك."
+      "protocolUnavailable": "تسجيل الدخول عبر المتصفح غير متوفر — أعد تسجيل بروتوكول jozinwispr:// في إعدادات التطبيقات الافتراضية بنظامك."
     },
     "welcomeSubtitle": "قوة صوتك. بشروطك.",
     "welcomeTitle": "مرحبًا بك في JožinWispr",
