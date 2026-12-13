@@ -319,21 +319,31 @@ test("a language known from elsewhere replaces reading the text", async () => {
   assert.ok(unsure.instruction.includes("Očekávaný jazyk: čeština."));
 });
 
-test("only a language read from the material gets a translated example heading", async () => {
+test("the translated example heading is given whether the text or the setting names the language", async () => {
   const { resolveSummaryLanguage } = await load();
+  // Without the example, the local model kept the English headings over short
+  // Czech and Slovak notes the text alone could not place.
   const known = resolveSummaryLanguage({ material: CZECH_MEETING, language: "sk" }).instruction;
   assert.ok(known.includes("„Summary“ jako „Shrnutí“"), known);
-  // From the setting the material may overrule it, so the example names no
-  // translation that could pull the headings away from the material's language.
   const expected = resolveSummaryLanguage({ material: "Koupit mléko", language: "cs" }).instruction;
-  assert.ok(expected.includes("včetně prvního (například „Summary“)."), expected);
-  assert.doesNotMatch(expected, /Shrnutí/);
+  assert.ok(expected.includes("Očekávaný jazyk: čeština."), expected);
+  assert.ok(expected.includes("„Summary“ jako „Shrnutí“"), expected);
   const expectedSk = resolveSummaryLanguage({
     material: "Kúpiť mlieko",
     language: "sk",
   }).instruction;
-  assert.ok(expectedSk.includes("vrátane prvého (napríklad „Summary“)."), expectedSk);
-  assert.doesNotMatch(expectedSk, /Zhrnutie/);
+  assert.ok(expectedSk.includes("„Summary“ ako „Zhrnutie“"), expectedSk);
+});
+
+test("material in another language is told that no English heading may stay", async () => {
+  const { resolveSummaryLanguage } = await load();
+  const { instruction } = resolveSummaryLanguage({ material: POLISH_MEETING, language: "cs" });
+  assert.ok(
+    instruction.includes("The material is not in English, so no English heading may stay"),
+    instruction
+  );
+  const english = resolveSummaryLanguage({ material: ENGLISH_MEETING, language: "cs" }).instruction;
+  assert.doesNotMatch(english, /not in English/);
 });
 
 test("the screen-context suffix stays on the UI language's set", async (t) => {

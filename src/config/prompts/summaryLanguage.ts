@@ -9,10 +9,10 @@ interface InstructionSet {
   known: string;
   /** The dictation language, when the material doesn't tell. */
   expected: string;
-  /** How the first heading is translated, when the material's language is known. */
-  knownHeading: string;
-  /** The same, worded without a translation that could pull the model off the material's language. */
-  expectedHeading: string;
+  /** The material is in a language without a prompt set: not English, but not named either. */
+  other?: string;
+  /** An example of the first heading translated. */
+  heading: string;
 }
 
 // The note templates and actions are English in every locale, so a model left
@@ -31,8 +31,9 @@ const SUMMARY_LANGUAGE_INSTRUCTIONS: Partial<Record<PromptLocale, InstructionSet
     known: " The material is in {{language}}.",
     expected:
       " That language is expected to be {{language}}; if the material is clearly in another language, use that one.",
-    knownHeading: ' (for example "Summary")',
-    expectedHeading: ' (for example "Summary")',
+    other:
+      ' The material is not in English, so no English heading may stay: translate "Summary" and every other heading into the language of the material.',
+    heading: ' (for example "Summary")',
   },
   cs: {
     instruction:
@@ -40,16 +41,14 @@ const SUMMARY_LANGUAGE_INSTRUCTIONS: Partial<Record<PromptLocale, InstructionSet
     known: " Podklady jsou v jazyce: {{language}}.",
     expected:
       " Očekávaný jazyk: {{language}}. Pokud jsou podklady zjevně v jiném jazyce, použij ten.",
-    knownHeading: " (například „Summary“ jako „Shrnutí“)",
-    expectedHeading: " (například „Summary“)",
+    heading: " (například „Summary“ jako „Shrnutí“)",
   },
   sk: {
     instruction:
       "JAZYK VÝSTUPU: Celý výstup vrátane nadpisov píš v jazyku podkladov, teda prepisu, a keď prepis chýba, poznámok alebo existujúceho zhrnutia.{{language}} Obsah nikdy neprekladaj do angličtiny len preto, že sú predchádzajúce pokyny po anglicky. Do tohto jazyka prelož aj všetky nadpisy sekcií, ktoré pokyny uvádzajú, vrátane prvého{{heading}}. Mená, označenia hovoriacich, odborné výrazy a doslovné značky, ktorými máš podľa pokynov odpovedať, ponechaj presne tak, ako sú. Každú položku so zaškrtávacím políčkom píš na samostatný riadok, ktorý začína „- [ ] “, bez ďalšej odrážky pred ním a bez spätných apostrofov okolo.",
     known: " Podklady sú v jazyku: {{language}}.",
     expected: " Očakávaný jazyk: {{language}}. Ak sú podklady zjavne v inom jazyku, použi ten.",
-    knownHeading: " (napríklad „Summary“ ako „Zhrnutie“)",
-    expectedHeading: " (napríklad „Summary“)",
+    heading: " (napríklad „Summary“ ako „Zhrnutie“)",
   },
 };
 
@@ -108,9 +107,11 @@ export function resolveSummaryLanguage(input: SummaryLanguageInput = {}): Summar
   const language = spokenLanguage ? formatLanguageList([spokenLanguage], wordedIn) : "";
   const named = language
     ? (known ? set.known : set.expected).replace("{{language}}", language)
-    : "";
+    : found === "other"
+      ? (set.other ?? "")
+      : "";
   const instruction = set.instruction
     .replace("{{language}}", named)
-    .replace("{{heading}}", known && language ? set.knownHeading : set.expectedHeading);
+    .replace("{{heading}}", set.heading);
   return { instruction, promptLocale };
 }
