@@ -96,10 +96,12 @@ export function LiveTranscriptPanel({
         onMouseLeave={() => onHoldChange?.(false)}
       >
         {notice && (
+          // The voice pill docks over the footer's left corner (physical left in
+          // every locale), so the notice starts clear of it.
           <p
             role="status"
             title={notice}
-            className="min-w-0 truncate ps-1 text-[13px] leading-snug text-secondary"
+            className="min-w-0 truncate pl-15 text-[13px] leading-snug text-secondary"
           >
             {notice}
           </p>
