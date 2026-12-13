@@ -27,6 +27,16 @@ for (const [label, line, expected] of [
     "*   `- [ ] Doplniť napojenie na sklad — Peter` (do budúcej stredy)",
     "- [ ] Doplniť napojenie na sklad — Peter (do budúcej stredy)",
   ],
+  [
+    "the item wrapped in square brackets",
+    "*   [- [ ] Poslat podklady pro loga do pondělí — Pavel]",
+    "- [ ] Poslat podklady pro loga do pondělí — Pavel",
+  ],
+  [
+    "the item wrapped as a link",
+    "*   [- [ ] Potvrdit řečníky — Lucie](https://example.com)",
+    "- [ ] Potvrdit řečníky — Lucie",
+  ],
   ["a done item under a second bullet", "- * [x] Hotovo — Petr", "- [x] Hotovo — Petr"],
   ["an indented item", "  *   - [ ] Sub-task", "  - [ ] Sub-task"],
 ]) {

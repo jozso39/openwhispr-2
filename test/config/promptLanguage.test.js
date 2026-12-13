@@ -263,6 +263,79 @@ test("neither the text nor the setting tells: the line names no language", async
   assert.equal(promptLocale, "en");
 });
 
+const ENGLISH_NOTE_WITH_CZECH_NAMES =
+  "Kickoff with the Brno team\nPresent: Jiří Dvořák, Kateřina Šťastná, Ondřej Kůrka, Věra Šimůnková\n- Jiří: pricing for the third quarter\n- Kateřina: hiring plan, two people by June\n- Ondřej: office move, waiting for the lease";
+const POLISH_MEETING =
+  "Dzień dobry, zaczynamy spotkanie. Nie mamy jeszcze odpowiedzi od klienta, ale już wiemy, że budżet jest za mały. Kasia przygotuje nową ofertę do piątku, a ja zadzwonię do dostawcy.";
+
+for (const setting of ["en", "auto", "cs", "sk"]) {
+  test(`an English note naming Czech people is English under the ${setting} setting`, async () => {
+    const { resolveSummaryLanguage } = await load();
+    const { instruction, promptLocale } = resolveSummaryLanguage({
+      material: ENGLISH_NOTE_WITH_CZECH_NAMES,
+      language: setting,
+    });
+    assert.ok(instruction.includes("The material is in English."), instruction);
+    assert.equal(promptLocale, "en");
+  });
+}
+
+for (const setting of ["cs", "sk", "en", "auto"]) {
+  test(`Polish material names no language under the ${setting} setting`, async () => {
+    const { resolveSummaryLanguage } = await load();
+    const { instruction, promptLocale } = resolveSummaryLanguage({
+      material: POLISH_MEETING,
+      language: setting,
+    });
+    assert.match(instruction, /^OUTPUT LANGUAGE: .*in the language of the source material/);
+    assert.doesNotMatch(instruction, /The material is in|expected to be|čeština|slovenčina/);
+    assert.equal(promptLocale, "en");
+  });
+}
+
+test("a language known from elsewhere replaces reading the text", async () => {
+  const { resolveSummaryLanguage } = await load();
+  // An audio detector's answer wins over the text, whatever the text says.
+  const fromAudio = resolveSummaryLanguage({
+    material: ENGLISH_MEETING,
+    detected: "sk",
+    language: "en",
+  });
+  assert.ok(fromAudio.instruction.includes("Podklady sú v jazyku: slovenčina."));
+  assert.equal(fromAudio.promptLocale, "sk");
+  // A language without a prompt set is "other": no language is named.
+  const polish = resolveSummaryLanguage({
+    material: CZECH_MEETING,
+    detected: "pl",
+    language: "cs",
+  });
+  assert.doesNotMatch(polish.instruction, /The material is in|Podklady|Očekávaný/);
+  // null means "not sure": the setting decides, as when the text doesn't tell.
+  const unsure = resolveSummaryLanguage({
+    material: ENGLISH_MEETING,
+    detected: null,
+    language: "cs",
+  });
+  assert.ok(unsure.instruction.includes("Očekávaný jazyk: čeština."));
+});
+
+test("only a language read from the material gets a translated example heading", async () => {
+  const { resolveSummaryLanguage } = await load();
+  const known = resolveSummaryLanguage({ material: CZECH_MEETING, language: "sk" }).instruction;
+  assert.ok(known.includes("„Summary“ jako „Shrnutí“"), known);
+  // From the setting the material may overrule it, so the example names no
+  // translation that could pull the headings away from the material's language.
+  const expected = resolveSummaryLanguage({ material: "Koupit mléko", language: "cs" }).instruction;
+  assert.ok(expected.includes("včetně prvního (například „Summary“)."), expected);
+  assert.doesNotMatch(expected, /Shrnutí/);
+  const expectedSk = resolveSummaryLanguage({
+    material: "Kúpiť mlieko",
+    language: "sk",
+  }).instruction;
+  assert.ok(expectedSk.includes("vrátane prvého (napríklad „Summary“)."), expectedSk);
+  assert.doesNotMatch(expectedSk, /Zhrnutie/);
+});
+
 test("the screen-context suffix stays on the UI language's set", async (t) => {
   const { appendScreenContextSuffix, useSettingsStore } = await load();
   withSettings(t, useSettingsStore, { preferredLanguage: "cs" });

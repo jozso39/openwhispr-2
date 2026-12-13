@@ -72,10 +72,6 @@ for (const [label, text] of [
   ["two words", "Koupit mléko"],
   ["Chinese, which has two prompt sets", "这是一个测试，我们明天开会。"],
   [
-    "Ukrainian, which shares Cyrillic with Russian",
-    "Добрий день, це наша зустріч, і ми вже готові.",
-  ],
-  [
     "an even mix of Czech and English",
     "Dobrý den, vítám vás na poradě k projektu nového e-shopu. Good morning and welcome to the planning meeting for the new store.",
   ],
@@ -83,6 +79,124 @@ for (const [label, text] of [
   test(`gives no answer for ${label}`, async () => {
     const { detectTextLanguage } = await load();
     assert.equal(detectTextLanguage(text), null);
+  });
+}
+
+// Names are never evidence: a note listing Czech or Slovak people is in the
+// language of its other words.
+for (const [label, text, expected] of [
+  [
+    "an English attendee list of Czech names",
+    "Attendees: Jiří Dvořák, Kateřina Šťastná, Ondřej Kůrka. Agenda: budget, hiring, office move.",
+    "en",
+  ],
+  [
+    "an English stand-up with Czech names as speakers",
+    "Stand-up, Tuesday\nJiří: fixed the login bug. Next: Kateřina's review.\nOndřej: blocked by Zdeněk's change.\nVěra: done.",
+    "en",
+  ],
+  [
+    "an English guest list of Czech names",
+    "Guest list\nŘehoř Čtvrtečka - confirmed\nŠárka Žďárská - confirmed\nOndřej Kůrka - declined\nZdeněk Hřebíček - no reply\nSeating plan and menu to follow.",
+    "en",
+  ],
+  [
+    "an English note with Slovak, Polish and Turkish names",
+    "Call with Ľubomír Ďurčanský and Łukasz Wiśniewski about the Košice plant. Ömer Yıldız wants the offer by Friday.",
+    "en",
+  ],
+  [
+    "a Slovak meeting naming Czech colleagues",
+    "Dobré ráno, ďakujem, že ste prišli. Jiří Dvořák začne s číslami dodávok. Minulý týždeň sme odoslali štyristo kusov a Kateřina Šťastná potvrdila faktúry. Ondřej Kůrka hovorí, že sklad je plný do konca mesiaca.",
+    "sk",
+  ],
+  [
+    "a Czech meeting naming Slovak colleagues",
+    "Dobré ráno, děkuji, že jste přišli. Ľubomír Ďurčanský začne s čísly dodávek. Minulý týden jsme odeslali čtyři sta kusů a Ľudmila Kôstková potvrdila faktury. Ján Ľupták říká, že sklad je plný do konce měsíce.",
+    "cs",
+  ],
+  [
+    "Czech full of English technical terms",
+    "Mergni prosím ten pull request, až projde code review a pipeline bude zelená. Potom udělej rebase feature branche na main a pushni to. Deploy na staging spustím já.",
+    "cs",
+  ],
+  [
+    "Slovak with plural participles ending in -ení",
+    "Študenti boli prekvapení, keď dostali výsledky. Tí najlepší boli ocenení a pozvaní na večeru. Ostatní boli sklamaní, ale nie nahnevaní.",
+    "sk",
+  ],
+]) {
+  test(`detects ${label}`, async () => {
+    const { detectTextLanguage } = await load();
+    assert.equal(detectTextLanguage(text), expected);
+  });
+}
+
+// Languages without a prompt set are "other", never Czech, Slovak or English.
+for (const [label, text] of [
+  [
+    "Polish",
+    "To nie jest tak, że my nie chcemy. Ale on nie ma na to czasu, a ona już pracuje nad czymś innym. Co by nie było, do piątku to zrobimy.",
+  ],
+  [
+    "Croatian",
+    "To je za nas dobro, ali ne znam što će na to reći šef. On je još na putu i vraća se u petak. Do tada ne možemo ništa potpisati.",
+  ],
+  [
+    "Serbian",
+    "Šta ti kažeš na to? Ja nemam ništa protiv, ali on još ne zna. Kad mu to kažeš, sigurno će pristati. Ne brini, za to ima vremena.",
+  ],
+  [
+    "Bosnian",
+    "Ne znam šta da ti kažem. Za mene je to dobro, ali on to ne želi. Po meni je bolje da čekamo do petka.",
+  ],
+  [
+    "Slovenian",
+    "Ne, to ne gre tako. Za to ni denarja in tudi časa ne. Po mojem je bolje počakati do jeseni, ampak to je na tebi.",
+  ],
+  [
+    "Upper Sorbian",
+    "Wčera wječor smy z Hanu rěčeli, kak dźěło na přichodny kwartal rozdźělimy. Wona přihotuje dokumenty za banku a ja so wo zrěčenja z dodawarjemi staram.",
+  ],
+  [
+    "Dutch",
+    "We hebben dit in de vergadering besproken. Het is niet zo dat we het niet willen, maar er is te weinig tijd. Wat we nu doen is wachten op de klant.",
+  ],
+  [
+    "Ukrainian, which shares Cyrillic with Russian",
+    "Добрий день, це наша зустріч, і ми вже готові до роботи.",
+  ],
+]) {
+  test(`answers "other" for ${label}`, async () => {
+    const { detectTextLanguage } = await load();
+    assert.equal(detectTextLanguage(text), "other");
+  });
+}
+
+// Typed without diacritics, Czech and Slovak share most words; the detector
+// may give no answer but never the other language.
+for (const [label, text, notExpected] of [
+  [
+    "Czech third-person narration",
+    "Petr dobre vi, ze pred domem stoji cizi auto. Pri ceste do prace si toho vsiml a tu znacku si zapsal. Svoje veci nechal doma a sel to nahlasit.",
+    "sk",
+  ],
+  [
+    "a Czech meeting note",
+    "Schuzka zacala presne v devet. Reditel tu poradu vedl sam a pred koncem shrnul hlavni body. Pri odchodu vsem podekoval. Kazdy dostal svoje ukoly.",
+    "sk",
+  ],
+  [
+    "a Slovak meeting note",
+    "Stretnutie sa zacalo presne o deviatej. Riaditel viedol poradu sam a pred koncom zhrnul hlavne body. Pri odchode vsetkym podakoval a kazdy dostal svoje ulohy.",
+    "cs",
+  ],
+]) {
+  test(`never reads ${label} without diacritics as the other language`, async () => {
+    const { detectTextLanguage } = await load();
+    const answer = detectTextLanguage(text);
+    assert.notEqual(answer, notExpected);
+    assert.ok([null, notExpected === "sk" ? "cs" : "sk"].includes(answer), `got ${answer}`);
   });
 }
 
