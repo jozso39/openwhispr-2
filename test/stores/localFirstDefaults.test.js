@@ -158,3 +158,34 @@ test("choosing a BYOK provider from a fresh profile routes every scope to it", a
     assert.equal(cfg.model, "gpt-5-mini", `${scope} model`);
   }
 });
+
+// Groq, xAI, Mistral and OpenRouter transcribe recordings but have no live model, so
+// note recording cannot use them. On a fresh profile note recording then stays on the
+// local engine, never OpenWhispr Cloud; it records once a local model is downloaded.
+for (const [provider, model] of [
+  ["groq", "whisper-large-v3-turbo"],
+  ["xai", "grok-stt"],
+  ["mistral", "voxtral-mini-latest"],
+  ["openrouter", "mistralai/voxtral-mini-transcribe-3-0"],
+]) {
+  test(`own-key onboarding with ${provider} keeps note recording local, not on Cloud`, async (t) => {
+    const { storage, mod } = await loadStore(t);
+    // The call onboarding's provider step makes for an own-key transcription provider.
+    mod.useSettingsStore.getState().setCloudTranscriptionForAllScopes({
+      useLocalWhisper: false,
+      cloudTranscriptionMode: "byok",
+      cloudTranscriptionProvider: provider,
+      cloudTranscriptionModel: model,
+    });
+
+    const state = mod.useSettingsStore.getState();
+    assert.equal(state.transcriptionMode, "providers");
+    assert.equal(state.cloudTranscriptionProvider, provider);
+    assert.equal(state.uploadTranscriptionMode, "providers");
+    assert.equal(state.uploadCloudTranscriptionProvider, provider);
+
+    assert.equal(state.meetingTranscriptionMode, "local");
+    assert.equal(state.meetingUseLocalWhisper, true);
+    assert.equal(storage.getItem("meetingTranscriptionMode"), "local");
+  });
+}
