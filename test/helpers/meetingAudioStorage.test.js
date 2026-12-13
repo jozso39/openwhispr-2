@@ -15,7 +15,7 @@ const { noteIdFromMeetingFile } = AudioStorageManager;
 const {
   MeetingAudioRecorder,
   MeetingAudioSession,
-  MAX_TAKES,
+  MAX_EMPTY_TAKES_IN_A_ROW,
   createStereoTimeline,
 } = require("../../src/helpers/meetingAudioRecorder.js");
 const { getFFmpegPath } = require("../../src/helpers/ffmpegUtils.js");
@@ -361,24 +361,32 @@ test("an encoder killed mid-meeting keeps its file, and the rest goes to a secon
   assert.deepEqual(session.protectedPaths, [], "nothing held once settled");
 });
 
-test("an encoder killed before it wrote audio leaves no file and no second take", async (t) => {
+test("an encoder killed before it wrote audio leaves no file, and a second take records the rest", async (t) => {
   const storage = storageIn(t);
   const restarted = [];
+  const stopped = [];
   const session = new MeetingAudioSession({
     storage,
     noteId: 8,
     sessionId: "early",
     onRestarted: (noteId) => restarted.push(noteId),
+    onStopped: (noteId) => stopped.push(noteId),
   });
+  t.after(() => session.finish());
+  const [first] = session.protectedPaths;
   session._current.recorder._process.kill("SIGKILL");
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  await feedUntil(session, () => session.protectedPaths.length === 2);
+  const second = session.protectedPaths[1];
+  await feedUntil(session, () => fs.existsSync(second));
   await session.finish();
-  assert.deepEqual(restarted, []);
-  assert.deepEqual(storage.listNoteAudio(8), []);
+  assert.deepEqual(restarted, [8]);
+  assert.deepEqual(stopped, []);
+  assert.equal(fs.existsSync(first), false, "nothing to keep from the first");
+  assert.equal(storage.listNoteAudio(8).length, 1);
 });
 
 // Takes without FFmpeg: each reports audio, and ends when the test says so.
-function fakeRecorders() {
+function fakeRecorders({ keeps = () => true } = {}) {
   const made = [];
   const createRecorder = (filePath, { onUnexpectedEnd }) => {
     const recorder = {
@@ -390,8 +398,9 @@ function fakeRecorders() {
       },
       end: () => onUnexpectedEnd(new Error("killed")),
       stop: async () => {
-        fs.writeFileSync(recorder.filePath, "ogg");
-        return { success: true, path: recorder.filePath };
+        const success = keeps(made.indexOf(recorder));
+        if (success) fs.writeFileSync(recorder.filePath, "ogg");
+        return { success, path: recorder.filePath };
       },
     };
     made.push(recorder);
@@ -400,20 +409,57 @@ function fakeRecorders() {
   return { made, createRecorder };
 }
 
-test("restarts stop at the take limit, and every take moves to the note's copy", async (t) => {
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test("a long meeting restarts as often as its takes keep audio, and every take moves to the copy", async (t) => {
   const storage = storageIn(t);
   const { made, createRecorder } = fakeRecorders();
-  const session = new MeetingAudioSession({ storage, noteId: 3, sessionId: "s", createRecorder });
-  for (let i = 0; i < MAX_TAKES + 2; i++) made.at(-1).end();
-  assert.equal(made.length, MAX_TAKES, "no endless restarts");
-  session.write("mic", pcm(100, 1), Date.now());
-  assert.equal(made.at(-1).writes, 0, "after the last take ends, nothing is written");
-  await new Promise((resolve) => setImmediate(resolve));
+  const restarted = [];
+  const session = new MeetingAudioSession({
+    storage,
+    noteId: 3,
+    sessionId: "s",
+    createRecorder,
+    onRestarted: (noteId) => restarted.push(noteId),
+  });
+  for (let i = 0; i < 9; i++) {
+    made.at(-1).end();
+    await settle();
+  }
+  assert.equal(made.length, 10, "no cap while takes keep audio");
+  assert.deepEqual(restarted, [3], "said once");
 
   session.moveToNote(30);
   await session.finish();
   assert.equal(storage.listNoteAudio(3).length, 0);
-  assert.equal(storage.listNoteAudio(30).length, MAX_TAKES);
+  assert.equal(storage.listNoteAudio(30).length, 10);
+});
+
+test("takes in a row that keep nothing stop the saving, and the user hears so once", async (t) => {
+  const storage = storageIn(t);
+  // The first take keeps audio; every later one ends before writing any.
+  const { made, createRecorder } = fakeRecorders({ keeps: (index) => index === 0 });
+  const restarted = [];
+  const stopped = [];
+  const session = new MeetingAudioSession({
+    storage,
+    noteId: 6,
+    sessionId: "s",
+    createRecorder,
+    onRestarted: (noteId) => restarted.push(noteId),
+    onStopped: (noteId) => stopped.push(noteId),
+  });
+  for (let i = 0; i < 6; i++) {
+    made.at(-1).end();
+    await settle();
+  }
+  assert.equal(made.length, 1 + MAX_EMPTY_TAKES_IN_A_ROW, "a kept take, then the empty ones");
+  assert.deepEqual(restarted, [6]);
+  assert.deepEqual(stopped, [6], "said once, in words that are true");
+  session.write("mic", pcm(100, 1), Date.now());
+  assert.equal(made.at(-1).writes, 0, "nothing is written once saving stopped");
+  await session.finish();
+  assert.equal(storage.listNoteAudio(6).length, 1, "the audio saved before is kept");
 });
 
 test("a failed start deletes every take", async (t) => {
@@ -425,12 +471,12 @@ test("a failed start deletes every take", async (t) => {
   assert.deepEqual(storage.listNoteAudio(4), []);
 });
 
-test("a note deleted mid-meeting keeps the meeting's takes for its copy", (t) => {
+test("a note deleted mid-meeting keeps the meeting's takes for its copy", async (t) => {
   const storage = storageIn(t);
   const { made, createRecorder } = fakeRecorders();
   const session = new MeetingAudioSession({ storage, noteId: 5, sessionId: "s", createRecorder });
-  fs.writeFileSync(made[0].filePath, "ogg");
   made[0].end();
+  await settle();
   fs.writeFileSync(made[1].filePath, "ogg");
   storage.deleteNoteAudio(5, { exceptPaths: session.protectedPaths });
   assert.equal(fs.existsSync(made[0].filePath), true);

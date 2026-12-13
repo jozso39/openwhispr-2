@@ -354,7 +354,8 @@ class AudioStorageManager {
     return { deleted, failedIds: [...failedIds], failed };
   }
 
-  getStorageUsage({ exceptTranscriptionIds = [] } = {}) {
+  // `exceptMeetingPaths` are a meeting still being recorded, which Clear Audio keeps.
+  getStorageUsage({ exceptTranscriptionIds = [], exceptMeetingPaths = [] } = {}) {
     try {
       const except = new Set(exceptTranscriptionIds.map(String));
       const files = fs
@@ -369,7 +370,9 @@ class AudioStorageManager {
           // Skip files that can't be stat'd
         }
       }
-      const meetingFiles = this._meetingAudioFiles();
+      const meetingFiles = this._meetingAudioFiles().filter(
+        (file) => !exceptMeetingPaths.includes(path.join(this.meetingAudioDir, file))
+      );
       for (const file of meetingFiles) {
         try {
           totalBytes += fs.statSync(path.join(this.meetingAudioDir, file)).size;

@@ -667,8 +667,16 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
           (button) => button.children === "settingsPage.privacy.clearHistoryAudio"
         );
       assert.equal(clearButton().disabled, false);
-      await React.act(async () => clearButton().onClick());
-      assert.equal(usageReads, 1);
+      // Clear Audio asks first, naming what it deletes; the delete runs on confirm.
+      const confirmClear = async () => {
+        observed.confirms.length = 0;
+        await React.act(async () => clearButton().onClick());
+        const [dialog] = observed.confirms;
+        assert.equal(dialog?.title, "settingsPage.privacy.clearAllAudioConfirm");
+        await React.act(async () => dialog.onConfirm());
+      };
+      await confirmClear();
+      assert.equal(usageReads, 2, "a fresh count for the dialog, then one after the delete");
       assert.deepEqual(observed.toasts.at(-1), {
         title: "settingsPage.privacy.clearHistoryAudio",
         description: "common.error",
@@ -690,7 +698,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
       api.getAudioStorageUsage = async () => {
         throw new Error("usage read failed");
       };
-      await React.act(async () => clearButton().onClick());
+      await confirmClear();
       assert.deepEqual(observed.toasts.at(-1), {
         title: "settingsPage.privacy.clearHistoryAudio",
         variant: "default",
@@ -704,7 +712,9 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
       await render("privacyData");
       let finishDelete;
       api.deleteAllAudio = () => new Promise((resolve) => (finishDelete = resolve));
-      await React.act(async () => void clearButton().onClick());
+      observed.confirms.length = 0;
+      await React.act(async () => clearButton().onClick());
+      await React.act(async () => void observed.confirms[0].onConfirm());
       let resolveReentryUsage;
       api.getAudioStorageUsage = () => new Promise((resolve) => (resolveReentryUsage = resolve));
       await render("workspace");

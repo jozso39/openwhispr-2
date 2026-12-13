@@ -2216,6 +2216,7 @@ declare global {
       ) => Promise<Array<{ fileName: string; sizeBytes: number; recordedAt: number }>>;
       onNoteAudioChanged?: (callback: (payload: { noteId?: number }) => void) => () => void;
       onMeetingAudioRestarted?: (callback: (payload: { noteId?: number }) => void) => () => void;
+      onMeetingAudioStopped?: (callback: (payload: { noteId?: number }) => void) => () => void;
       moveMeetingAudioToNote?: (fromNoteId: number, toNoteId: number) => Promise<boolean>;
       getAudioBuffer: (id: number) => Promise<ArrayBuffer | null>;
       deleteTranscriptionAudio: (id: number) => Promise<{ success: boolean }>;

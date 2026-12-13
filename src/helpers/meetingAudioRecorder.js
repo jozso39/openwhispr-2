@@ -15,8 +15,10 @@ const DRAIN_INTERVAL_MS = 500;
 // Stereo speech at about 0.4 MB per minute; each channel still decodes as a
 // clean 24 kHz mono track for a later transcription.
 const BITRATE = "48k";
-// Takes per meeting: the first plus restarts after its encoder ended early.
-const MAX_TAKES = 4;
+// Takes in a row that ended without keeping any audio (FFmpeg missing, the disk
+// full) before the meeting goes on unrecorded. A take that kept audio made
+// progress, so a long meeting restarts as often as it needs.
+const MAX_EMPTY_TAKES_IN_A_ROW = 2;
 
 // Places the microphone and system-audio tracks of a meeting on one timeline
 // and hands them back as interleaved stereo PCM (left mic, right system).
@@ -274,6 +276,7 @@ class MeetingAudioSession {
     createRecorder = (filePath, options) => new MeetingAudioRecorder(filePath, options),
     onChanged = () => {},
     onRestarted = () => {},
+    onStopped = () => {},
   }) {
     this._storage = storage;
     this.noteId = noteId;
@@ -281,6 +284,9 @@ class MeetingAudioSession {
     this._createRecorder = createRecorder;
     this._onChanged = onChanged;
     this._onRestarted = onRestarted;
+    this._onStopped = onStopped;
+    this._emptyTakesInARow = 0;
+    this._restarted = false;
     this._takes = [];
     this._current = null;
     this._finishing = false;
@@ -292,6 +298,10 @@ class MeetingAudioSession {
   // recording ends, so a note deleted mid-meeting can hand them to its copy.
   get protectedPaths() {
     return this._settled ? [] : this._takes.map((take) => take.recorder.filePath);
+  }
+
+  get filePaths() {
+    return this._takes.map((take) => take.recorder.filePath);
   }
 
   write(source, buffer, capturedAt) {
@@ -335,23 +345,33 @@ class MeetingAudioSession {
     this._current = take;
   }
 
-  _takeEnded(take) {
+  // The user hears once that the rest goes to another recording, and once if
+  // saving stops for the rest of the meeting; the transcript goes on either way.
+  async _takeEnded(take) {
     if (this._finishing || this._current !== take) return;
     this._current = null;
-    // A take that never wrote audio (FFmpeg missing or refusing its input) would
-    // fail again: the meeting goes on without a file.
-    if (take.recorder.receivedAudio && this._takes.length < MAX_TAKES) {
-      this._openTake();
-      if (this._takes.length === 2) this._onRestarted(this.noteId);
-    }
     take.settling = this._settle(take);
+    const kept = await take.settling;
+    if (this._finishing) return;
+    this._emptyTakesInARow = kept ? 0 : this._emptyTakesInARow + 1;
+    if (this._emptyTakesInARow >= MAX_EMPTY_TAKES_IN_A_ROW) {
+      this._onStopped(this.noteId);
+      return;
+    }
+    this._openTake();
+    if (!this._restarted) {
+      this._restarted = true;
+      this._onRestarted(this.noteId);
+    }
   }
 
+  // Answers whether the take kept any audio.
   async _settle(take) {
     const result = await take.recorder.stop();
     if (result.success) this._fileUnderNote(take);
     else this._delete(take);
     this._onChanged(this.noteId);
+    return result.success;
   }
 
   _fileUnderNote(take) {
@@ -389,5 +409,5 @@ module.exports = {
   MeetingAudioSession,
   createStereoTimeline,
   hasAudioPages,
-  MAX_TAKES,
+  MAX_EMPTY_TAKES_IN_A_ROW,
 };

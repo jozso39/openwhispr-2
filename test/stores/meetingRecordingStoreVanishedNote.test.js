@@ -493,3 +493,18 @@ test("a note the user deletes here moves no recording file", async (t) => {
   await store.stopRecording();
   assert.deepEqual(audioMoves, []);
 });
+
+test("a copy that can't be saved tells the user, and moves no recording file", async (t) => {
+  const { api, listeners, state, audioMoves } = createElectronAPI();
+  api.saveNote = async () => ({ success: false, error: "insert refused" });
+  const store = await loadStore(t, api);
+  await startRecording(store, listeners);
+
+  state.stored = null;
+  listeners.noteDeleted({ id: NOTE_ID });
+  await settle();
+  const { error, errorNonce } = store.useMeetingRecordingStore.getState();
+  assert.equal(error, "recordingCopyFailed");
+  assert.ok(errorNonce > 0);
+  assert.deepEqual(audioMoves, []);
+});

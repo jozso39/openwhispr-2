@@ -2380,6 +2380,7 @@
       "clearHistoryAudio": "Elimina audio",
       "clearAllAudioConfirm": "Eliminare tutti i file audio salvati? Questa azione è irreversibile.",
       "clearAllAudioConfirmDescription": "Verranno eliminati {{count}} file audio ({{size}}) da questo dispositivo, comprese le registrazioni delle riunioni. Una riunione non si può registrare di nuovo.",
+      "clearAllAudioConfirmDescription_one": "Verrà eliminato 1 file audio ({{size}}) da questo dispositivo. Se è la registrazione di una riunione, la riunione non si può registrare di nuovo.",
       "saveDiscarded": "Salva le dettature scartate",
       "saveDiscardedDescription": "Quando annulli una dettatura con Escape, conserva l'audio nella cronologia per poterla recuperare. Richiede la conservazione di dati e audio attiva."
     },
@@ -4487,6 +4488,11 @@
         "title": "Audio della riunione riavviato",
         "description": "Il registratore audio si è fermato, quindi il resto della riunione viene salvato come un'altra registrazione in questa nota. L'audio salvato finora viene conservato."
       },
+      "audioStopped": {
+        "title": "L'audio della riunione non viene più salvato",
+        "description": "Il registratore audio continua a fermarsi, quindi il resto della riunione non avrà una registrazione. L'audio salvato finora viene conservato e la trascrizione dal vivo continua."
+      },
+      "recordingCopyFailed": "La nota di questa registrazione è stata eliminata e non è stato possibile crearne una nuova, quindi la trascrizione non verrà salvata. L'audio registrato finora resta su questo dispositivo fino al riavvio di OpenWhispr.",
       "micInput2": {
         "title": "Il microfono potrebbe essere sull’ingresso 2",
         "description": "L’ingresso 1 è silenzioso mentre l’ingresso 2 capta la voce. Usare l’ingresso 2 per Registrazione note?",

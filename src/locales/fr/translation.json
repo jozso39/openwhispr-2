@@ -3149,6 +3149,7 @@
       "clearHistoryAudio": "Supprimer l'audio",
       "clearAllAudioConfirm": "Supprimer tous les fichiers audio stockés ? Cette action est irréversible.",
       "clearAllAudioConfirmDescription": "Cela supprime {{count}} fichiers audio ({{size}}) de cet appareil, enregistrements de réunions compris. Une réunion ne peut pas être enregistrée à nouveau.",
+      "clearAllAudioConfirmDescription_one": "Cela supprime 1 fichier audio ({{size}}) de cet appareil. S'il s'agit de l'enregistrement d'une réunion, elle ne peut pas être enregistrée à nouveau.",
       "dataRetention": "Conservation des données",
       "dataRetentionDescription": "Stocker les transcriptions et l'audio localement dans votre historique. Lorsque désactivé, les transcriptions sont collées mais pas enregistrées.",
       "transcriptRetention": "Conservation des transcriptions",
@@ -5077,6 +5078,11 @@
         "title": "L'audio de la réunion a redémarré",
         "description": "L'enregistreur audio s'est arrêté : la suite de cette réunion est enregistrée comme un autre enregistrement dans cette note. L'audio déjà enregistré est conservé."
       },
+      "audioStopped": {
+        "title": "L'audio de la réunion n'est plus enregistré",
+        "description": "L'enregistreur audio s'arrête sans cesse : la suite de cette réunion n'aura pas d'enregistrement. L'audio déjà enregistré est conservé et la transcription en direct continue."
+      },
+      "recordingCopyFailed": "La note de cet enregistrement a été supprimée et une nouvelle note n'a pas pu être créée, donc la transcription ne sera pas enregistrée. L'audio déjà enregistré reste sur cet appareil jusqu'au redémarrage d'OpenWhispr.",
       "micInput2": {
         "title": "Votre microphone est peut-être sur l’entrée 2",
         "description": "L’entrée 1 est silencieuse alors que l’entrée 2 capte de la voix. Passer l’enregistrement de notes sur l’entrée 2 ?",

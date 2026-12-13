@@ -1078,13 +1078,19 @@ export default function SettingsPage({
     };
   }, [activeSection]);
 
-  // Meeting recordings can't be made again, so the delete asks first.
-  const confirmClearAllAudio = () => {
+  // Meeting recordings can't be made again, so the delete asks first, naming a
+  // fresh count: a sweep since the page opened or a meeting's end changes it.
+  const confirmClearAllAudio = async () => {
+    const request = ++audioUsageRequest.current;
+    const usage =
+      (await window.electronAPI?.getAudioStorageUsage?.().catch(() => null)) ?? audioStorageUsage;
+    if (request === audioUsageRequest.current) setAudioStorageUsage(usage);
+    if (usage.fileCount === 0) return;
     showConfirmDialog({
       title: t("settingsPage.privacy.clearAllAudioConfirm"),
       description: t("settingsPage.privacy.clearAllAudioConfirmDescription", {
-        count: audioStorageUsage.fileCount,
-        size: formatBytes(audioStorageUsage.totalBytes),
+        count: usage.fileCount,
+        size: formatBytes(usage.totalBytes),
       }),
       confirmText: t("settingsPage.privacy.clearHistoryAudio"),
       variant: "destructive",

@@ -374,7 +374,7 @@ test("the recording's move to a new note is announced once, with Open", async (t
 test("deleting the recording's note here leaves the recording to go on in a copy", async (t) => {
   const view = await mountView(t, { recording: true });
   const deleted = [];
-  window.electronAPI.deleteNote = async (id) => {
+  globalThis.window.electronAPI.deleteNote = async (id) => {
     deleted.push(id);
     return { success: view.state.deleteSucceeds };
   };

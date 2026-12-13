@@ -3575,6 +3575,7 @@ class IPCHandlers {
     ipcMain.handle("get-audio-storage-usage", async () => {
       return this.audioStorageManager.getStorageUsage({
         exceptTranscriptionIds: this.databaseManager.getOtherAccountTranscriptionIds(),
+        exceptMeetingPaths: this._meetingAudioInUse(),
       });
     });
 
@@ -17259,6 +17260,8 @@ class IPCHandlers {
           broadcastToWindows("note-audio-changed", { noteId: changedNoteId }),
         onRestarted: (restartedNoteId) =>
           broadcastToWindows("meeting-audio-restarted", { noteId: restartedNoteId }),
+        onStopped: (stoppedNoteId) =>
+          broadcastToWindows("meeting-audio-stopped", { noteId: stoppedNoteId }),
       });
     };
 
@@ -17267,6 +17270,10 @@ class IPCHandlers {
       if (!session) return;
       this._meetingAudio = null;
       await session.finish({ keep });
+      // A note that vanished mid-meeting with no copy made for it (the renderer
+      // says so): its audio stays out of the sweep until the app restarts.
+      const note = keep ? this.databaseManager.getNote(session.noteId) : null;
+      if (keep && (!note || note.deleted_at)) this._strandedMeetingAudio = session.filePaths;
     };
     this.finishMeetingAudioForQuit = () => finishMeetingAudioRecording();
 
@@ -22873,10 +22880,14 @@ class IPCHandlers {
     return result;
   }
 
-  // The latest meeting's files until it has settled on disk; kept past its stop
-  // because a copy made at the stop still moves them.
+  // The latest meeting's files until it has settled on disk (kept past its stop
+  // because a copy made at the stop still moves them), and those of a meeting
+  // whose note vanished with no copy, until the app restarts.
   _meetingAudioInUse() {
-    return this._lastMeetingAudio?.protectedPaths ?? [];
+    return [
+      ...(this._lastMeetingAudio?.protectedPaths ?? []),
+      ...(this._strandedMeetingAudio ?? []),
+    ];
   }
 
   _deleteNoteAudio(noteId) {

@@ -3143,6 +3143,7 @@
       "clearHistoryAudio": "Audio löschen",
       "clearAllAudioConfirm": "Alle gespeicherten Audiodateien löschen? Dies kann nicht rückgängig gemacht werden.",
       "clearAllAudioConfirmDescription": "Dadurch werden {{count}} Audiodateien ({{size}}) von diesem Gerät gelöscht, Meeting-Aufnahmen eingeschlossen. Ein Meeting lässt sich nicht erneut aufnehmen.",
+      "clearAllAudioConfirmDescription_one": "Dadurch wird 1 Audiodatei ({{size}}) von diesem Gerät gelöscht. Ist es eine Meeting-Aufnahme, lässt sich das Meeting nicht erneut aufnehmen.",
       "dataRetention": "Datenaufbewahrung",
       "dataRetentionDescription": "Transkriptionen und Audio lokal im Verlauf speichern. Wenn deaktiviert, werden Transkriptionen eingefügt, aber nicht gespeichert.",
       "transcriptRetention": "Transkript-Aufbewahrung",
@@ -5069,6 +5070,11 @@
         "title": "Meeting-Audio neu gestartet",
         "description": "Die Audioaufnahme wurde beendet, daher wird der Rest dieses Meetings als weitere Aufnahme in dieser Notiz gespeichert. Das bisher gespeicherte Audio bleibt erhalten."
       },
+      "audioStopped": {
+        "title": "Meeting-Audio wird nicht mehr gespeichert",
+        "description": "Die Audioaufnahme bricht immer wieder ab, daher hat der Rest dieses Meetings keine Aufnahme. Das bisher gespeicherte Audio bleibt erhalten, und die Live-Transkription läuft weiter."
+      },
+      "recordingCopyFailed": "Die Notiz dieser Aufnahme wurde gelöscht, und es konnte keine neue Notiz dafür erstellt werden, daher wird das Transkript nicht gespeichert. Das bisher aufgenommene Audio bleibt auf diesem Gerät, bis OpenWhispr neu startet.",
       "micInput2": {
         "title": "Ihr Mikrofon ist möglicherweise an Eingang 2",
         "description": "Eingang 1 ist stumm, während Eingang 2 Sprache aufnimmt. Notizaufnahme auf Eingang 2 umstellen?",

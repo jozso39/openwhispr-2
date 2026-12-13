@@ -3143,6 +3143,7 @@
       "clearHistoryAudio": "Clear Audio",
       "clearAllAudioConfirm": "Delete all stored audio files? This cannot be undone.",
       "clearAllAudioConfirmDescription": "This deletes {{count}} audio files ({{size}}) from this device, meeting recordings included. A meeting can't be recorded again.",
+      "clearAllAudioConfirmDescription_one": "This deletes 1 audio file ({{size}}) from this device. If it is a meeting recording, the meeting can't be recorded again.",
       "dataRetention": "Data Retention",
       "dataRetentionDescription": "Store transcriptions and audio locally in your history. When disabled, transcriptions are pasted but not saved.",
       "transcriptRetention": "Transcript Retention",
@@ -5069,6 +5070,11 @@
         "title": "Meeting audio restarted",
         "description": "The audio recorder stopped, so the rest of this meeting is saved as another recording in this note. The audio saved so far is kept."
       },
+      "audioStopped": {
+        "title": "Meeting audio is no longer being saved",
+        "description": "The audio recorder keeps stopping, so the rest of this meeting won't have a recording. The audio saved so far is kept, and the live transcript carries on."
+      },
+      "recordingCopyFailed": "This recording's note was deleted, and a new note couldn't be made for it, so the transcript won't be saved. The audio recorded so far stays on this device until OpenWhispr restarts.",
       "micInput2": {
         "title": "Your microphone may be on Input 2",
         "description": "Input 1 is silent while Input 2 picks up speech. Switch Note Recording to Input 2?",

@@ -2433,7 +2433,8 @@
       "audioStorageHistoryEmpty": "No hay archivos de audio en este historial",
       "clearHistoryAudio": "Eliminar audio",
       "clearAllAudioConfirm": "¿Eliminar todos los archivos de audio almacenados? Esta acción no se puede deshacer.",
-      "clearAllAudioConfirmDescription": "Se eliminarán {{count}} archivos de audio ({{size}}) de este dispositivo, incluidas las grabaciones de reuniones. Una reunión no se puede volver a grabar."
+      "clearAllAudioConfirmDescription": "Se eliminarán {{count}} archivos de audio ({{size}}) de este dispositivo, incluidas las grabaciones de reuniones. Una reunión no se puede volver a grabar.",
+      "clearAllAudioConfirmDescription_one": "Se eliminará 1 archivo de audio ({{size}}) de este dispositivo. Si es la grabación de una reunión, la reunión no se puede volver a grabar."
     },
     "prompts": {
       "description": "Visualiza, personaliza y prueba el prompt de sistema unificado que impulsa la corrección de texto y la detección de instrucciones",
@@ -4539,6 +4540,11 @@
         "title": "El audio de la reunión se reinició",
         "description": "La grabadora de audio se detuvo, así que el resto de esta reunión se guarda como otra grabación en esta nota. El audio guardado hasta ahora se conserva."
       },
+      "audioStopped": {
+        "title": "El audio de la reunión ya no se está guardando",
+        "description": "La grabadora de audio se sigue deteniendo, así que el resto de esta reunión no tendrá grabación. El audio guardado hasta ahora se conserva y la transcripción en vivo continúa."
+      },
+      "recordingCopyFailed": "Se eliminó la nota de esta grabación y no se pudo crear una nueva, así que la transcripción no se guardará. El audio grabado hasta ahora se queda en este dispositivo hasta que OpenWhispr se reinicie.",
       "micInput2": {
         "title": "Puede que tu micrófono esté en la Entrada 2",
         "description": "La Entrada 1 está en silencio mientras la Entrada 2 capta voz. ¿Cambiar la grabación de notas a la Entrada 2?",

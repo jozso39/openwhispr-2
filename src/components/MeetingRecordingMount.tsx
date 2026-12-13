@@ -58,6 +58,7 @@ const MIC_LEVEL_ZERO_FLOOR = 0.001;
 const MEETING_ERROR_KEYS: Record<string, string> = {
   policyRestricted: "notes.meeting.restrictedByOrg",
   partialTranscript: "notes.upload.partialWarning",
+  recordingCopyFailed: "notes.meeting.recordingCopyFailed",
   sarvamCredentialChanged: "notes.meeting.stoppedSarvamKeyChanged",
   // Record was pressed on a note that was deleted or can't be read any more.
   noteUnavailable: "notes.meeting.noteUnavailable",
@@ -233,17 +234,28 @@ export default function MeetingRecordingMount(): ReactElement | null {
     });
   }, [systemAudioSilentWarning, toast, t]);
 
-  // Main restarted the meeting's audio file after its encoder ended; it says so
-  // once per recording.
+  // Main restarted the meeting's audio file after its encoder ended, or gave up
+  // saving audio for the rest of the meeting; it says each once per recording.
   useEffect(() => {
-    const unsubscribe = window.electronAPI?.onMeetingAudioRestarted?.(() => {
+    const unsubscribeRestarted = window.electronAPI?.onMeetingAudioRestarted?.(() => {
       toast({
         title: t("notes.meeting.audioRestarted.title"),
         description: t("notes.meeting.audioRestarted.description"),
         duration: 8000,
       });
     });
-    return () => unsubscribe?.();
+    const unsubscribeStopped = window.electronAPI?.onMeetingAudioStopped?.(() => {
+      toast({
+        title: t("notes.meeting.audioStopped.title"),
+        description: t("notes.meeting.audioStopped.description"),
+        variant: "destructive",
+        duration: 12000,
+      });
+    });
+    return () => {
+      unsubscribeRestarted?.();
+      unsubscribeStopped?.();
+    };
   }, [toast, t]);
 
   // The store latches this once per recording, and only while Note Recording
