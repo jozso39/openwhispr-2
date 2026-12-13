@@ -373,7 +373,7 @@ function mapBedrockError(error, config = {}) {
   if (kind === "unavailable") {
     return withDetails({
       message:
-        "AWS Bedrock is temporarily unavailable due to high demand. This is an AWS service issue, not an JožinWispr outage. Please try again in a few minutes.",
+        "AWS Bedrock is temporarily unavailable due to high demand. This is an AWS service issue, not a JožinWispr outage. Please try again in a few minutes.",
       messageKey: "reasoning.enterprise.errors.bedrock.serviceUnavailable",
       retryable: true,
     });
