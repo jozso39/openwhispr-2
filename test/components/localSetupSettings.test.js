@@ -120,7 +120,12 @@ for (const switches of [
 ]) {
   test(`no scope routes to Cloud: ${JSON.stringify(switches)}`, async (t) => {
     const { store, applyLocalSetupSettings, plan } = await setup(t);
-    // Left alone, a signed-in profile's chat runs on Cloud — the case this guards.
+    // OpenWispr 2 starts local, but a profile switched to Cloud must still come
+    // back: with chat on Cloud, a signed-in profile answers there — the case this guards.
+    store.useSettingsStore.setState({
+      chatAgentMode: "openwhispr",
+      chatAgentCloudMode: "openwhispr",
+    });
     assert.equal(store.selectIsCloudChatAgentMode(store.useSettingsStore.getState()), true);
 
     applyLocalSetupSettings(plan(mac({})), switches);

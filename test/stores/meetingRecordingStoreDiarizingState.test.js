@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  CLOUD_MEETING_STORAGE,
   createRendererServer,
   installBrowserGlobals,
   installMicCaptureGlobals,
@@ -78,6 +79,7 @@ const settle = async () => {
 async function loadStore(t, api) {
   installMicCaptureGlobals(t);
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
     window: { electronAPI: api, setTimeout: (fn, ms) => setTimeout(fn, ms) },
   });
   const vite = await createRendererServer(t, {
@@ -461,6 +463,7 @@ test("R1-H2: cancel during Gemini fallback gap does not prematurely consume stop
   });
   installMicCaptureGlobals(t);
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
     window: { electronAPI: api, setTimeout: (fn, ms) => setTimeout(fn, ms) },
   });
   const vite = await createRendererServer(t, {
@@ -524,6 +527,7 @@ test("R1-L4: Sarvam baseKeyterms filters empty entries consistently with persona
   };
   installMicCaptureGlobals(t);
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
     window: { electronAPI: api, setTimeout: (fn, ms) => setTimeout(fn, ms) },
   });
   const vite = await createRendererServer(t, {
@@ -578,6 +582,7 @@ test("Gemini fallback checks cancellation after fetchProviders and keeps cloud m
 
   installMicCaptureGlobals(t);
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
     window: { electronAPI: api, setTimeout: (fn, ms) => setTimeout(fn, ms) },
   });
   const vite = await createRendererServer(t, {

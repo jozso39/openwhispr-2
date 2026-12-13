@@ -65,13 +65,14 @@ test("the Voice Assistant scope is seeded from Chat once for profiles that never
     assert.equal(state.dictationAgentModel, "openai/gpt-oss-20b");
   });
 
-  // The provider-settings and agent-mode migrations leave a fresh profile's Chat
-  // scope on the cloud default, so the copy is a no-op in effect.
-  await t.test("a fresh profile inherits the same cloud default Chat was migrated to", async () => {
+  // OpenWispr 2: a fresh profile's every AI model scope starts local with no model
+  // (localFirstDefaults.ts), the Voice Assistant scope included.
+  await t.test("a fresh profile starts local with no model, like Chat", async () => {
     const state = await load({});
-    assert.equal(storage.getItem("chatAgentMode"), "openwhispr");
-    assert.equal(state.dictationAgentMode, "openwhispr");
+    assert.equal(storage.getItem("chatAgentMode"), "local");
+    assert.equal(state.dictationAgentMode, "local");
     assert.equal(state.dictationAgentProvider, "");
+    assert.equal(state.dictationAgentModel, "");
   });
 
   await t.test("a seeded profile is not seeded again after Chat changes", async () => {

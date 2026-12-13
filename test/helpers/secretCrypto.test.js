@@ -10,6 +10,7 @@ const userData = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-secret-crypto
 const modulePath = require.resolve("../../src/helpers/secretCrypto");
 const originalLoad = Module._load;
 let storedPassword = null;
+const keychainServices = [];
 
 function loadSecretCrypto(t, { keychainAvailable = true, safeStorage = null } = {}) {
   delete require.cache[modulePath];
@@ -25,6 +26,9 @@ function loadSecretCrypto(t, { keychainAvailable = true, safeStorage = null } = 
         if (!keychainAvailable) throw new Error("keychain unavailable");
         return {
           Entry: class {
+            constructor(service) {
+              keychainServices.push(service);
+            }
             getPassword() {
               return storedPassword;
             }
@@ -101,4 +105,23 @@ test("decoded master keys live in unpooled buffers for keychain and backup loads
     assert.equal(key.byteLength, 32);
     assert.equal(key.buffer.byteLength, 32, "masterKey must not sit in Node's shared Buffer pool");
   }
+});
+
+test("OpenWispr 2 uses its own keychain item, never upstream OpenWhispr's", (t) => {
+  storedPassword = null;
+  keychainServices.length = 0;
+  const secretCrypto = loadSecretCrypto(t);
+  secretCrypto.encrypt("value");
+  assert.equal(secretCrypto.KEYCHAIN_SERVICE, "OpenWispr 2");
+  assert.deepEqual([...new Set(keychainServices)], ["OpenWispr 2"]);
+});
+
+test("a secret encrypted under another master key reads as unreadable, not as data", (t) => {
+  storedPassword = crypto.randomBytes(32).toString("base64");
+  const other = loadSecretCrypto(t);
+  const blob = other.encrypt("sk-old");
+  storedPassword = crypto.randomBytes(32).toString("base64");
+  const fork = loadSecretCrypto(t);
+  // With no safeStorage to fall back on, the caller gets an error it logs and skips.
+  assert.throws(() => fork.decrypt(blob));
 });

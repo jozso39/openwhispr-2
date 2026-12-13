@@ -55,11 +55,14 @@ try {
 
 const VALID_CHANNELS = new Set(["development", "staging", "production"]);
 const DEFAULT_OAUTH_PROTOCOL_BY_CHANNEL = {
-  development: "openwhispr-dev",
-  staging: "openwhispr-staging",
-  production: "openwhispr",
+  development: "openwispr2-dev",
+  staging: "openwispr2-staging",
+  production: "openwispr2",
 };
-const BASE_WINDOWS_APP_ID = "com.gizmolabs.openwhispr";
+// OpenWispr 2 installs beside OpenWhispr: its own app id, URL scheme and data
+// folders, so neither app opens the other's links or reads the other's data.
+const APP_DISPLAY_NAME = "OpenWispr 2";
+const BASE_WINDOWS_APP_ID = "com.openwispr2.app";
 const DEFAULT_AUTH_BRIDGE_PORT = 5199;
 
 function isElectronBinaryExec() {
@@ -98,7 +101,7 @@ function configureChannelUserDataPath() {
     return;
   }
 
-  const isolatedPath = path.join(app.getPath("appData"), `OpenWhispr-${APP_CHANNEL}`);
+  const isolatedPath = path.join(app.getPath("appData"), `${APP_DISPLAY_NAME}-${APP_CHANNEL}`);
   app.setPath("userData", isolatedPath);
 }
 
@@ -110,6 +113,13 @@ require("dotenv").config({
   path: path.join(app.getPath("userData"), ".env"),
   override: false,
 });
+
+// Model list updates are off unless the user turned them on ("live", see
+// src/helpers/registryLoader.js). Setting the mode this early means everything that
+// reads it, Settings included, sees the off default.
+if (process.env.OPENWHISPR_MODEL_REGISTRY_MODE !== "live") {
+  process.env.OPENWHISPR_MODEL_REGISTRY_MODE = "bundled";
+}
 
 // Chromium's Windows-only occlusion tracker misclassifies the always-on-top
 // transparent pill as occluded, throttling its renderer and jittering animations.
@@ -287,8 +297,8 @@ if (!gotSingleInstanceLock) {
 const isLiveWindow = (window) => window && !window.isDestroyed();
 
 // Ensure macOS menus use the proper casing for the app name
-if (process.platform === "darwin" && app.getName() !== "OpenWhispr") {
-  app.setName("OpenWhispr");
+if (process.platform === "darwin" && app.getName() !== APP_DISPLAY_NAME) {
+  app.setName(APP_DISPLAY_NAME);
 }
 
 // Add global error handling for uncaught exceptions

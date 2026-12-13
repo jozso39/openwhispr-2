@@ -2,6 +2,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
 
+// Help for a fully local profile never leaves the renderer, and a fresh OpenWispr 2
+// profile is fully local, so these tests start from Cloud dictation.
+const CLOUD_DICTATION_STORAGE = { transcriptionMode: "openwhispr" };
+
 test("help tools remain read-only and return bounded evidence", async (t) => {
   const calls = [];
   const response = {
@@ -17,6 +21,7 @@ test("help tools remain read-only and return bounded evidence", async (t) => {
     ],
   };
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_DICTATION_STORAGE,
     window: {
       electronAPI: {
         productHelp: async (id, input) => {
@@ -107,6 +112,7 @@ test("help tools remain read-only and return bounded evidence", async (t) => {
 test("signed-out, fully-local and disabled-agent help never leaves the renderer; unresolved policy reaches main's cache", async (t) => {
   let calls = 0;
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_DICTATION_STORAGE,
     window: {
       electronAPI: {
         productHelp: async () => {
@@ -170,6 +176,7 @@ test("signed-out, fully-local and disabled-agent help never leaves the renderer;
 
 test("tool registration excludes demos and model output bounds articles; durable evidence excludes content/settings", async (t) => {
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_DICTATION_STORAGE,
     window: {
       electronAPI: {
         productHelp: async () => ({

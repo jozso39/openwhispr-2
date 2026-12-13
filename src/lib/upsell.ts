@@ -10,6 +10,12 @@ export interface UpsellInput {
   isPastDue: boolean;
 }
 
+/**
+ * OpenWispr 2 works without an account, so a signed-out user is never pitched Pro.
+ * Set to true to bring upstream's signed-out upsell back.
+ */
+export const SIGNED_OUT_UPSELL = false;
+
 export function decideUpsell({
   authLoaded,
   isSignedIn,
@@ -17,8 +23,8 @@ export function decideUpsell({
   isPastDue,
 }: UpsellInput): UpsellDecision {
   if (!authLoaded) return "unknown";
-  // Signed out there is no usage response to await; the upsell is the point.
-  if (!isSignedIn) return "show";
+  // Signed out there is no usage response to await.
+  if (!isSignedIn) return SIGNED_OUT_UPSELL ? "show" : "hide";
   if (hasPaidAccess === null) return "unknown";
   // Past due already has its own banner, toast and recovery button.
   if (isPastDue || hasPaidAccess) return "hide";

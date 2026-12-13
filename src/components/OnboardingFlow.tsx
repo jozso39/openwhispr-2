@@ -73,6 +73,8 @@ import {
   getStepAfterSkippingAssistantHotkey,
   isSetupDecisionStep,
   reconcileStepWithRoute,
+  permissionsStepOffersBack,
+  skipsAccountStep,
   resetOnboardingProgress,
   resolveEnterpriseWorkspaceForOnboarding,
   shouldInitializeMacAccessibilityFeatures,
@@ -169,12 +171,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     clearSession,
   } = useOnboardingSession();
 
-  useEffect(() => {
-    if (!localOnly || session.currentStepId !== "auth") return;
-    setAuthPath("guest");
-    goTo("permissions");
-  }, [localOnly, session.currentStepId, setAuthPath, goTo]);
-
   const handleLogout = useCallback(async () => {
     await signOut();
     resetOnboardingProgress(localStorage);
@@ -183,6 +179,19 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   // Set by Back on the permissions step: a signed-in user who asked to return to
   // the auth step gets the welcome screen (where Log out lives), not auto-advance.
   const [returnedToAuth, setReturnedToAuth] = useState(false);
+
+  const skipAccountStep = skipsAccountStep({
+    stepId: session.currentStepId,
+    setupMode: session.setupMode,
+    localOnly,
+    requireSignIn,
+    returnedToAuth,
+  });
+  useEffect(() => {
+    if (!skipAccountStep) return;
+    setAuthPath("guest");
+    goTo("permissions");
+  }, [skipAccountStep, setAuthPath, goTo]);
 
   const { dictationHotkeyConfirmed, assistantHotkeyConfirmed } = session.resume;
   const [dictationHotkey, setDictationHotkey] = useState(() =>
@@ -1035,6 +1044,8 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   const renderStep = () => {
     switch (currentStepId) {
       case "auth":
+        // Skipped as a guest (the effect above moves on): never paint the sign-in screen.
+        if (skipAccountStep) return null;
         return (
           <div className="min-h-full w-full">
             <CompactAuthenticationFlow
@@ -1102,7 +1113,13 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 : undefined
             }
             onBack={
-              session.history.length > 0
+              permissionsStepOffersBack({
+                hasHistory: session.history.length > 0,
+                authPath: session.authPath,
+                setupMode: session.setupMode,
+                localOnly,
+                requireSignIn,
+              })
                 ? () => {
                     setReturnedToAuth(true);
                     goBack();
@@ -1461,7 +1478,8 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
               <LocalSetupStep
                 plan={localSetupPlan}
                 onProceed={(handOff) => void proceedLocalSetup(handOff)}
-                onUseCloud={requestCloudSetup}
+                // A guest is set up locally and never sent to sign in from here.
+                onUseCloud={session.authPath === "guest" ? undefined : requestCloudSetup}
               />
             ) : (
               <LocalSetupStepPlaceholder

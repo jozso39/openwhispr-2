@@ -152,6 +152,7 @@ async function mount(
     spokenLanguages = ["en-US"],
     requiredSpeechModelId,
     mapPlan = (p) => p,
+    offersCloud = true,
     ...apiOptions
   } = {}
 ) {
@@ -221,7 +222,7 @@ async function mount(
           handOffs.push(taken);
           proceeded.push({ ready: taken.ready, pending: taken.pending });
         },
-        onUseCloud: () => usedCloud.push(true),
+        onUseCloud: offersCloud ? () => usedCloud.push(true) : undefined,
       })
     )
   );
@@ -236,7 +237,7 @@ async function mount(
             handOffs.push(taken);
             proceeded.push({ ready: taken.ready, pending: taken.pending });
           },
-          onUseCloud: () => usedCloud.push(true),
+          onUseCloud: offersCloud ? () => usedCloud.push(true) : undefined,
         })
       )
     );
@@ -567,6 +568,17 @@ test("a too-slow row recommends nothing the organization forbids", async (t) => 
   const s = await mount(t, {
     mapPlan: (p) => ({ ...p, cloudAllowed: false, rows: p.rows.map(assistantTooSlow) }),
   });
+  assert.ok(!s.row("assistant").textContent.includes(`${K}badge.cloud`));
+  assert.ok(s.row("assistant").textContent.includes(`${K}unavailable.notEnoughMemory`));
+});
+
+test("a guest's local setup offers no Cloud: no Use Cloud button and no Cloud badge", async (t) => {
+  const s = await mount(t, {
+    offersCloud: false,
+    mapPlan: (p) => ({ ...p, rows: p.rows.map(assistantTooSlow) }),
+  });
+  assert.equal(s.plan.cloudAllowed, true, "policy would allow Cloud");
+  assert.equal(s.useCloudButton(), undefined);
   assert.ok(!s.row("assistant").textContent.includes(`${K}badge.cloud`));
   assert.ok(s.row("assistant").textContent.includes(`${K}unavailable.notEnoughMemory`));
 });

@@ -604,13 +604,11 @@ class EnvironmentManager {
     return envWriteQueue;
   }
 
-  // Off keeps the app on its bundled model catalog: no cached update, no network check.
+  // Off (the default) keeps the app on its bundled model catalog: no cached update, no
+  // network check. On is saved explicitly, since an unset mode means off.
   saveModelRegistryUpdates(enabled) {
-    if (enabled) {
-      delete process.env.OPENWHISPR_MODEL_REGISTRY_MODE;
-      return this.removeKeyFromEnvFile("OPENWHISPR_MODEL_REGISTRY_MODE");
-    }
-    process.env.OPENWHISPR_MODEL_REGISTRY_MODE = "bundled";
+    // The same values registryLoader.js reads: "live" is on, anything else off.
+    process.env.OPENWHISPR_MODEL_REGISTRY_MODE = enabled ? "live" : "bundled";
     return this._writeEnvFileAtomic(path.join(app.getPath("userData"), ".env"));
   }
 

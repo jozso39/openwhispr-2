@@ -6,6 +6,7 @@ const vm = require("node:vm");
 const DeepgramStreaming = require("../../src/helpers/deepgramStreaming.js");
 const OpenAIRealtimeStreaming = require("../../src/helpers/openaiRealtimeStreaming");
 const {
+  CLOUD_MEETING_STORAGE,
   createRendererServer,
   installBrowserGlobals,
   installMicCaptureGlobals,
@@ -226,6 +227,7 @@ async function recordingHarness(t, { language = "en", spokenLanguages } = {}) {
   const noopListener = () => () => {};
   installMicCaptureGlobals(t);
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
     window: {
       electronAPI: {
         checkSystemAudioAccess: async () => ({

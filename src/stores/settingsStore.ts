@@ -123,6 +123,7 @@ import {
 import type { EnterpriseSetupMode } from "../types/enterpriseIdentity";
 import { bindInferenceRouteSetupMode, getManagedScopeResolution } from "./enterpriseIdentityStore";
 import { syncAfterLocalWrite } from "../services/syncAfterLocalWrite";
+import { applyLocalFirstDefaults, isFreshProfile } from "./localFirstDefaults";
 
 let _ReasoningService: typeof import("../services/ReasoningService").default | null = null;
 
@@ -749,6 +750,10 @@ function migrateProviderSettings() {
   localStorage.setItem("_providerSettingsMigrated", "1");
 }
 
+// Read before the first migration that derives a mode: afterwards every profile
+// holds one. See localFirstDefaults.ts.
+const startsLocalFirst = isBrowser && isFreshProfile(localStorage);
+
 migrateProviderSettings();
 
 // One-time migration for legacy `meetingFollows{Transcription,Reasoning}` flags.
@@ -1043,6 +1048,10 @@ function migrateLLMScopeKeys() {
 }
 
 migrateLLMScopeKeys();
+
+// After the last migration that writes a mode, so a new install keeps none of the
+// OpenWhispr Cloud modes they derive from an empty profile.
+if (startsLocalFirst) applyLocalFirstDefaults(localStorage);
 
 // The Voice Assistant scope shipped unseeded — empty provider and model, mode
 // defaulting to cloud — while the assistant panel answered on the Chat scope.

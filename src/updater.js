@@ -1,9 +1,18 @@
 const { autoUpdater } = require("electron-updater");
 const UpdateHttpExecutor = require("./helpers/updateHttpExecutor");
 
+// OpenWispr 2 is a hard fork with no release feed of its own yet, and it never
+// installs an upstream OpenWhispr build. Unless OPENWISPR2_ENABLE_AUTO_UPDATE is "1",
+// nothing checks, downloads or installs updates: no startup or periodic check, no
+// feed set up, and Settings shows no update controls. The feed below and
+// electron-builder.json's publish target name the fork's repository, so turning it
+// on can only ever reach the fork's own releases.
+const FORK_AUTO_UPDATE_ENABLED = process.env.OPENWISPR2_ENABLE_AUTO_UPDATE === "1";
+
 // electron-updater can only replace an AppImage on Linux; deb, rpm and tar.gz
 // installs are updated by the package manager instead.
-const isUpdaterSupported = process.platform !== "linux" || Boolean(process.env.APPIMAGE);
+const isUpdaterSupported =
+  FORK_AUTO_UPDATE_ENABLED && (process.platform !== "linux" || Boolean(process.env.APPIMAGE));
 
 class UpdateManager {
   constructor({ getPolicy = null } = {}) {
@@ -55,7 +64,7 @@ class UpdateManager {
   }
 
   setupAutoUpdater() {
-    if (process.env.NODE_ENV === "development") {
+    if (process.env.NODE_ENV === "development" || !isUpdaterSupported) {
       return;
     }
 
@@ -66,8 +75,8 @@ class UpdateManager {
 
     autoUpdater.setFeedURL({
       provider: "github",
-      owner: "OpenWhispr",
-      repo: "openwhispr",
+      owner: "jozso39",
+      repo: "openwhispr-2",
       private: false,
     });
 
@@ -685,3 +694,4 @@ class UpdateManager {
 }
 
 module.exports = UpdateManager;
+module.exports.FORK_AUTO_UPDATE_ENABLED = FORK_AUTO_UPDATE_ENABLED;

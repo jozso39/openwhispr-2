@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  CLOUD_MEETING_STORAGE,
   createRendererServer,
   installBrowserGlobals,
   installMicCaptureGlobals,
@@ -53,6 +54,7 @@ function createElectronAPI() {
 async function load(t, api) {
   installMicCaptureGlobals(t);
   installBrowserGlobals(t, {
+    initialStorage: CLOUD_MEETING_STORAGE,
     window: {
       electronAPI: api,
       setTimeout: (fn, ms) => setTimeout(fn, ms),

@@ -236,6 +236,80 @@ export function resetOnboardingProgress(storage: OnboardingStorage): void {
   storage.setItem(LEGACY_ONBOARDING_STEP_KEY, "0");
 }
 
+/**
+ * OpenWispr 2 runs on this computer, so onboarding opens past the account step as
+ * a guest. The step still shows when the user asks for OpenWhispr Cloud (setup
+ * choice's Cloud card or local setup's Use cloud set setupMode "cloud"), comes
+ * Back to it, or a device policy requires signing in. A local-only device policy
+ * skips it whatever else holds, as it always has.
+ */
+export const ACCOUNT_STEP_SKIPPED_BY_DEFAULT = true;
+
+/**
+ * OpenWispr 2 sets a guest up on this computer: no Cloud / own-key / local choice,
+ * straight from the hotkey to the local setup step. Set to false to bring the
+ * setup choice back for guests; the account route is unchanged either way.
+ */
+export const GUESTS_SET_UP_LOCALLY = true;
+
+/**
+ * The setup mode a session takes once it becomes a guest's. A guest can't use Cloud,
+ * so one who asked for it and then went on without an account is set up locally.
+ */
+export function guestSetupMode(setupMode: OnboardingSetupMode): OnboardingSetupMode {
+  if (!GUESTS_SET_UP_LOCALLY) return setupMode;
+  return setupMode === null || setupMode === "cloud" ? "local" : setupMode;
+}
+
+export function skipsAccountStep({
+  stepId,
+  setupMode,
+  localOnly,
+  requireSignIn,
+  returnedToAuth,
+}: {
+  stepId: OnboardingStepId;
+  setupMode: OnboardingSetupMode;
+  localOnly: boolean;
+  requireSignIn: boolean;
+  returnedToAuth: boolean;
+}): boolean {
+  if (stepId !== "auth") return false;
+  if (localOnly) return true;
+  return (
+    ACCOUNT_STEP_SKIPPED_BY_DEFAULT && !requireSignIn && !returnedToAuth && setupMode !== "cloud"
+  );
+}
+
+/**
+ * Whether the permissions step offers Back to the account step. A guest who never saw
+ * that step (it was skipped by default) has nothing to go back to, and Back would open
+ * the sign-in screen.
+ */
+export function permissionsStepOffersBack({
+  hasHistory,
+  authPath,
+  setupMode,
+  localOnly,
+  requireSignIn,
+}: {
+  hasHistory: boolean;
+  authPath: OnboardingAuthPath;
+  setupMode: OnboardingSetupMode;
+  localOnly: boolean;
+  requireSignIn: boolean;
+}): boolean {
+  if (!hasHistory) return false;
+  const accountStepSkipped = skipsAccountStep({
+    stepId: "auth",
+    setupMode,
+    localOnly,
+    requireSignIn,
+    returnedToAuth: false,
+  });
+  return !(authPath === "guest" && accountStepSkipped);
+}
+
 export function getOnboardingRoute(context: OnboardingRouteContext): OnboardingStepId[] {
   if (context.authPath === null) return ["auth"];
 
@@ -247,7 +321,12 @@ export function getOnboardingRoute(context: OnboardingRouteContext): OnboardingS
         // finalizeOnboarding registers dictationHotkey either way, and skipping
         // these steps shipped users who neither granted the mic nor knew their
         // trigger key.
-        (["auth", "permissions", "dictation-hotkey", "setup-choice"] as OnboardingStepId[])
+        ([
+          "auth",
+          "permissions",
+          "dictation-hotkey",
+          ...(GUESTS_SET_UP_LOCALLY ? [] : ["setup-choice"]),
+        ] as OnboardingStepId[])
       : [
           ...ACCOUNT_ROUTE,
           ...(context.agentAllowed
@@ -260,9 +339,12 @@ export function getOnboardingRoute(context: OnboardingRouteContext): OnboardingS
     route.splice(route.indexOf("auth") + 1, 0, "required-models");
   }
 
-  if (context.setupMode && context.setupMode !== "cloud") {
+  // A guest session saved before it had a setup mode still ends on the local setup.
+  const setupMode =
+    context.authPath === "guest" ? guestSetupMode(context.setupMode) : context.setupMode;
+  if (setupMode && setupMode !== "cloud") {
     route.push(
-      ...SETUP_ROUTES[context.setupMode].filter(
+      ...SETUP_ROUTES[setupMode].filter(
         (stepId) => context.agentAllowed || !stepId.endsWith("assistant")
       )
     );

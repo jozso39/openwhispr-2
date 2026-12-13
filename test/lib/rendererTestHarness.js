@@ -564,9 +564,12 @@ function installMicCaptureGlobals(t) {
 
 // A real DOM (happy-dom) on the globals React DOM and the components read,
 // for tests that click, type and press keys. Restored after the test.
-async function installHappyDom(t) {
+async function installHappyDom(t, { initialStorage = {} } = {}) {
   const { Window } = await import("happy-dom");
   const happyWindow = new Window();
+  for (const [key, value] of Object.entries(initialStorage)) {
+    happyWindow.localStorage.setItem(key, String(value));
+  }
   const fromWindow = [
     "document",
     "Node",
@@ -604,6 +607,12 @@ async function installHappyDom(t) {
   return happyWindow;
 }
 
+// A fresh OpenWispr 2 profile records notes with a local model, and a start with no
+// model downloaded waits on the model chooser. Note recording tests that exercise a
+// Cloud session seed the profile with Cloud meeting transcription instead, which is
+// also what turns the local-first seed off (src/stores/localFirstDefaults.ts).
+const CLOUD_MEETING_STORAGE = Object.freeze({ meetingTranscriptionMode: "openwhispr" });
+
 // The real useAuth loads the auth client, whose session work outlives a test's
 // browser globals; hooks that only read the user get a signed-out stand-in.
 const SIGNED_OUT_AUTH_MOCK = {
@@ -617,6 +626,7 @@ function userTextOf(content) {
 }
 
 module.exports = {
+  CLOUD_MEETING_STORAGE,
   SIGNED_OUT_AUTH_MOCK,
   addTeardown,
   createRendererServer,

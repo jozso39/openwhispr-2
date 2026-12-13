@@ -4,6 +4,7 @@ import {
   LEGACY_ONBOARDING_STEP_KEY,
   ONBOARDING_SESSION_KEY,
   createOnboardingSession,
+  guestSetupMode,
   migrateLegacyOnboardingStep,
   parseOnboardingSession,
   type OnboardingAuthPath,
@@ -24,6 +25,7 @@ function readInitialSession(): OnboardingSession {
   );
   if (localStorage.getItem("authenticationSkipped") === "true") {
     session.authPath = "guest";
+    session.setupMode = guestSetupMode(session.setupMode);
   } else if (session.currentStepId !== "auth") {
     // A legacy save mid-flow means the auth step was already behind the user.
     // Left null, getOnboardingRoute returns ["auth"] and the reconcile clamp
@@ -64,7 +66,12 @@ export function useOnboardingSession() {
   }, []);
 
   const setAuthPath = useCallback((authPath: OnboardingAuthPath) => {
-    setSession((current) => ({ ...current, authPath }));
+    setSession((current) => ({
+      ...current,
+      authPath,
+      // A guest has no setup choice to make (see GUESTS_SET_UP_LOCALLY).
+      setupMode: authPath === "guest" ? guestSetupMode(current.setupMode) : current.setupMode,
+    }));
   }, []);
 
   const setSetupMode = useCallback((setupMode: OnboardingSetupMode) => {
