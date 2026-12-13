@@ -156,6 +156,26 @@ test("a fresh install skips the account step as a guest unless policy or Cloud a
   assert.equal(skipsAccountStep({ ...base, stepId: "permissions" }), false);
 });
 
+test("a guest who never saw the account step gets no Back from the permissions step", async () => {
+  const { permissionsStepOffersBack } = await load();
+  const guest = {
+    hasHistory: true,
+    authPath: "guest",
+    setupMode: "local",
+    localOnly: false,
+    requireSignIn: false,
+  };
+  // Back would open the sign-in screen the guest never saw.
+  assert.equal(permissionsStepOffersBack(guest), false);
+  assert.equal(permissionsStepOffersBack({ ...guest, localOnly: true }), false);
+  // A guest who chose that on the sign-in screen (policy, or after asking for Cloud) can go back.
+  assert.equal(permissionsStepOffersBack({ ...guest, requireSignIn: true }), true);
+  assert.equal(permissionsStepOffersBack({ ...guest, setupMode: "cloud" }), true);
+  // A signed-in user keeps Back to the welcome screen, where Log out lives.
+  assert.equal(permissionsStepOffersBack({ ...guest, authPath: "account" }), true);
+  assert.equal(permissionsStepOffersBack({ ...guest, hasHistory: false }), false);
+});
+
 test("policy removes assistant states", async () => {
   const { getOnboardingRoute } = await load();
   const route = getOnboardingRoute({ authPath: "account", setupMode: null, agentAllowed: false });

@@ -73,6 +73,7 @@ import {
   getStepAfterSkippingAssistantHotkey,
   isSetupDecisionStep,
   reconcileStepWithRoute,
+  permissionsStepOffersBack,
   skipsAccountStep,
   resetOnboardingProgress,
   resolveEnterpriseWorkspaceForOnboarding,
@@ -1110,7 +1111,13 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 : undefined
             }
             onBack={
-              session.history.length > 0
+              permissionsStepOffersBack({
+                hasHistory: session.history.length > 0,
+                authPath: session.authPath,
+                setupMode: session.setupMode,
+                localOnly,
+                requireSignIn,
+              })
                 ? () => {
                     setReturnedToAuth(true);
                     goBack();

@@ -277,6 +277,35 @@ export function skipsAccountStep({
   );
 }
 
+/**
+ * Whether the permissions step offers Back to the account step. A guest who never saw
+ * that step (it was skipped by default) has nothing to go back to, and Back would open
+ * the sign-in screen.
+ */
+export function permissionsStepOffersBack({
+  hasHistory,
+  authPath,
+  setupMode,
+  localOnly,
+  requireSignIn,
+}: {
+  hasHistory: boolean;
+  authPath: OnboardingAuthPath;
+  setupMode: OnboardingSetupMode;
+  localOnly: boolean;
+  requireSignIn: boolean;
+}): boolean {
+  if (!hasHistory) return false;
+  const accountStepSkipped = skipsAccountStep({
+    stepId: "auth",
+    setupMode,
+    localOnly,
+    requireSignIn,
+    returnedToAuth: false,
+  });
+  return !(authPath === "guest" && accountStepSkipped);
+}
+
 export function getOnboardingRoute(context: OnboardingRouteContext): OnboardingStepId[] {
   if (context.authPath === null) return ["auth"];
 
