@@ -1213,14 +1213,14 @@ export default function SettingsPage({
 
   const platform = getCachedPlatform();
 
-  const [modelListUpdates, setModelListUpdates] = useState(true);
+  const [modelListUpdates, setModelListUpdates] = useState(false);
   // The toggle shows the default until the saved value is read, so it stays off limits until then.
   const [modelListUpdatesLoaded, setModelListUpdatesLoaded] = useState(false);
   const modelListUpdatesRequest = useRef(0);
   useEffect(() => {
     if (activeSection !== "privacyData") return;
     const request = ++modelListUpdatesRequest.current;
-    (window.electronAPI?.getModelRegistryUpdates?.() ?? Promise.resolve(true))
+    (window.electronAPI?.getModelRegistryUpdates?.() ?? Promise.resolve(false))
       .then((enabled) => {
         if (request === modelListUpdatesRequest.current) setModelListUpdates(enabled);
       })
