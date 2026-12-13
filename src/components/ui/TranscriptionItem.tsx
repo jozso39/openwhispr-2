@@ -336,11 +336,12 @@ export default function TranscriptionItem({
                 : t("controlPanel.history.discarded.badge")}
             </span>
             <span className="truncate text-sm text-secondary">
-              {(silenceGateLabel ?? discardedDuration)
-                ? t("controlPanel.history.discarded.recordingWithDuration", {
-                    duration: discardedDuration,
-                  })
-                : t("controlPanel.history.discarded.recording")}
+              {silenceGateLabel ??
+                (discardedDuration
+                  ? t("controlPanel.history.discarded.recordingWithDuration", {
+                      duration: discardedDuration,
+                    })
+                  : t("controlPanel.history.discarded.recording"))}
             </span>
           </div>
         ) : (
