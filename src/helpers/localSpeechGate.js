@@ -35,14 +35,16 @@ export const DICTATION_GATE = Object.freeze({
   // an impulse: a frame with at least IMPULSE_SHARE of its energy in its
   // loudest IMPULSE_MS is a key click or a tap on the desk (clicks measured
   // 0.65 and up, speech 0.27 to 0.41 at the median), so the clicks at press and
-  // release cannot hold quiet speech down. When every frame is one, the loudest
-  // frame sets the level. A frame is raised no further than to FRAME_PEAK_LIMIT
+  // release cannot hold quiet speech down. The IMPULSE_TAIL_FRAMES after one
+  // are its decay and do not set the level either. When every frame is one, the
+  // loudest frame sets the level. A frame is raised no further than to FRAME_PEAK_LIMIT
   // (so a click raised with quiet speech stays a click) and a raised sample is
   // kept within [-1, 1].
   TARGET_PEAK: 0.1,
   MAX_GAIN: 31.6,
   IMPULSE_SHARE: 0.6,
   IMPULSE_MS: 8,
+  IMPULSE_TAIL_FRAMES: 1,
   FRAME_PEAK_LIMIT: 0.2,
   // The app's own start and stop cues (dictationCues.js START_NOTES and
   // STOP_NOTES: two sine notes of 90 ms, 25 ms apart) reach the microphone,
@@ -331,8 +333,8 @@ export function findStartCueFrames(samples, startCueMs) {
   return cueOnlyFrames(samples, span);
 }
 
-// Each frame's peak (scaled to [0, 1]) and whether it is an impulse (see
-// IMPULSE_SHARE).
+// Each frame's peak (scaled to [0, 1]) and whether it is an impulse or the
+// decay just after one (see IMPULSE_SHARE).
 function frameLevels(samples) {
   const size = DICTATION_GATE.FRAME_SAMPLES;
   const width = (DICTATION_GATE.IMPULSE_MS / 1000) * DICTATION_GATE.SAMPLE_RATE;
@@ -354,7 +356,13 @@ function frameLevels(samples) {
     peaks.push(peak);
     impulses.push(total > 0 && loudest / total >= DICTATION_GATE.IMPULSE_SHARE);
   }
-  return { peaks, impulses };
+  const tail = DICTATION_GATE.IMPULSE_TAIL_FRAMES;
+  return {
+    peaks,
+    impulses: impulses.map((_, frame) =>
+      impulses.slice(Math.max(0, frame - tail), frame + 1).some(Boolean)
+    ),
+  };
 }
 
 // The gain that raises the loudest frame Silero reads, impulses aside, to

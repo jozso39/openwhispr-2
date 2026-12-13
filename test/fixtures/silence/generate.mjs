@@ -372,7 +372,7 @@ pass["word-cs-ne-fast"] = spoken(speech("cs", "ne", { wpm: 260 }));
 // failing, so a change that fixes one shows up in its table.
 const KNOWN_WRONG = {
   ignore: [],
-  pass: ["word-cs-jo-fast", "word-cs-jo-quiet-between-loud-clicks"],
+  pass: [],
 };
 
 for (const folder of ["ignore", "pass", "known-wrong"]) {

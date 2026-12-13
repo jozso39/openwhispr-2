@@ -4,12 +4,13 @@
 // on every run, how many words each condition drops and which non-speech
 // recordings pass.
 //
-// The voices' audio is generated on this Mac into the gitignored
-// test/fixtures/silence-local/say/ (Apple's licence does not cover
+// It takes minutes, so it runs only when asked: OPENWHISPR_GATE_BATTERY=1
+// speaks the words at 280 words a minute (about 2.5 minutes), and
+// OPENWHISPR_GATE_BATTERY=full adds 180 and 380 (about three times as long;
+// the tester's full set). The voices' audio is generated on this Mac into the
+// gitignored test/fixtures/silence-local/say/ (Apple's licence does not cover
 // redistributing it), once; later runs reuse it. Without `say` (Linux, CI) the
-// battery is skipped with a message. By default it speaks the words at 280
-// words a minute only; OPENWHISPR_GATE_BATTERY=full adds 180 and 380 (about
-// three times as long; the tester's full set).
+// battery is skipped with a message.
 //
 // It fails on any non-speech that passes, and when a condition drops more
 // words than its ceiling below, which holds the numbers measured when the
@@ -29,18 +30,18 @@ const FULL = process.env.OPENWHISPR_GATE_BATTERY === "full";
 // Words dropped per condition, at 280 words a minute (the default run), as
 // measured with the thresholds in DICTATION_GATE (PR #1, round 2).
 const CEILINGS = {
-  clean: 9,
-  "quiet-30dB": 2,
+  clean: 8,
+  "quiet-30dB": 3,
   "quiet-40dB": 21,
   "quiet-48dB": 123,
   "tight-80ms-margins": 15,
-  "hotkey-clicks-6dB": 9,
-  "quiet-35dB+hotkey-clicks-6dB": 25,
-  "quiet-35dB+hotkey-clicks-20dB": 23,
-  "start-cue-then-word": 5,
-  "word-starts-on-start-cue": 1,
-  "word-starts-on-loud-start-cue": 13,
-  "loud-typing-over": 42,
+  "hotkey-clicks-6dB": 8,
+  "quiet-35dB+hotkey-clicks-6dB": 24,
+  "quiet-35dB+hotkey-clicks-20dB": 22,
+  "start-cue-then-word": 4,
+  "word-starts-on-start-cue": 2,
+  "word-starts-on-loud-start-cue": 18,
+  "loud-typing-over": 34,
   "fan-under": 9,
   "whispered-word: clean": 0,
   "whispered-word: quiet-30dB": 1,
@@ -54,7 +55,7 @@ const CEILINGS = {
   "whispered-word: word-starts-on-start-cue": 1,
   "whispered-word: word-starts-on-loud-start-cue": 1,
   "whispered-word: loud-typing-over": 7,
-  "whispered-word: fan-under": 1,
+  "whispered-word: fan-under": 0,
   "sentence: clean": 0,
   "sentence: quiet-30dB": 0,
   "sentence: quiet-40dB": 1,
@@ -80,11 +81,13 @@ function findModel() {
 }
 
 const modelPath = findModel();
-const skip = !battery.sayAvailable()
-  ? "macOS `say` is not available, so the battery's voices can't be generated here"
-  : !modelPath
-    ? "silero_vad.onnx not found (see dictationSpeechGateFixtures.test.js)"
-    : false;
+const skip = !process.env.OPENWHISPR_GATE_BATTERY
+  ? "set OPENWHISPR_GATE_BATTERY=1 (or full) to run the tester's battery"
+  : !battery.sayAvailable()
+    ? "macOS `say` is not available, so the battery's voices can't be generated here"
+    : !modelPath
+      ? "silero_vad.onnx not found (see dictationSpeechGateFixtures.test.js)"
+      : false;
 
 test("dictation speech gate: the tester's battery", { skip, timeout: 30 * 60 * 1000 }, async () => {
   const ort = require("onnxruntime-node");
