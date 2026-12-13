@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { getPlatform } from "../../utils/platform";
 import { useWindowControls } from "../../hooks/useWindowControls";
 import { DitheredHero } from "./DitheredHero";
+import { BrandMarkIcon } from "../dictation/BrandMarkIcon";
 // Imported (not referenced by path) so Vite fingerprints it and it resolves
 // under the packaged app's file:// origin. See .onboarding-canvas.
 import onboardingBackgroundLight from "@/assets/onboarding-bg-light.svg";
@@ -407,22 +408,5 @@ export function CompactOnboardingFrame({
 }
 
 export function BrandMark({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 1024 1024"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <g stroke="currentColor" strokeWidth="77" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M425 146 L512 211 L599 146" />
-        <path d="M276 593V693" />
-        <path d="M394 519V767" />
-        <path d="M512 407V879" />
-        <path d="M630 519V767" />
-        <path d="M748 593V693" />
-      </g>
-    </svg>
-  );
+  return <BrandMarkIcon className={className} />;
 }
