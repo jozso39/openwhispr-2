@@ -21,7 +21,11 @@ interface InstructionSet {
 // language the line names and follow no "unless the material is in another
 // language" clause, so the line names the language the material is in, names
 // none when the material is in a language without a prompt set, and falls back
-// to the dictation language only when the material doesn't tell.
+// to the dictation language only when the material has some sign of it. When
+// the material doesn't tell at all, the line still names no language, but under
+// a dictation language with its own set (Czech, Slovak) it is worded in that
+// language, so a model that can't tell writes the user's language rather than
+// English.
 const SUMMARY_LANGUAGE_INSTRUCTIONS: Partial<Record<PromptLocale, InstructionSet>> & {
   en: InstructionSet;
 } = {
@@ -88,8 +92,9 @@ function asAnswer(detected: string | null): DetectedLanguage | string {
  *   the line, in English, says to write in the material's language;
  * - the dictation language, only when the material has some evidence for it
  *   and none stronger for another, worded as an expectation;
- * - otherwise no language, as with "auto": the setting never names a language
- *   the material gives no sign of.
+ * - otherwise no language: the setting never names a language the material
+ *   gives no sign of, but a Czech or Slovak setting words the line in its own
+ *   language (an English setting, "auto" and the rest keep the English line).
  */
 export function resolveSummaryLanguage(input: SummaryLanguageInput = {}): SummaryLanguage {
   const setting = resolvePromptLanguage({ language: input.language }).spokenLanguage;
@@ -98,10 +103,13 @@ export function resolveSummaryLanguage(input: SummaryLanguageInput = {}): Summar
   const found = asAnswer(
     confident ?? (fromText ? detectTextLanguage(input.material, setting) : null)
   );
+  const settingSet = found === null ? findPromptLocale(setting) : undefined;
   const { spokenLanguage, promptLocale } =
     found === "other"
       ? { spokenLanguage: undefined, promptLocale: "en" as PromptLocale }
-      : resolvePromptLanguage({ language: found, uiLanguage: input.uiLanguage });
+      : settingSet && settingSet !== "en" && settingSet in SUMMARY_LANGUAGE_INSTRUCTIONS
+        ? { spokenLanguage: undefined, promptLocale: settingSet }
+        : resolvePromptLanguage({ language: found, uiLanguage: input.uiLanguage });
   const wordedIn = promptLocale in SUMMARY_LANGUAGE_INSTRUCTIONS ? promptLocale : "en";
   const set = SUMMARY_LANGUAGE_INSTRUCTIONS[wordedIn] ?? SUMMARY_LANGUAGE_INSTRUCTIONS.en;
   const language = spokenLanguage ? formatLanguageList([spokenLanguage], wordedIn) : "";
