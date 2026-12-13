@@ -14,6 +14,8 @@ const AudioStorageManager = require("../../src/helpers/audioStorage.js");
 const { noteIdFromMeetingFile } = AudioStorageManager;
 const {
   MeetingAudioRecorder,
+  MeetingAudioSession,
+  MAX_TAKES,
   createStereoTimeline,
 } = require("../../src/helpers/meetingAudioRecorder.js");
 const { getFFmpegPath } = require("../../src/helpers/ffmpegUtils.js");
@@ -240,7 +242,7 @@ test("the sweep removes recordings whose note is gone, except the one being writ
   const live = db.getLiveNoteIds();
   assert.equal(live.has(kept.id), true);
   assert.equal(live.has(deleted.id), false, "a tombstoned note is gone");
-  storage.deleteOrphanedMeetingAudio((noteId) => live.has(noteId), { exceptPath: recording });
+  storage.deleteOrphanedMeetingAudio((noteId) => live.has(noteId), { exceptPaths: [recording] });
 
   assert.equal(fs.existsSync(keptFile), true);
   assert.equal(fs.existsSync(orphan), false);
@@ -301,6 +303,149 @@ test("only a meeting file in the recordings folder is moved", (t) => {
   assert.equal(storage.moveMeetingAudioToNote(outside, 4), null);
   const dictation = path.join(storage.meetingAudioDir, "OpenWhispr-2026-12-12-00-00-00-7.webm");
   assert.equal(storage.moveMeetingAudioToNote(dictation, 4), null);
+});
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+// 100 ms of both channels, stamped now, the way capture delivers them.
+function feedNow(target) {
+  const at = Date.now() - 100;
+  target.write("mic", pcm(100, 3000), at);
+  target.write("system", pcm(100, -3000), at);
+}
+
+async function feedUntil(target, done, maxChunks = 150) {
+  for (let i = 0; i < maxChunks && !done(); i++) {
+    feedNow(target);
+    await tick();
+  }
+  assert.equal(done(), true, "waited too long for FFmpeg");
+}
+
+test("an encoder killed mid-meeting keeps its file, and the rest goes to a second take", async (t) => {
+  const storage = storageIn(t);
+  const changed = [];
+  const restarted = [];
+  const session = new MeetingAudioSession({
+    storage,
+    noteId: 7,
+    sessionId: "kill-session",
+    onChanged: (noteId) => changed.push(noteId),
+    onRestarted: (noteId) => restarted.push(noteId),
+  });
+  t.after(() => session.finish());
+  const [first] = session.protectedPaths;
+  await feedUntil(session, () => fs.existsSync(first));
+  await feedUntil(session, () => fs.statSync(first).size > 4000);
+
+  session._current.recorder._process.kill("SIGKILL");
+  await feedUntil(session, () => session.protectedPaths.length === 2);
+  const second = session.protectedPaths[1];
+  assert.notEqual(second, first, "a take of its own");
+  await feedUntil(session, () => fs.existsSync(second));
+  for (let i = 0; i < 10; i++) {
+    feedNow(session);
+    await tick();
+  }
+  await session.finish();
+
+  assert.deepEqual(restarted, [7], "the user hears of it once");
+  assert.equal(fs.existsSync(first), true, "the killed take is kept");
+  const takes = storage.listNoteAudio(7);
+  assert.equal(takes.length, 2);
+  for (const take of takes) {
+    const seconds = probeDurationSeconds(path.join(storage.meetingAudioDir, take.fileName));
+    assert.ok(seconds > 0.5, `take ${JSON.stringify(take)} plays for ${seconds}s`);
+  }
+  assert.ok(changed.includes(7));
+  assert.deepEqual(session.protectedPaths, [], "nothing held once settled");
+});
+
+test("an encoder killed before it wrote audio leaves no file and no second take", async (t) => {
+  const storage = storageIn(t);
+  const restarted = [];
+  const session = new MeetingAudioSession({
+    storage,
+    noteId: 8,
+    sessionId: "early",
+    onRestarted: (noteId) => restarted.push(noteId),
+  });
+  session._current.recorder._process.kill("SIGKILL");
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await session.finish();
+  assert.deepEqual(restarted, []);
+  assert.deepEqual(storage.listNoteAudio(8), []);
+});
+
+// Takes without FFmpeg: each reports audio, and ends when the test says so.
+function fakeRecorders() {
+  const made = [];
+  const createRecorder = (filePath, { onUnexpectedEnd }) => {
+    const recorder = {
+      filePath,
+      receivedAudio: true,
+      writes: 0,
+      write() {
+        this.writes++;
+      },
+      end: () => onUnexpectedEnd(new Error("killed")),
+      stop: async () => {
+        fs.writeFileSync(recorder.filePath, "ogg");
+        return { success: true, path: recorder.filePath };
+      },
+    };
+    made.push(recorder);
+    return recorder;
+  };
+  return { made, createRecorder };
+}
+
+test("restarts stop at the take limit, and every take moves to the note's copy", async (t) => {
+  const storage = storageIn(t);
+  const { made, createRecorder } = fakeRecorders();
+  const session = new MeetingAudioSession({ storage, noteId: 3, sessionId: "s", createRecorder });
+  for (let i = 0; i < MAX_TAKES + 2; i++) made.at(-1).end();
+  assert.equal(made.length, MAX_TAKES, "no endless restarts");
+  session.write("mic", pcm(100, 1), Date.now());
+  assert.equal(made.at(-1).writes, 0, "after the last take ends, nothing is written");
+  await new Promise((resolve) => setImmediate(resolve));
+
+  session.moveToNote(30);
+  await session.finish();
+  assert.equal(storage.listNoteAudio(3).length, 0);
+  assert.equal(storage.listNoteAudio(30).length, MAX_TAKES);
+});
+
+test("a failed start deletes every take", async (t) => {
+  const storage = storageIn(t);
+  const { made, createRecorder } = fakeRecorders();
+  const session = new MeetingAudioSession({ storage, noteId: 4, sessionId: "s", createRecorder });
+  made[0].end();
+  await session.finish({ keep: false });
+  assert.deepEqual(storage.listNoteAudio(4), []);
+});
+
+test("a note deleted mid-meeting keeps the meeting's takes for its copy", (t) => {
+  const storage = storageIn(t);
+  const { made, createRecorder } = fakeRecorders();
+  const session = new MeetingAudioSession({ storage, noteId: 5, sessionId: "s", createRecorder });
+  fs.writeFileSync(made[0].filePath, "ogg");
+  made[0].end();
+  fs.writeFileSync(made[1].filePath, "ogg");
+  storage.deleteNoteAudio(5, { exceptPaths: session.protectedPaths });
+  assert.equal(fs.existsSync(made[0].filePath), true);
+  assert.equal(fs.existsSync(made[1].filePath), true);
+});
+
+test("every folder, space and account delete sweeps the recordings it orphaned", () => {
+  const source = fs.readFileSync(path.join(__dirname, "../../src/helpers/ipcHandlers.js"), "utf8");
+  const sites = [
+    /this\.databaseManager\.deleteFolder\(id\);\s*if \(result\?\.success\) \{\s*this\._sweepOrphanedMeetingAudio\(\);/,
+    /this\.databaseManager\.hardDeleteFolder\(id, options\);\s*if \(result\?\.success\) \{\s*this\._sweepOrphanedMeetingAudio\(\);/,
+    /this\.databaseManager\.purgeSpace\(id, options\);\s*if \(result\?\.success\) \{\s*this\._sweepOrphanedMeetingAudio\(\);/,
+    /deleteAudioForTranscriptions\(result\.deletedTranscriptionIds\);\s*this\._sweepOrphanedMeetingAudio\(\);/,
+  ];
+  for (const site of sites) assert.match(source, site);
 });
 
 test("every path that deletes a note by id deletes its recordings", () => {

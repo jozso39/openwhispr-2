@@ -3133,6 +3133,7 @@
       "audioRetention": "Audio Retention",
       "audioRetentionDescription": "Store dictation and meeting audio locally for re-transcription and download. Audio files on this device are deleted automatically after the retention period, whichever account recorded them. Deleting a note deletes its recordings.",
       "audioRetentionDisabled": "Disabled",
+      "audioRetentionDisabledNote": "No new audio is saved. Audio already on this device stays until you clear it.",
       "retentionDays_one": "{{count}} day",
       "retentionDays_other": "{{count}} days",
       "audioStorageUsage": "Storage Usage",
@@ -3141,6 +3142,7 @@
       "audioStorageHistoryEmpty": "No audio files in this history",
       "clearHistoryAudio": "Clear Audio",
       "clearAllAudioConfirm": "Delete all stored audio files? This cannot be undone.",
+      "clearAllAudioConfirmDescription": "This deletes {{count}} audio files ({{size}}) from this device, meeting recordings included. A meeting can't be recorded again.",
       "dataRetention": "Data Retention",
       "dataRetentionDescription": "Store transcriptions and audio locally in your history. When disabled, transcriptions are pasted but not saved.",
       "transcriptRetention": "Transcript Retention",
@@ -5059,7 +5061,13 @@
       "signInExpired": "Your sign-in has expired, so Note Recording can't renew its connection and may stop. Sign in again once this recording ends.",
       "systemAudioSilent": {
         "title": "No meeting audio detected yet",
-        "description": "Only your microphone has picked up sound so far. On a video call? Check that the meeting audio is playing on this computer and isn't muted. Recording in person? You can ignore this — your microphone captures the room."
+        "description": "Only your microphone has picked up sound so far. On a video call? Check that the meeting audio is playing on this computer and isn't muted. Recording in person? You can ignore this — your microphone captures the room.",
+        "descriptionMac": "Only your microphone has picked up sound so far. On a video call? Check that the meeting audio is playing on this computer and that OpenWhispr is turned on in System Settings → Privacy & Security → Screen & System Audio Recording. Recording in person? You can ignore this.",
+        "openSettings": "Open System Settings"
+      },
+      "audioRestarted": {
+        "title": "Meeting audio restarted",
+        "description": "The audio recorder stopped, so the rest of this meeting is saved as another recording in this note. The audio saved so far is kept."
       },
       "micInput2": {
         "title": "Your microphone may be on Input 2",

@@ -1,4 +1,5 @@
 const { spawn } = require("child_process");
+const fs = require("fs");
 const debugLogger = require("./debugLogger");
 const { getFFmpegPath } = require("./ffmpegUtils");
 
@@ -14,6 +15,8 @@ const DRAIN_INTERVAL_MS = 500;
 // Stereo speech at about 0.4 MB per minute; each channel still decodes as a
 // clean 24 kHz mono track for a later transcription.
 const BITRATE = "48k";
+// Takes per meeting: the first plus restarts after its encoder ended early.
+const MAX_TAKES = 4;
 
 // Places the microphone and system-audio tracks of a meeting on one timeline
 // and hands them back as interleaved stereo PCM (left mic, right system).
@@ -125,9 +128,12 @@ function createStereoTimeline({ sampleRate = SAMPLE_RATE, gapMs = GAP_MS } = {})
 // pages, so a file whose writer was killed still plays up to its last page, and
 // FFmpeg finishes the file by itself when the app's end of the pipe closes.
 class MeetingAudioRecorder {
-  constructor(filePath, { now = Date.now, spawnProcess = spawn } = {}) {
+  // `onUnexpectedEnd` hears of an encoder that ended before stop() asked it to.
+  constructor(filePath, { now = Date.now, spawnProcess = spawn, onUnexpectedEnd = null } = {}) {
     this.filePath = filePath;
     this._now = now;
+    this._onUnexpectedEnd = onUnexpectedEnd;
+    this._sentBytes = 0;
     this._timeline = createStereoTimeline();
     this._failed = false;
     this._closed = new Promise((resolve) => {
@@ -190,10 +196,18 @@ class MeetingAudioRecorder {
     clearInterval(this._drainTimer);
     debugLogger.warn("Meeting audio recording failed", { error: error.message }, "audio-storage");
     this._resolveClosed();
+    if (!this._stopping) this._onUnexpectedEnd?.(error);
+  }
+
+  // Anything FFmpeg was handed is a playable file once it holds an audio page,
+  // however its encoder ended.
+  get receivedAudio() {
+    return this._sentBytes > 0;
   }
 
   _send(pcm) {
     if (this._failed || pcm.length === 0) return;
+    this._sentBytes += pcm.length;
     this._process.stdin.write(pcm);
   }
 
@@ -221,11 +235,159 @@ class MeetingAudioRecorder {
     }
     await this._closed;
     return {
-      success: !this._failed && this._timeline.startedAt !== null,
+      success:
+        this._timeline.startedAt !== null &&
+        (!this._failed || (this.receivedAudio && hasAudioPages(this.filePath))),
       path: this.filePath,
       durationMs: this._timeline.durationMs,
     };
   }
 }
 
-module.exports = { MeetingAudioRecorder, createStereoTimeline };
+// An Ogg Opus file opens with two header pages; a third holds audio.
+function hasAudioPages(filePath) {
+  let fd;
+  try {
+    fd = fs.openSync(filePath, "r");
+    const head = Buffer.alloc(64 * 1024);
+    const read = fs.readSync(fd, head, 0, head.length, 0);
+    let pages = 0;
+    for (let at = head.indexOf("OggS"); at !== -1 && at < read; at = head.indexOf("OggS", at + 4)) {
+      if (++pages >= 3) return true;
+    }
+    return false;
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+// One meeting's recording on disk, one file per take. A take whose encoder ends
+// mid-meeting keeps what it wrote, and the rest of the meeting goes to a new
+// take of the same note.
+class MeetingAudioSession {
+  constructor({
+    storage,
+    noteId,
+    sessionId,
+    createRecorder = (filePath, options) => new MeetingAudioRecorder(filePath, options),
+    onChanged = () => {},
+    onRestarted = () => {},
+  }) {
+    this._storage = storage;
+    this.noteId = noteId;
+    this._sessionId = sessionId;
+    this._createRecorder = createRecorder;
+    this._onChanged = onChanged;
+    this._onRestarted = onRestarted;
+    this._takes = [];
+    this._current = null;
+    this._finishing = false;
+    this._settled = false;
+    this._openTake();
+  }
+
+  // Files the meeting still holds: no delete or sweep may take them until the
+  // recording ends, so a note deleted mid-meeting can hand them to its copy.
+  get protectedPaths() {
+    return this._settled ? [] : this._takes.map((take) => take.recorder.filePath);
+  }
+
+  write(source, buffer, capturedAt) {
+    this._current?.recorder.write(source, buffer, capturedAt);
+  }
+
+  // The recording went on in a copy of its note: every take follows. A rename
+  // that fails here (Windows won't rename an open file) is made again as the
+  // take settles.
+  moveToNote(noteId) {
+    this.noteId = noteId;
+    for (const take of this._takes) this._fileUnderNote(take);
+  }
+
+  // Resolves once every take is complete on disk, or deleted when `keep` is
+  // false (a start that failed) or the take holds no audio.
+  async finish({ keep = true } = {}) {
+    this._finishing = true;
+    this._current = null;
+    for (const take of this._takes) take.settling ??= this._settle(take);
+    await Promise.all(this._takes.map((take) => take.settling));
+    if (!keep) {
+      for (const take of this._takes) this._delete(take);
+      this._onChanged(this.noteId);
+    }
+    this._settled = true;
+  }
+
+  _openTake() {
+    const filePath = this._storage.createMeetingAudioPath(
+      this.noteId,
+      this._sessionId,
+      new Date(),
+      this._takes.length + 1
+    );
+    const take = { recorder: null, settling: null };
+    take.recorder = this._createRecorder(filePath, {
+      onUnexpectedEnd: () => this._takeEnded(take),
+    });
+    this._takes.push(take);
+    this._current = take;
+  }
+
+  _takeEnded(take) {
+    if (this._finishing || this._current !== take) return;
+    this._current = null;
+    // A take that never wrote audio (FFmpeg missing or refusing its input) would
+    // fail again: the meeting goes on without a file.
+    if (take.recorder.receivedAudio && this._takes.length < MAX_TAKES) {
+      this._openTake();
+      if (this._takes.length === 2) this._onRestarted(this.noteId);
+    }
+    take.settling = this._settle(take);
+  }
+
+  async _settle(take) {
+    const result = await take.recorder.stop();
+    if (result.success) this._fileUnderNote(take);
+    else this._delete(take);
+    this._onChanged(this.noteId);
+  }
+
+  _fileUnderNote(take) {
+    try {
+      take.recorder.filePath = this._storage.moveMeetingAudioToNote(
+        take.recorder.filePath,
+        this.noteId
+      );
+    } catch (error) {
+      debugLogger.warn(
+        "Could not rename a meeting recording to its note",
+        { error: error.message, noteId: this.noteId },
+        "audio-storage"
+      );
+    }
+  }
+
+  _delete(take) {
+    try {
+      fs.unlinkSync(take.recorder.filePath);
+    } catch (error) {
+      if (error.code !== "ENOENT") {
+        debugLogger.warn(
+          "Could not delete a meeting recording",
+          { error: error.message },
+          "audio-storage"
+        );
+      }
+    }
+  }
+}
+
+module.exports = {
+  MeetingAudioRecorder,
+  MeetingAudioSession,
+  createStereoTimeline,
+  hasAudioPages,
+  MAX_TAKES,
+};

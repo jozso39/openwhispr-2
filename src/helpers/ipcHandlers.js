@@ -603,7 +603,7 @@ const {
 const { dropNoSpeechSegments } = require("./noSpeechSegments");
 const { SCRIBE_SILENCE_MARKER } = require("../utils/scribeSilence.js");
 const { audioNeverExpires } = require("../utils/audioRetention.js");
-const { MeetingAudioRecorder } = require("./meetingAudioRecorder");
+const { MeetingAudioSession } = require("./meetingAudioRecorder");
 const {
   supportsWhisperSegments,
   timestampRequestFields,
@@ -2179,16 +2179,35 @@ class IPCHandlers {
         if (analyticsPurged > 0) broadcastToWindows("analytics-changed");
       }
       if (audioRetentionDays > 0 && !audioNeverExpires(audioRetentionDays)) {
-        this.audioStorageManager.cleanupExpiredAudio(audioRetentionDays, this.databaseManager);
+        const expired = this.audioStorageManager.cleanupExpiredAudio(
+          audioRetentionDays,
+          this.databaseManager
+        );
+        if (expired.meetingsDeleted > 0) broadcastToWindows("note-audio-changed", {});
       }
-      // Deleting a note deletes its recordings; this catches the deletes that
-      // name no note (a folder, a space, a sync tombstone).
-      const liveNoteIds = this.databaseManager.getLiveNoteIds();
-      this.audioStorageManager.deleteOrphanedMeetingAudio((noteId) => liveNoteIds.has(noteId), {
-        exceptPath: this._meetingAudioRecorder?.filePath ?? null,
-      });
+      this._sweepOrphanedMeetingAudio();
     } catch (error) {
       debugLogger.error("Retention cleanup failed", { error: error.message }, "audio-storage");
+    }
+  }
+
+  // Deleting a note deletes its recordings. This catches the deletes that answer
+  // with notes moved or kept beside the deleted ones (a folder, a space) and the
+  // ones that name no note (a sync tombstone): whatever is no longer a live note's.
+  _sweepOrphanedMeetingAudio() {
+    try {
+      const liveNoteIds = this.databaseManager.getLiveNoteIds();
+      const { deleted } = this.audioStorageManager.deleteOrphanedMeetingAudio(
+        (noteId) => liveNoteIds.has(noteId),
+        { exceptPaths: this._meetingAudioInUse() }
+      );
+      if (deleted > 0) broadcastToWindows("note-audio-changed", {});
+    } catch (error) {
+      debugLogger.error(
+        "Could not delete recordings of deleted notes",
+        { error: error.message },
+        "audio-storage"
+      );
     }
   }
 
@@ -3603,7 +3622,7 @@ class IPCHandlers {
         return { deleted: result.deleted, failed: true };
       }
       const meetings = this.audioStorageManager.deleteAllMeetingAudio({
-        exceptPath: this._meetingAudioRecorder?.filePath ?? null,
+        exceptPaths: this._meetingAudioInUse(),
       });
       if (meetings.deleted > 0) broadcastToWindows("note-audio-changed", {});
       return { deleted: result.deleted + meetings.deleted, failed: result.failed };
@@ -4280,6 +4299,7 @@ class IPCHandlers {
       this._captureSubfolderDeletionNotes(id, snapshots);
       const result = this.databaseManager.deleteFolder(id);
       if (result?.success) {
+        this._sweepOrphanedMeetingAudio();
         this.notifyVectorChanges();
         this._mirrorRemovedFolder(result, snapshots);
         // Subfolders first, as the database deleted them. Each event names every
@@ -4744,6 +4764,7 @@ class IPCHandlers {
           }
           this._calendarAccountsChanged();
           this.audioStorageManager.deleteAudioForTranscriptions(result.deletedTranscriptionIds);
+          this._sweepOrphanedMeetingAudio();
           this.metaActivation?.purge(accountId);
           this.notifyVectorChanges();
           for (const noteId of result.deletedNoteIds) {
@@ -4800,6 +4821,7 @@ class IPCHandlers {
       const snapshots = this._captureMirrorDeletionNotes({ space_id: id });
       const result = this.databaseManager.purgeSpace(id, options);
       if (result?.success) {
+        this._sweepOrphanedMeetingAudio();
         if (!result.preservedForOtherAccounts) {
           // The purge row and the relocated notes' trigger rows drain together.
           this.databaseManager.addPendingVectorPurge(result.spaceId);
@@ -5390,6 +5412,7 @@ class IPCHandlers {
       const snapshots = this._captureMirrorDeletionNotes({ folder_id: id });
       const result = this.databaseManager.hardDeleteFolder(id, options);
       if (result?.success) {
+        this._sweepOrphanedMeetingAudio();
         this.notifyVectorChanges();
         // Notes a pulled delete unfiled to their space's top level are among the
         // relocated notes, so _mirrorRemovedFolder writes them.
@@ -16596,7 +16619,7 @@ class IPCHandlers {
       if (sarvam) capturedAt ??= captureStartFromDelivery(outboundBuffer, Date.now());
       // The kept recording takes every real chunk as captured, before echo
       // handling or the mic gate; it writes its own silence for a capture gap.
-      if (!synthetic) this._meetingAudioRecorder?.write(source, outboundBuffer, capturedAt);
+      if (!synthetic) this._meetingAudio?.write(source, outboundBuffer, capturedAt);
       // Auto-end judges "is anyone audible" from the raw chunk of either
       // channel, before AEC/holdback/muting can swallow it.
       if (!synthetic) {
@@ -17225,48 +17248,27 @@ class IPCHandlers {
 
     // Every recording is kept as a file beside its note for as long as audio is
     // kept at all, written while the meeting runs so a crash loses nothing.
-    // The latest recording and its note, kept past its stop: a stop can still move it.
-    let meetingAudio = null;
     const startMeetingAudioRecording = (noteId, sessionId) => {
       const { dataRetentionEnabled, audioRetentionDays } = this._retentionSettings;
       if (!Number.isInteger(noteId) || !dataRetentionEnabled || audioRetentionDays <= 0) return;
-      this._meetingAudioRecorder = new MeetingAudioRecorder(
-        this.audioStorageManager.createMeetingAudioPath(noteId, sessionId)
-      );
-      meetingAudio = { noteId, recorder: this._meetingAudioRecorder };
-    };
-
-    // Names the file after the note the recording now belongs to. FFmpeg creates
-    // the file only with its first audio, and Windows won't rename an open file,
-    // so a rename that fails here is made again once the recording stops.
-    const fileMeetingAudioUnderItsNote = (entry) => {
-      try {
-        entry.recorder.filePath = this.audioStorageManager.moveMeetingAudioToNote(
-          entry.recorder.filePath,
-          entry.noteId
-        );
-      } catch (error) {
-        debugLogger.warn(
-          "Could not rename a meeting recording to its note",
-          { error: error.message, noteId: entry.noteId },
-          "audio-storage"
-        );
-      }
+      this._meetingAudio = this._lastMeetingAudio = new MeetingAudioSession({
+        storage: this.audioStorageManager,
+        noteId,
+        sessionId,
+        onChanged: (changedNoteId) =>
+          broadcastToWindows("note-audio-changed", { noteId: changedNoteId }),
+        onRestarted: (restartedNoteId) =>
+          broadcastToWindows("meeting-audio-restarted", { noteId: restartedNoteId }),
+      });
     };
 
     const finishMeetingAudioRecording = async ({ keep = true } = {}) => {
-      const recorder = this._meetingAudioRecorder;
-      if (!recorder) return;
-      this._meetingAudioRecorder = null;
-      const result = await recorder.stop();
-      if (keep && result.success) {
-        if (meetingAudio?.recorder === recorder) fileMeetingAudioUnderItsNote(meetingAudio);
-        broadcastToWindows("note-audio-changed", { noteId: meetingAudio?.noteId });
-        return;
-      }
-      // A start that failed, or a recording that never received a sample.
-      fs.unlink(recorder.filePath, () => {});
+      const session = this._meetingAudio;
+      if (!session) return;
+      this._meetingAudio = null;
+      await session.finish({ keep });
     };
+    this.finishMeetingAudioForQuit = () => finishMeetingAudioRecording();
 
     const meetingTranscriptionLifecycle = createMeetingTranscriptionLifecycle({
       onOwnerLost: (sessionId) => {
@@ -17421,10 +17423,10 @@ class IPCHandlers {
     // The recording's note vanished and the recording went on in a copy (see
     // copyRecordingNote): its file follows, or the sweep would take it with the old note.
     ipcMain.handle("meeting-audio-move-to-note", (_event, fromNoteId, toNoteId) => {
-      if (meetingAudio?.noteId !== fromNoteId || !Number.isInteger(toNoteId)) return false;
+      const session = this._lastMeetingAudio;
+      if (session?.noteId !== fromNoteId || !Number.isInteger(toNoteId)) return false;
       if (!this.databaseManager.getNote(toNoteId)) return false;
-      meetingAudio.noteId = toNoteId;
-      fileMeetingAudioUnderItsNote(meetingAudio);
+      session.moveToNote(toNoteId);
       broadcastToWindows("note-audio-changed", { noteId: toNoteId });
       return true;
     });
@@ -22871,10 +22873,17 @@ class IPCHandlers {
     return result;
   }
 
+  // The latest meeting's files until it has settled on disk; kept past its stop
+  // because a copy made at the stop still moves them.
+  _meetingAudioInUse() {
+    return this._lastMeetingAudio?.protectedPaths ?? [];
+  }
+
   _deleteNoteAudio(noteId) {
-    this.audioStorageManager.deleteNoteAudio(noteId, {
-      exceptPath: this._meetingAudioRecorder?.filePath ?? null,
+    const { deleted } = this.audioStorageManager.deleteNoteAudio(noteId, {
+      exceptPaths: this._meetingAudioInUse(),
     });
+    if (deleted > 0) broadcastToWindows("note-audio-changed", { noteId });
   }
 
   deleteNoteInternal(id) {

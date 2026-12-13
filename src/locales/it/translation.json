@@ -2370,6 +2370,7 @@
       "audioRetention": "Conservazione audio",
       "audioRetentionDescription": "Salva localmente l'audio di dettature e riunioni per la ritrascrizione e il download. I file audio su questo dispositivo vengono eliminati automaticamente al termine del periodo di conservazione, qualunque sia l'account che li ha registrati. Eliminando una nota si eliminano le sue registrazioni.",
       "audioRetentionDisabled": "Disattivato",
+      "audioRetentionDisabledNote": "Non viene salvato nuovo audio. L'audio già presente su questo dispositivo resta finché non lo cancelli.",
       "retentionDays_one": "{{count}} giorno",
       "retentionDays_other": "{{count}} giorni",
       "audioStorageUsage": "Spazio utilizzato",
@@ -2378,6 +2379,7 @@
       "audioStorageHistoryEmpty": "Nessun file audio in questa cronologia",
       "clearHistoryAudio": "Elimina audio",
       "clearAllAudioConfirm": "Eliminare tutti i file audio salvati? Questa azione è irreversibile.",
+      "clearAllAudioConfirmDescription": "Verranno eliminati {{count}} file audio ({{size}}) da questo dispositivo, comprese le registrazioni delle riunioni. Una riunione non si può registrare di nuovo.",
       "saveDiscarded": "Salva le dettature scartate",
       "saveDiscardedDescription": "Quando annulli una dettatura con Escape, conserva l'audio nella cronologia per poterla recuperare. Richiede la conservazione di dati e audio attiva."
     },
@@ -4477,7 +4479,13 @@
       "signInExpired": "La sessione è scaduta, quindi la registrazione delle note non può rinnovare la connessione e potrebbe interrompersi. Accedi di nuovo al termine di questa registrazione.",
       "systemAudioSilent": {
         "title": "Nessun audio della riunione rilevato finora",
-        "description": "Finora solo il tuo microfono ha captato suoni. Sei in una videochiamata? Verifica che l'audio della riunione venga riprodotto su questo computer e non sia disattivato. Stai registrando di persona? Puoi ignorare questo avviso: il tuo microfono cattura la stanza."
+        "description": "Finora solo il tuo microfono ha captato suoni. Sei in una videochiamata? Verifica che l'audio della riunione venga riprodotto su questo computer e non sia disattivato. Stai registrando di persona? Puoi ignorare questo avviso: il tuo microfono cattura la stanza.",
+        "descriptionMac": "Finora solo il microfono ha captato suoni. Sei in videochiamata? Controlla che l'audio della riunione venga riprodotto su questo computer e che OpenWhispr sia attivo in Impostazioni di Sistema → Privacy e sicurezza → Registrazione schermo e audio di sistema. Registri di persona? Puoi ignorare questo avviso.",
+        "openSettings": "Apri Impostazioni di Sistema"
+      },
+      "audioRestarted": {
+        "title": "Audio della riunione riavviato",
+        "description": "Il registratore audio si è fermato, quindi il resto della riunione viene salvato come un'altra registrazione in questa nota. L'audio salvato finora viene conservato."
       },
       "micInput2": {
         "title": "Il microfono potrebbe essere sull’ingresso 2",

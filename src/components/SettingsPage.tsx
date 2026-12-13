@@ -1078,6 +1078,20 @@ export default function SettingsPage({
     };
   }, [activeSection]);
 
+  // Meeting recordings can't be made again, so the delete asks first.
+  const confirmClearAllAudio = () => {
+    showConfirmDialog({
+      title: t("settingsPage.privacy.clearAllAudioConfirm"),
+      description: t("settingsPage.privacy.clearAllAudioConfirmDescription", {
+        count: audioStorageUsage.fileCount,
+        size: formatBytes(audioStorageUsage.totalBytes),
+      }),
+      confirmText: t("settingsPage.privacy.clearHistoryAudio"),
+      variant: "destructive",
+      onConfirm: handleClearAllAudio,
+    });
+  };
+
   const handleClearAllAudio = async () => {
     if (!window.electronAPI?.deleteAllAudio) return;
     let failed = true;
@@ -3356,7 +3370,11 @@ EOF`,
                   <SettingsRow
                     label={t("settingsPage.privacy.audioRetention")}
                     htmlFor={`${settingsId}-audio-retention`}
-                    description={t("settingsPage.privacy.audioRetentionDescription")}
+                    description={t(
+                      enforcedAudioRetentionDays > 0
+                        ? "settingsPage.privacy.audioRetentionDescription"
+                        : "settingsPage.privacy.audioRetentionDisabledNote"
+                    )}
                   >
                     <select
                       id={`${settingsId}-audio-retention`}
@@ -3410,7 +3428,7 @@ EOF`,
                       size="sm"
                       className="h-7 text-xs"
                       disabled={audioStorageUsage.fileCount === 0}
-                      onClick={handleClearAllAudio}
+                      onClick={confirmClearAllAudio}
                     >
                       {t("settingsPage.privacy.clearHistoryAudio")}
                     </Button>

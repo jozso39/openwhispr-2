@@ -449,6 +449,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
     "note-audio-changed",
     (callback) => (_event, data) => callback(data)
   ),
+  onMeetingAudioRestarted: registerListener(
+    "meeting-audio-restarted",
+    (callback) => (_event, data) => callback(data)
+  ),
   onNoteSynced: registerListener("note-synced", (callback) => (_event, note) => callback(note)),
   onFolderCreated: registerListener(
     "folder-created",

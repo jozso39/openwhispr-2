@@ -2334,6 +2334,7 @@
       "audioRetention": "Retenção de áudio",
       "audioRetentionDescription": "Armazena o áudio de ditados e reuniões localmente para retranscrição e download. Os arquivos de áudio deste dispositivo são excluídos automaticamente após o período de retenção, seja qual for a conta que os gravou. Excluir uma nota exclui suas gravações.",
       "audioRetentionDisabled": "Desativado",
+      "audioRetentionDisabledNote": "Nenhum áudio novo é salvo. O áudio que já está neste dispositivo fica até você limpá-lo.",
       "retentionDays_one": "{{count}} dia",
       "retentionDays_other": "{{count}} dias",
       "audioStorageUsage": "Uso de armazenamento",
@@ -2342,6 +2343,7 @@
       "audioStorageHistoryEmpty": "Nenhum arquivo de áudio neste histórico",
       "clearHistoryAudio": "Excluir áudio",
       "clearAllAudioConfirm": "Excluir todos os arquivos de áudio armazenados? Esta ação não pode ser desfeita.",
+      "clearAllAudioConfirmDescription": "Isso exclui {{count}} arquivos de áudio ({{size}}) deste dispositivo, incluindo gravações de reuniões. Uma reunião não pode ser gravada novamente.",
       "saveDiscarded": "Salvar ditados descartados",
       "saveDiscardedDescription": "Quando você cancela um ditado com Escape, mantém o áudio no histórico para poder recuperá-lo. Requer a retenção de dados e áudio ativada."
     },
@@ -4483,7 +4485,13 @@
       "signInExpired": "Sua sessão expirou, então a gravação de notas não consegue renovar a conexão e pode parar. Entre novamente quando esta gravação terminar.",
       "systemAudioSilent": {
         "title": "Nenhum áudio da reunião detectado até agora",
-        "description": "Até agora, apenas o seu microfone captou som. Está em uma videochamada? Verifique se o áudio da reunião está sendo reproduzido neste computador e não está silenciado. Está gravando presencialmente? Você pode ignorar este aviso: seu microfone capta o ambiente."
+        "description": "Até agora, apenas o seu microfone captou som. Está em uma videochamada? Verifique se o áudio da reunião está sendo reproduzido neste computador e não está silenciado. Está gravando presencialmente? Você pode ignorar este aviso: seu microfone capta o ambiente.",
+        "descriptionMac": "Até agora, só o seu microfone captou som. Em uma videochamada? Verifique se o áudio da reunião está tocando neste computador e se o OpenWhispr está ativado em Ajustes do Sistema → Privacidade e Segurança → Gravação de Tela e Áudio do Sistema. Gravando presencialmente? Pode ignorar este aviso.",
+        "openSettings": "Abrir Ajustes do Sistema"
+      },
+      "audioRestarted": {
+        "title": "O áudio da reunião foi reiniciado",
+        "description": "O gravador de áudio parou, então o resto desta reunião é salvo como outra gravação nesta nota. O áudio salvo até agora é mantido."
       },
       "micInput2": {
         "title": "Seu microfone pode estar na Entrada 2",

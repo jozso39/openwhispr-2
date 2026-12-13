@@ -3133,6 +3133,7 @@
       "audioRetention": "Audio-Aufbewahrung",
       "audioRetentionDescription": "Diktat- und Meeting-Audio lokal für erneute Transkription und Download speichern. Audiodateien auf diesem Gerät werden nach Ablauf der Aufbewahrungsfrist automatisch gelöscht, unabhängig davon, welches Konto sie aufgenommen hat. Beim Löschen einer Notiz werden ihre Aufnahmen gelöscht.",
       "audioRetentionDisabled": "Deaktiviert",
+      "audioRetentionDisabledNote": "Neues Audio wird nicht gespeichert. Audio, das bereits auf diesem Gerät ist, bleibt, bis du es löschst.",
       "retentionDays_one": "{{count}} Tag",
       "retentionDays_other": "{{count}} Tage",
       "audioStorageUsage": "Speicherverbrauch",
@@ -3141,6 +3142,7 @@
       "audioStorageHistoryEmpty": "Keine Audiodateien in diesem Verlauf",
       "clearHistoryAudio": "Audio löschen",
       "clearAllAudioConfirm": "Alle gespeicherten Audiodateien löschen? Dies kann nicht rückgängig gemacht werden.",
+      "clearAllAudioConfirmDescription": "Dadurch werden {{count}} Audiodateien ({{size}}) von diesem Gerät gelöscht, Meeting-Aufnahmen eingeschlossen. Ein Meeting lässt sich nicht erneut aufnehmen.",
       "dataRetention": "Datenaufbewahrung",
       "dataRetentionDescription": "Transkriptionen und Audio lokal im Verlauf speichern. Wenn deaktiviert, werden Transkriptionen eingefügt, aber nicht gespeichert.",
       "transcriptRetention": "Transkript-Aufbewahrung",
@@ -5059,7 +5061,13 @@
       "signInExpired": "Deine Anmeldung ist abgelaufen, daher kann die Notizaufnahme ihre Verbindung nicht erneuern und stoppt möglicherweise. Melde dich nach dem Ende dieser Aufnahme erneut an.",
       "systemAudioSilent": {
         "title": "Noch kein Meeting-Ton erkannt",
-        "description": "Bisher hat nur Ihr Mikrofon Ton aufgenommen. Sie sind in einem Videoanruf? Prüfen Sie, ob der Meeting-Ton auf diesem Computer wiedergegeben wird und nicht stummgeschaltet ist. Sie nehmen vor Ort auf? Dann können Sie diesen Hinweis ignorieren – Ihr Mikrofon nimmt den Raum auf."
+        "description": "Bisher hat nur Ihr Mikrofon Ton aufgenommen. Sie sind in einem Videoanruf? Prüfen Sie, ob der Meeting-Ton auf diesem Computer wiedergegeben wird und nicht stummgeschaltet ist. Sie nehmen vor Ort auf? Dann können Sie diesen Hinweis ignorieren – Ihr Mikrofon nimmt den Raum auf.",
+        "descriptionMac": "Bisher hat nur dein Mikrofon Ton aufgenommen. In einem Videoanruf? Prüfe, ob der Meeting-Ton auf diesem Computer abgespielt wird und ob OpenWhispr unter Systemeinstellungen → Datenschutz & Sicherheit → Bildschirm- & Systemaudioaufnahme aktiviert ist. Aufnahme vor Ort? Dann kannst du das ignorieren.",
+        "openSettings": "Systemeinstellungen öffnen"
+      },
+      "audioRestarted": {
+        "title": "Meeting-Audio neu gestartet",
+        "description": "Die Audioaufnahme wurde beendet, daher wird der Rest dieses Meetings als weitere Aufnahme in dieser Notiz gespeichert. Das bisher gespeicherte Audio bleibt erhalten."
       },
       "micInput2": {
         "title": "Ihr Mikrofon ist möglicherweise an Eingang 2",

@@ -2424,6 +2424,7 @@
       "saveDiscarded": "Guardar dictados descartados",
       "saveDiscardedDescription": "Cuando cancelas un dictado con Escape, conserva su audio en el historial para poder recuperarlo. Requiere tener activadas la retención de datos y de audio.",
       "audioRetentionDisabled": "Desactivado",
+      "audioRetentionDisabledNote": "No se guarda audio nuevo. El audio que ya está en este dispositivo se conserva hasta que lo borres.",
       "retentionDays_one": "{{count}} día",
       "retentionDays_other": "{{count}} días",
       "audioStorageUsage": "Uso de almacenamiento",
@@ -2431,7 +2432,8 @@
       "audioStorageHistoryFiles": "{{count}} archivos en este historial, {{size}}",
       "audioStorageHistoryEmpty": "No hay archivos de audio en este historial",
       "clearHistoryAudio": "Eliminar audio",
-      "clearAllAudioConfirm": "¿Eliminar todos los archivos de audio almacenados? Esta acción no se puede deshacer."
+      "clearAllAudioConfirm": "¿Eliminar todos los archivos de audio almacenados? Esta acción no se puede deshacer.",
+      "clearAllAudioConfirmDescription": "Se eliminarán {{count}} archivos de audio ({{size}}) de este dispositivo, incluidas las grabaciones de reuniones. Una reunión no se puede volver a grabar."
     },
     "prompts": {
       "description": "Visualiza, personaliza y prueba el prompt de sistema unificado que impulsa la corrección de texto y la detección de instrucciones",
@@ -4529,7 +4531,13 @@
       "signInExpired": "Tu sesión ha caducado, así que la grabación de notas no puede renovar su conexión y podría detenerse. Vuelve a iniciar sesión cuando termine esta grabación.",
       "systemAudioSilent": {
         "title": "Aún no se detecta el audio de la reunión",
-        "description": "Hasta ahora solo tu micrófono ha captado sonido. ¿Estás en una videollamada? Comprueba que el audio de la reunión se reproduce en este equipo y no está silenciado. ¿Estás grabando en persona? Puedes ignorar este aviso: tu micrófono capta la sala."
+        "description": "Hasta ahora solo tu micrófono ha captado sonido. ¿Estás en una videollamada? Comprueba que el audio de la reunión se reproduce en este equipo y no está silenciado. ¿Estás grabando en persona? Puedes ignorar este aviso: tu micrófono capta la sala.",
+        "descriptionMac": "Hasta ahora solo tu micrófono ha captado sonido. ¿Estás en una videollamada? Comprueba que el audio de la reunión se reproduce en este equipo y que OpenWhispr está activado en Ajustes del Sistema → Privacidad y seguridad → Grabación de pantalla y audio del sistema. ¿Grabas en persona? Puedes ignorar este aviso.",
+        "openSettings": "Abrir Ajustes del Sistema"
+      },
+      "audioRestarted": {
+        "title": "El audio de la reunión se reinició",
+        "description": "La grabadora de audio se detuvo, así que el resto de esta reunión se guarda como otra grabación en esta nota. El audio guardado hasta ahora se conserva."
       },
       "micInput2": {
         "title": "Puede que tu micrófono esté en la Entrada 2",

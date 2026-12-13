@@ -9,6 +9,7 @@ import {
 } from "../stores/meetingParticipantNotice";
 import { useTranslation } from "react-i18next";
 import { useToast } from "./ui/useToast";
+import { getCachedPlatform } from "../utils/platform";
 import {
   acceptMicInput2Suggestion,
   dismissMicInput2Suggestion,
@@ -210,12 +211,40 @@ export default function MeetingRecordingMount(): ReactElement | null {
     }
     if (wasSystemAudioSilent.current) return;
     wasSystemAudioSilent.current = true;
+    // On macOS a tap that isn't allowed to hear system audio delivers silence
+    // and no error, so the permission is the first thing to check.
+    const onMac = getCachedPlatform() === "darwin";
     toast({
       title: t("notes.meeting.systemAudioSilent.title"),
-      description: t("notes.meeting.systemAudioSilent.description"),
-      duration: 8000,
+      description: t(
+        onMac
+          ? "notes.meeting.systemAudioSilent.descriptionMac"
+          : "notes.meeting.systemAudioSilent.description"
+      ),
+      duration: onMac ? 12000 : 8000,
+      actions: onMac
+        ? [
+            {
+              label: t("notes.meeting.systemAudioSilent.openSettings"),
+              onClick: () => void window.electronAPI?.openSystemAudioSettings?.(),
+            },
+          ]
+        : undefined,
     });
   }, [systemAudioSilentWarning, toast, t]);
+
+  // Main restarted the meeting's audio file after its encoder ended; it says so
+  // once per recording.
+  useEffect(() => {
+    const unsubscribe = window.electronAPI?.onMeetingAudioRestarted?.(() => {
+      toast({
+        title: t("notes.meeting.audioRestarted.title"),
+        description: t("notes.meeting.audioRestarted.description"),
+        duration: 8000,
+      });
+    });
+    return () => unsubscribe?.();
+  }, [toast, t]);
 
   // The store latches this once per recording, and only while Note Recording
   // streams Input 1 and the user hasn't turned the suggestion down. It stays

@@ -60,12 +60,14 @@ class AudioStorageManager {
 
   // The note id is in the name from the first sample, so a recording cut short
   // by a crash is still its note's.
-  createMeetingAudioPath(noteId, sessionId, startedAt = new Date()) {
+  // A take after the first (the encoder restarted mid-meeting) is tagged with
+  // its number, so two takes started in the same second never share a name.
+  createMeetingAudioPath(noteId, sessionId, startedAt = new Date(), take = 1) {
     this.ensureAudioDir();
     const session =
-      String(sessionId)
+      (String(sessionId)
         .replace(/[^A-Za-z0-9]/g, "")
-        .slice(0, 8) || "rec";
+        .slice(0, 8) || "rec") + (take > 1 ? `t${take}` : "");
     return path.join(
       this.meetingAudioDir,
       `OpenWhispr-Meeting-${this._localStamp(startedAt)}-n${noteId}-${session}${MEETING_AUDIO_EXTENSION}`
@@ -145,24 +147,26 @@ class AudioStorageManager {
     return { deleted, kept };
   }
 
-  // `exceptPath` is the recording in progress: its writer still holds the file.
-  deleteNoteAudio(noteId, { exceptPath = null } = {}) {
+  // `exceptPaths` are the recording in progress: its writer still holds them,
+  // and a note deleted mid-meeting hands them to the note's copy.
+  deleteNoteAudio(noteId, { exceptPaths = [] } = {}) {
     return this._deleteMeetingAudioWhere(
-      (file, filePath) => filePath !== exceptPath && noteIdFromMeetingFile(file) === Number(noteId)
+      (file, filePath) =>
+        !exceptPaths.includes(filePath) && noteIdFromMeetingFile(file) === Number(noteId)
     );
   }
 
   // Recordings whose note is gone by a path that never named them: a folder or
-  // space delete, a sync tombstone. `exceptPath` is the recording in progress.
-  deleteOrphanedMeetingAudio(isLiveNote, { exceptPath = null } = {}) {
+  // space delete, a sync tombstone. `exceptPaths` are the recording in progress.
+  deleteOrphanedMeetingAudio(isLiveNote, { exceptPaths = [] } = {}) {
     return this._deleteMeetingAudioWhere((file, filePath) => {
       const noteId = noteIdFromMeetingFile(file);
-      return noteId !== null && filePath !== exceptPath && !isLiveNote(noteId);
+      return noteId !== null && !exceptPaths.includes(filePath) && !isLiveNote(noteId);
     });
   }
 
-  deleteAllMeetingAudio({ exceptPath = null } = {}) {
-    return this._deleteMeetingAudioWhere((_file, filePath) => filePath !== exceptPath);
+  deleteAllMeetingAudio({ exceptPaths = [] } = {}) {
+    return this._deleteMeetingAudioWhere((_file, filePath) => !exceptPaths.includes(filePath));
   }
 
   saveAudio(transcriptionId, audioBuffer, timestamp) {
@@ -304,7 +308,11 @@ class AudioStorageManager {
         },
         "audio-storage"
       );
-      return { deleted: expiredIds.length + meetings.deleted, kept: kept + meetings.kept };
+      return {
+        deleted: expiredIds.length + meetings.deleted,
+        kept: kept + meetings.kept,
+        meetingsDeleted: meetings.deleted,
+      };
     } catch (error) {
       debugLogger.error("Audio cleanup failed", { error: error.message }, "audio-storage");
       return { deleted: 0, kept: 0 };
