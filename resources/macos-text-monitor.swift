@@ -120,6 +120,7 @@ func observerCallback(
 //        macos-text-monitor --editable-target <pid>
 //        macos-text-monitor --window-bounds <pid>
 //        macos-text-monitor --app-context <pid>
+//        macos-text-monitor --focus-facts <pid>
 let selectionReadMode = CommandLine.arguments.count >= 3 &&
     CommandLine.arguments[1] == "--selected-text"
 let editableTargetMode = CommandLine.arguments.count >= 3 &&
@@ -128,14 +129,17 @@ let windowBoundsMode = CommandLine.arguments.count >= 3 &&
     CommandLine.arguments[1] == "--window-bounds"
 let appContextMode = CommandLine.arguments.count >= 3 &&
     CommandLine.arguments[1] == "--app-context"
+let focusFactsMode = CommandLine.arguments.count >= 3 &&
+    CommandLine.arguments[1] == "--focus-facts"
 let pidArgumentIndex =
-    selectionReadMode || editableTargetMode || windowBoundsMode || appContextMode ? 2 : 1
+    selectionReadMode || editableTargetMode || windowBoundsMode || appContextMode || focusFactsMode
+        ? 2 : 1
 
 guard CommandLine.arguments.count > pidArgumentIndex,
       let targetPid = Int32(CommandLine.arguments[pidArgumentIndex]),
       targetPid > 0 else {
     writeError(
-        "Usage: macos-text-monitor [--selected-text|--editable-target|--window-bounds|--app-context] <pid>"
+        "Usage: macos-text-monitor [--selected-text|--editable-target|--window-bounds|--app-context|--focus-facts] <pid>"
     )
     writeOutput("NO_ELEMENT")
     exit(1)
@@ -226,6 +230,114 @@ if appContextMode {
         }
         element = attribute(current, kAXParentAttribute).map { $0 as! AXUIElement }
     }
+    exit(0)
+}
+
+// Prints what accessibility knows about the target's keyboard focus, one fact
+// per line, and decides nothing: the caller (pasteTargetDecision.js) skips a
+// dictation paste only on positive evidence that nothing there takes text.
+// One read with a short timeout and no retry ladder, since it runs on the
+// paste path; a fact that can't be read is left out and reads as "paste".
+if focusFactsMode {
+    // Without the Accessibility permission every read below fails, some only
+    // after the messaging timeout, and the paste itself reports the permission.
+    guard AXIsProcessTrusted() else {
+        writeOutput("TRUSTED:0")
+        exit(0)
+    }
+    writeOutput("TRUSTED:1")
+    // Either of these already means "paste", so the app's tree is left unread:
+    // a first accessibility request makes Chromium build its whole tree.
+    var pasteIsDecided = IsSecureEventInputEnabled()
+    writeOutput("SECURE_INPUT:\(pasteIsDecided ? 1 : 0)")
+    if let running = NSRunningApplication(processIdentifier: targetPid) {
+        if let bundleId = running.bundleIdentifier { writeTextOutput("BUNDLE_ID", bundleId) }
+        if let name = running.localizedName { writeTextOutput("APP_NAME", name) }
+        if let executable = running.executableURL?.lastPathComponent {
+            writeTextOutput("EXECUTABLE", executable)
+        }
+        // Chromium and Electron keep their accessibility tree dormant until an
+        // assistive client asks for it, so "no focused element" means nothing there.
+        if let frameworks = running.bundleURL?.appendingPathComponent("Contents/Frameworks") {
+            let names =
+                (try? FileManager.default.contentsOfDirectory(atPath: frameworks.path)) ?? []
+            let embedsChromium = names.contains { name in
+                name == "Electron Framework.framework" ||
+                    name == "Chromium Embedded Framework.framework" ||
+                    FileManager.default.fileExists(
+                        atPath: frameworks.appendingPathComponent(name)
+                            .appendingPathComponent("Helpers/chrome_crashpad_handler").path
+                    )
+            }
+            writeOutput("CHROMIUM:\(embedsChromium ? 1 : 0)")
+            if embedsChromium { pasteIsDecided = true }
+        }
+    }
+    if pasteIsDecided { exit(0) }
+
+    // Ordinary windows the app has on screen, from the window server, which
+    // answers whatever state the app's accessibility is in.
+    let onScreen = CGWindowListCopyWindowInfo(
+        [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
+    ) as? [[String: Any]] ?? []
+    let ordinaryWindows = onScreen.filter { window in
+        window[kCGWindowOwnerPID as String] as? pid_t == targetPid &&
+            window[kCGWindowLayer as String] as? Int == 0
+    }.count
+    writeOutput("ONSCREEN_WINDOWS:\(ordinaryWindows)")
+
+    AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.25)
+    let app = AXUIElementCreateApplication(targetPid)
+    func read(_ element: AXUIElement, _ name: String) -> (AXError, AnyObject?) {
+        var value: AnyObject?
+        let error = AXUIElementCopyAttributeValue(element, name as CFString, &value)
+        return (error, value)
+    }
+    func settable(_ element: AXUIElement, _ name: String) -> Bool {
+        var flag = DarwinBoolean(false)
+        return AXUIElementIsAttributeSettable(element, name as CFString, &flag) == .success &&
+            flag.boolValue
+    }
+
+    // Proves the tree answers at all: a dormant or absent tree fails here too.
+    let (appRoleError, appRole) = read(app, kAXRoleAttribute)
+    writeOutput("APP_ROLE_ERROR:\(appRoleError.rawValue)")
+    if let role = appRole as? String { writeOutput("APP_ROLE:\(role)") }
+    let (windowError, window) = read(app, kAXFocusedWindowAttribute)
+    writeOutput("WINDOW_ERROR:\(windowError.rawValue)")
+    if windowError == .success, let window = window,
+       let role = elementRole(window as! AXUIElement) {
+        writeOutput("WINDOW_ROLE:\(role)")
+    }
+
+    let (focusError, focused) = read(app, kAXFocusedUIElementAttribute)
+    writeOutput("FOCUS_ERROR:\(focusError.rawValue)")
+    guard focusError == .success, let focusedValue = focused else { exit(0) }
+    let element = focusedValue as! AXUIElement
+
+    if let role = elementRole(element) { writeOutput("ROLE:\(role)") }
+    if let subrole = read(element, kAXSubroleAttribute).1 as? String {
+        writeOutput("SUBROLE:\(subrole)")
+    }
+    writeOutput("VALUE_SETTABLE:\(settable(element, kAXValueAttribute) ? 1 : 0)")
+    writeOutput("SELECTED_TEXT_SETTABLE:\(settable(element, kAXSelectedTextAttribute) ? 1 : 0)")
+    // Text elements carry a selection range even when their value is read-only.
+    writeOutput("TEXT_RANGE:\(read(element, kAXSelectedTextRangeAttribute).0 == .success ? 1 : 0)")
+    if let value = read(element, kAXValueAttribute).1 {
+        writeOutput("VALUE_IS_STRING:\(value is String ? 1 : 0)")
+    }
+
+    // Roles from the focused element up to its window. Web content (AXWebArea)
+    // and anything inside a text element takes a paste whatever the leaf says.
+    var roles: [String] = []
+    var current: AXUIElement? = element
+    for _ in 0..<40 {
+        guard let node = current, let role = elementRole(node) else { break }
+        roles.append(role)
+        if role == "AXWindow" || role == "AXApplication" { break }
+        current = read(node, kAXParentAttribute).1.map { $0 as! AXUIElement }
+    }
+    writeOutput("ANCESTRY:\(roles.joined(separator: ">"))")
     exit(0)
 }
 

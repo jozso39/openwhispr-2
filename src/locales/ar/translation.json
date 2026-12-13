@@ -1,6 +1,9 @@
 {
   "hooks": {
     "audioRecording": {
+      "noTextTarget": {
+        "notice": "Not pasted: no text field in focus"
+      },
       "cleanupSignedOut": "يستخدم تنظيف الذكاء الاصطناعي OpenWhispr Cloud، لكنك لم تسجّل الدخول.",
       "cleanupUnconfigured": "تنظيف الذكاء الاصطناعي مفعّل، ولكن لم يُضبط نموذج للتنظيف.",
       "errorTitles": {
@@ -6172,7 +6175,9 @@
         "autoPaste": "لصق تلقائي",
         "autoPasteDescription": "لصق النص المفرَّغ تلقائيًا في التطبيق النشط عند انتهاء الإملاء",
         "keepInClipboard": "الاحتفاظ بالنص المفرَّغ في الحافظة",
-        "keepInClipboardDescription": "احتفظ بالنص المُملى في الحافظة حتى تتمكن من لصقه يدويًا إذا لزم الأمر"
+        "keepInClipboardDescription": "احتفظ بالنص المُملى في الحافظة حتى تتمكن من لصقه يدويًا إذا لزم الأمر",
+        "noTextFieldCard": "Show a card when no text field is focused",
+        "noTextFieldCardDescription": "When nothing you can type into has focus as a dictation finishes, show the text on a card next to the dictation pill instead of pasting it. The text is still saved to your history."
       },
       "startup": {
         "launchAtLogin": "بدء التشغيل عند تسجيل الدخول",

@@ -1059,6 +1059,9 @@
   },
   "hooks": {
     "audioRecording": {
+      "noTextTarget": {
+        "notice": "Not pasted: no text field in focus"
+      },
       "cleanupSignedOut": "A limpeza por IA usa o OpenWhispr Cloud, mas você não está conectado.",
       "cleanupUnconfigured": "A limpeza por IA está ativada, mas nenhum modelo de limpeza foi configurado.",
       "errorTitles": {
@@ -2131,7 +2134,9 @@
         "autoPaste": "Colagem automática",
         "autoPasteDescription": "Colar automaticamente o texto transcrito no aplicativo ativo ao finalizar o ditado",
         "keepInClipboard": "Manter transcrição na área de transferência",
-        "keepInClipboardDescription": "Manter o texto ditado na área de transferência para poder colar manualmente se necessário"
+        "keepInClipboardDescription": "Manter o texto ditado na área de transferência para poder colar manualmente se necessário",
+        "noTextFieldCard": "Show a card when no text field is focused",
+        "noTextFieldCardDescription": "When nothing you can type into has focus as a dictation finishes, show the text on a card next to the dictation pill instead of pasting it. The text is still saved to your history."
       },
       "startup": {
         "launchAtLogin": "Iniciar ao fazer login",

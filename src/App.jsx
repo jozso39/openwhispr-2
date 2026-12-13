@@ -182,7 +182,7 @@ export default function App() {
     onOnboardingAssistantCommand: runOnboardingAssistantDemo,
     dismissDictationError,
     onDictationError: handleDictationError,
-    onShowTranscript: (text) => liveTranscriptApiRef.current?.showFinalText(text),
+    onShowTranscript: (text, options) => liveTranscriptApiRef.current?.showFinalText(text, options),
   });
   const {
     isRecording,
@@ -678,6 +678,7 @@ export default function App() {
         <LiveTranscriptPanel
           text={liveTranscript.mounted ? liveTranscript.text : ""}
           measurementText={liveTranscript.mounted ? liveTranscript.measurementText : ""}
+          notice={liveTranscript.mounted ? liveTranscript.notice : ""}
           phase={liveTranscript.phase}
           processing={liveTranscript.mounted && isProcessing && !isAssistantVoice}
           controlsVisible={liveTranscript.mounted && liveTranscriptEntrance.controlsVisible}

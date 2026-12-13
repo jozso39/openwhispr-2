@@ -10,6 +10,8 @@ export type LiveTranscriptPhase = "listening" | "live" | "cleanup" | "final";
 interface LiveTranscriptPanelProps {
   text: string;
   measurementText: string;
+  /** Why a final transcript is shown here instead of having been pasted. */
+  notice?: string;
   phase: LiveTranscriptPhase;
   processing: boolean;
   controlsVisible: boolean;
@@ -23,6 +25,7 @@ const COPIED_RESET_MS = 1600;
 export function LiveTranscriptPanel({
   text,
   measurementText,
+  notice,
   phase,
   processing,
   controlsVisible,
@@ -88,12 +91,23 @@ export function LiveTranscriptPanel({
       </main>
 
       <footer
-        className="flex h-16 shrink-0 items-center justify-end px-4"
+        className="flex h-16 shrink-0 items-center gap-3 px-4"
         onMouseEnter={() => onHoldChange?.(true)}
         onMouseLeave={() => onHoldChange?.(false)}
       >
+        {notice && (
+          // The voice pill docks over the footer's left corner (physical left in
+          // every locale), so the notice starts clear of it.
+          <p
+            role="status"
+            title={notice}
+            className="min-w-0 truncate pl-15 text-[13px] leading-snug text-secondary"
+          >
+            {notice}
+          </p>
+        )}
         <div
-          className={`flex items-center gap-2 transition-[opacity,transform] duration-150 ease-out ${
+          className={`ms-auto flex shrink-0 items-center gap-2 transition-[opacity,transform] duration-150 ease-out ${
             controlsVisible
               ? "translate-x-0 opacity-100"
               : "pointer-events-none translate-x-2 rtl:-translate-x-2 opacity-0"

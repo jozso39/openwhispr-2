@@ -930,6 +930,8 @@ export default function SettingsPage({
     setAutoPasteEnabled,
     keepTranscriptionInClipboard,
     setKeepTranscriptionInClipboard,
+    showCardWithoutTextField,
+    setShowCardWithoutTextField,
     floatingIconAutoHide,
     setFloatingIconAutoHide,
     startMinimized,
@@ -981,6 +983,8 @@ export default function SettingsPage({
       setAutoPasteEnabled: settings.setAutoPasteEnabled,
       keepTranscriptionInClipboard: settings.keepTranscriptionInClipboard,
       setKeepTranscriptionInClipboard: settings.setKeepTranscriptionInClipboard,
+      showCardWithoutTextField: settings.showCardWithoutTextField,
+      setShowCardWithoutTextField: settings.setShowCardWithoutTextField,
       floatingIconAutoHide: settings.floatingIconAutoHide,
       setFloatingIconAutoHide: settings.setFloatingIconAutoHide,
       startMinimized: settings.startMinimized,
@@ -2379,6 +2383,21 @@ export default function SettingsPage({
                     />
                   </SettingsRow>
                 </SettingsPanelRow>
+                {/* Only macOS can tell whether a text field has focus. */}
+                {platform === "darwin" && (
+                  <SettingsPanelRow>
+                    <SettingsRow
+                      label={t("settingsPage.general.clipboard.noTextFieldCard")}
+                      description={t("settingsPage.general.clipboard.noTextFieldCardDescription")}
+                    >
+                      <Toggle
+                        ariaLabel={t("settingsPage.general.clipboard.noTextFieldCard")}
+                        checked={showCardWithoutTextField}
+                        onChange={setShowCardWithoutTextField}
+                      />
+                    </SettingsRow>
+                  </SettingsPanelRow>
+                )}
               </SettingsPanel>
             </div>
 
