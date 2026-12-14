@@ -279,10 +279,6 @@ class TrayManager {
             : this.windowManager?.sendStartDictation(),
       },
       {
-        label: i18nMain.t("app.commandMenu.askAssistant"),
-        click: () => this.windowManager?.openAgentWindow(),
-      },
-      {
         // Starts in the main process, like the meeting hotkey, which refuses
         // it under policy; the pill's menu hides it then, the tray disables it.
         label: i18nMain.t("app.commandMenu.startMeetingRecording"),

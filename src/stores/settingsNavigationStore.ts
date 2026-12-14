@@ -15,10 +15,9 @@ export const LLM_TABS = [
   "dictationAgent",
   "dictationTranslation",
   "noteFormatting",
-  "chatIntelligence",
 ] as const;
 export type LlmTab = (typeof LLM_TABS)[number];
-export const AGENT_LLM_TABS = new Set<LlmTab>(["dictationAgent", "chatIntelligence"]);
+export const AGENT_LLM_TABS = new Set<LlmTab>(["dictationAgent"]);
 
 // Record guarantees compile-time exhaustiveness whenever SettingsSectionType grows.
 const SECTION_SET: Record<SettingsSectionType, true> = {

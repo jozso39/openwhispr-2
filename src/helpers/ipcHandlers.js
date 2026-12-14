@@ -49,7 +49,9 @@ const { bufferToFloat32, normalizeEmbedding } = require("./speakerEmbeddings");
 const { broadcastToWindows } = require("./windowBroadcast");
 const { isFromWindow } = require("./ipcSender");
 const { openExternalUrl } = require("./externalUrlOpener");
-const { hasLinuxMailtoHandler } = require("./connectors/emailConnector");
+const { searchContacts } = require("./contactSearch");
+// How long work waits for a policy verdict still on its way.
+const POLICY_TIMEOUT_MS = 1500;
 const { PRIVACY_SETTINGS_URL, usesAppControlPicker } = require("./macAppControl");
 const { resolveFailedGpuBackends } = require("./whisper");
 const { WHISPER_GPU_FAILURE_REASON_KEYS } = require("./whisperGpuFailureReason");
@@ -65,7 +67,6 @@ const {
 } = require("./authSessionUrl");
 const affiliateLinks = require("./affiliateLinks");
 const { createNoteFilesSync } = require("./noteFilesSync");
-const { registerProductHelpIpc, remoteHelpPolicyState } = require("./productHelp");
 const { captureAuthFence, createCloudApiRequestHandler } = require("./cloudApiRequest");
 const { MetaActivation } = require("./metaActivation");
 const { ProductEvents, createFileStore: createProductEventsStore } = require("./productEvents");
@@ -122,13 +123,6 @@ const {
   isPlansBillingTarget,
   UPGRADE_PROMPT_TARGET,
 } = require("./settingsTargets");
-const {
-  registerConnectorIpc,
-  createConnectorPolicyResolver,
-  createConnectorAuthLookup,
-  POLICY_TIMEOUT_MS,
-} = require("./connectors/connectorIpc");
-const { createNoteAttendeesLookup, searchContacts } = require("./connectors/contactSearch");
 // The renderer's ModelRegistry is not main-loadable; the route resolver only
 // needs {id, baseUrl} per provider.
 const transcriptionProviderBaseUrls = () => modelRegistryData.transcriptionProviders;
@@ -368,8 +362,6 @@ const { transcribeAssemblyAiRecording } = require("./assemblyAiDictation");
 const { transcribeWithElevenLabs } = require("./elevenLabsTranscription");
 const { transcribeWithCohere } = require("./cohereTranscription");
 const AudioStorageManager = require("./audioStorage");
-const { SkillLibrary } = require("./skills/skillLibrary");
-const { registerSkillsIpc } = require("./skills/skillsIpc");
 const { registerAgentSkillsIpc } = require("./agentSkillsIpc");
 const LocalModelDownloadStatus = require("./localModelDownloadStatus");
 const { readLocalSetupSpace } = require("./localSetupSpace");
@@ -451,7 +443,6 @@ const {
 } = require("./speakerIndexBase");
 const { downsample24kTo16k, pcm16ToWav } = require("../utils/audioUtils");
 const postMigrationDetector = require("./postMigrationDetector");
-const screenContextCapture = require("./screenContextCapture");
 const { classifyToneAppCategory } = require("./toneAppCategories");
 const {
   DEFAULT_EXPECTED_SPEAKER_COUNT,
@@ -1100,7 +1091,6 @@ class IPCHandlers {
     this.whisperCudaManager = managers.whisperCudaManager;
     this.whisperVulkanManager = managers.whisperVulkanManager;
     this.googleCalendarManager = managers.googleCalendarManager;
-    this.connectorManager = managers.connectorManager;
     this.microsoftCalendarManager = managers.microsoftCalendarManager;
     this.appleCalendarManager = managers.appleCalendarManager;
     this.meetingDetectionEngine = managers.meetingDetectionEngine;
@@ -1112,7 +1102,6 @@ class IPCHandlers {
     this.linuxPortalAudioManager = managers.linuxPortalAudioManager;
     this.windowsLoopbackAudioManager = managers.windowsLoopbackAudioManager;
     this.meetingAecManager = managers.meetingAecManager;
-    this.getSemanticSearch = managers.getSemanticSearch;
     this.oauthProtocolRegistered = managers.oauthProtocolRegistered === true;
     this.oauthProtocol = managers.oauthProtocol || "openwhispr";
     this.sessionId = crypto.randomUUID();
@@ -1148,11 +1137,6 @@ class IPCHandlers {
     this._textEditHandler = null;
     this._onboardingDemoSession = null;
     this.audioStorageManager = new AudioStorageManager();
-    this.skillLibrary = new SkillLibrary({
-      userDataDir: app.getPath("userData"),
-      database: this.databaseManager,
-      recommendedDir: path.join(__dirname, "skills", "recommended"),
-    });
     this.localModelDownloadStatus = new LocalModelDownloadStatus();
     this._retentionCleanupInterval = null;
     this._retentionSettings = { ...DEFAULT_RETENTION_SETTINGS }; // Synced from renderer
@@ -1487,8 +1471,6 @@ class IPCHandlers {
       broadcastToWindows("active-account-scope-changed", null);
       this._broadcastDatabaseAccountScope();
       if (scopeChanged) this._broadcastAccountScopedSettings();
-      // As set-active-account-scope does: a connect can't outlive its account.
-      this.connectorManager?.accountChanged();
       if (scopeChanged) this._calendarAccountsChanged();
     }
     this.updateManager?.invalidatePolicy();
@@ -1501,8 +1483,6 @@ class IPCHandlers {
       generation,
       hasToken: Boolean(token),
     });
-    // A sign-out or another account changes whose login shows.
-    void this.connectorManager?.notifyStatusChanged();
   }
 
   // A failed claim leaves the notes where they were, visible signed out, and
@@ -1510,7 +1490,6 @@ class IPCHandlers {
   _claimSignedOutPrivateNotes() {
     try {
       const claimed = this.databaseManager.claimSignedOutPrivateNotes();
-      if (claimed.notes > 0 || claimed.folders > 0) this.notifyVectorChanges();
       if (claimed.notes > 0) {
         this.noteFiles.notesMoved();
         broadcastToWindows("device-notes-changed");
@@ -1798,12 +1777,6 @@ class IPCHandlers {
       vadEnabled: resolveContextSileroEnabled(settings, context),
       vadConfig,
     };
-  }
-
-  // Note writes are journaled by SQLite triggers (pending_vector_changes); this
-  // only wakes an active semantic index to drain them.
-  notifyVectorChanges() {
-    this.getSemanticSearch?.()?.notifyChanges();
   }
 
   get noteFiles() {
@@ -3037,48 +3010,6 @@ class IPCHandlers {
       this.windowManager.permissionGuide.startDrag(event, target)
     );
 
-    // The agent window's own channels; each checks that it is the sender.
-    ipcMain.on("agent-window-ready", (event) => this.windowManager.agentWindow?.markReady(event));
-    ipcMain.on("agent-window-drag", (event, dragging) =>
-      this.windowManager.agentWindow?.setDragging(event, dragging)
-    );
-    ipcMain.on("agent-window-request-started", (event) =>
-      this.windowManager.agentWindow?.requestStarted(event)
-    );
-    ipcMain.handle(
-      "agent-window-set-layout",
-      (event, request) => this.windowManager.agentWindow?.setLayout(event, request) ?? false
-    );
-    ipcMain.handle("agent-window-hide", (event) =>
-      Boolean(this.windowManager.agentWindow?.hide(event))
-    );
-    ipcMain.handle(
-      "agent-window-voice-state",
-      (event, state, attempt) =>
-        this.windowManager.agentWindow?.setVoiceState(event, state, attempt) ?? false
-    );
-    // The dictation window's ways into the assistant: its pill menu's Ask
-    // assistant, and a conversational wake-word command it transcribed.
-    ipcMain.handle("open-agent-window", (event) => {
-      if (!isFromWindow(event, this.windowManager.mainWindow)) return false;
-      this.windowManager.openAgentWindow();
-      return true;
-    });
-    ipcMain.handle("agent-window-submit-command", (event, command) => {
-      if (!isFromWindow(event, this.windowManager.mainWindow)) return false;
-      // The renderer checked the account before sending, but it can change
-      // between that check and this delivery, or while the command waits for
-      // the agent window to load.
-      const workspaceSignal =
-        command?.workspaceId === undefined ? null : captureDictationWorkspace();
-      const isCurrent = () => {
-        if (this.databaseManager.accountChangedSince(command?.spokenAt)) return false;
-        if (!workspaceSignal) return true;
-        return !workspaceSignal.aborted && command.workspaceId === dictationWorkspace();
-      };
-      if (!isCurrent()) return false;
-      return this.windowManager.agentWindow?.deliverCommand(command, { isCurrent }) ?? false;
-    });
 
     // WindowManager owns every teardown path for a demo (id-matched end,
     // onboarding-set-active(false), control panel closed); without this hook a
@@ -4066,7 +3997,6 @@ class IPCHandlers {
         );
         if (result?.success && result?.note) {
           setImmediate(() => broadcastToWindows("note-added", result.note));
-          this.notifyVectorChanges();
           this._asyncMirrorWrite(result.note);
         }
         return result;
@@ -4096,7 +4026,6 @@ class IPCHandlers {
       const result = this.databaseManager.undoNoteUpdate(token);
       if (result?.success && result?.note) {
         setImmediate(() => broadcastToWindows("note-updated", result.note));
-        this.notifyVectorChanges();
         this._asyncMirrorWrite(result.note);
       }
       return result;
@@ -4108,7 +4037,6 @@ class IPCHandlers {
       const result = this.databaseManager.updateNote(id, updates, options);
       if (result?.success && result?.note) {
         setImmediate(() => broadcastToWindows("note-updated", result.note));
-        this.notifyVectorChanges();
         this._asyncMirrorWrite(result.note);
         if (updates.participants) {
           this._tryAutoLabelOneOnOne(id);
@@ -4219,7 +4147,6 @@ class IPCHandlers {
     // Notes that left the device-only list are filed, indexed and visible in
     // every window, and the list itself changed.
     const publishDeviceNoteChange = (movedNotes) => {
-      this.notifyVectorChanges();
       this.noteFiles.notesMoved();
       setImmediate(() => {
         // A claimed tombstone syncs but must not appear in the renderer's list.
@@ -4301,7 +4228,6 @@ class IPCHandlers {
       const result = this.databaseManager.deleteFolder(id);
       if (result?.success) {
         this._sweepOrphanedMeetingAudio();
-        this.notifyVectorChanges();
         this._mirrorRemovedFolder(result, snapshots);
         // Subfolders first, as the database deleted them. Each event names every
         // note the delete took, so a recording in one of them hears of it.
@@ -4328,7 +4254,6 @@ class IPCHandlers {
       const result = this.databaseManager.moveFolderToSpace(id, spaceId);
       if (result?.success) {
         // Qdrant payloads carry space_id — the triggers journaled the moved notes.
-        this.notifyVectorChanges();
         this.noteFiles.containersChanged();
         if (result.folder) {
           setImmediate(() => broadcastToWindows("folder-synced", result.folder));
@@ -4411,7 +4336,6 @@ class IPCHandlers {
         this.databaseManager.getSpace(this.databaseManager.getDefaultPrivateSpaceId())
       );
       // Moved notes carry their space in Qdrant payloads; the triggers journaled them.
-      this.notifyVectorChanges();
       return { success: true };
     });
 
@@ -4426,7 +4350,6 @@ class IPCHandlers {
       const note = this.databaseManager.copyNoteToSpace(noteId, targetSpaceId, folderId);
       if (note) {
         setImmediate(() => broadcastToWindows("note-added", note));
-        this.notifyVectorChanges();
         this._asyncMirrorWrite(note);
       }
       return note;
@@ -4458,7 +4381,6 @@ class IPCHandlers {
           broadcastToWindows("space-synced", this.databaseManager.getSpace(targetId));
         }
         // Moved notes carry their space in Qdrant payloads; the triggers journaled them.
-        if (moved.notes > 0) this.notifyVectorChanges();
         return { success: true, ...moved };
       }
     );
@@ -4674,9 +4596,7 @@ class IPCHandlers {
       );
       this._broadcastDatabaseAccountScope();
       if (accountChanged) this._broadcastAccountScopedSettings();
-      this.connectorManager?.accountChanged();
       this._calendarAccountsChanged({ retryOnly: !accountChanged && !calendarLoginsClaimed });
-      void this.connectorManager?.notifyStatusChanged();
       void this.metaActivation?.flush();
       void this.productEvents?.flush();
       return { success: true };
@@ -4740,15 +4660,6 @@ class IPCHandlers {
             await this.googleCalendarManager?.revokeTokens(accountId);
             fence.assertCurrent();
           }
-          // Best effort; each revoke has a 5s deadline (connectorManager.js).
-          // Erasing the device takes the calendar logins with it, so a grant
-          // Gmail shares with a calendar is revoked too: cleanup-app runs
-          // after this and finds no Gmail login left to revoke.
-          await this.connectorManager?.disconnectAll(
-            { erasingDevice: options?.erasingDevice === true },
-            accountId
-          );
-          fence.assertCurrent();
           const snapshots = this._captureMirrorDeletionNotes({
             account_id: accountId,
             remoteDeletionConfirmed,
@@ -4767,7 +4678,6 @@ class IPCHandlers {
           this.audioStorageManager.deleteAudioForTranscriptions(result.deletedTranscriptionIds);
           this._sweepOrphanedMeetingAudio();
           this.metaActivation?.purge(accountId);
-          this.notifyVectorChanges();
           for (const noteId of result.deletedNoteIds) {
             this._asyncMirrorDelete(noteId, snapshots);
           }
@@ -4826,7 +4736,6 @@ class IPCHandlers {
         if (!result.preservedForOtherAccounts) {
           // The purge row and the relocated notes' trigger rows drain together.
           this.databaseManager.addPendingVectorPurge(result.spaceId);
-          this.notifyVectorChanges();
           for (const note of result.relocatedNotes ?? []) {
             this._asyncMirrorWrite(note);
           }
@@ -5115,7 +5024,6 @@ class IPCHandlers {
         );
         if (note) {
           setImmediate(() => broadcastToWindows("note-synced", note));
-          this.notifyVectorChanges();
           this.noteFiles.queueNote(note.id);
         }
         return note;
@@ -5200,7 +5108,6 @@ class IPCHandlers {
         );
         if (result.note) {
           setImmediate(() => broadcastToWindows("note-synced", result.note));
-          this.notifyVectorChanges();
           this.noteFiles.queueNote(result.note.id);
         }
         return result;
@@ -5233,7 +5140,6 @@ class IPCHandlers {
         // The ack took the server's copy of a field: refresh open editors.
         if (result.note) {
           setImmediate(() => broadcastToWindows("note-synced", result.note));
-          this.notifyVectorChanges();
           this.noteFiles.queueNote(result.note.id);
         }
         return result;
@@ -5282,7 +5188,6 @@ class IPCHandlers {
       const result = this.databaseManager.hardDeleteNote(id, { expected });
       if (result?.success) {
         this._deleteNoteAudio(id);
-        this.notifyVectorChanges();
         this._asyncMirrorDelete(id, snapshots);
         setImmediate(() => broadcastToWindows("note-deleted", { id }));
       }
@@ -5388,7 +5293,6 @@ class IPCHandlers {
     ipcMain.handle("db-restore-folder-after-denied-delete", (_, id) => {
       const result = this.databaseManager.restoreFolderAfterDeniedDelete(id);
       if (!result?.success) return result;
-      this.notifyVectorChanges();
       this.noteFiles.containersChanged();
       for (const note of result.notes ?? []) {
         this._asyncMirrorWrite(note);
@@ -5414,7 +5318,6 @@ class IPCHandlers {
       const result = this.databaseManager.hardDeleteFolder(id, options);
       if (result?.success) {
         this._sweepOrphanedMeetingAudio();
-        this.notifyVectorChanges();
         // Notes a pulled delete unfiled to their space's top level are among the
         // relocated notes, so _mirrorRemovedFolder writes them.
         this._mirrorRemovedFolder(result, snapshots);
@@ -5439,7 +5342,6 @@ class IPCHandlers {
       if (result?.success) {
         // The triggers journaled the relocated and deleted notes. Mirror files live by
         // folder, so rewrite the relocated notes and drop the server-owned ones.
-        this.notifyVectorChanges();
         this.noteFiles.containersChanged();
         const movedNotes = [...(result.relocatedNotes ?? []), ...(result.unfiledNotes ?? [])];
         for (const note of movedNotes) {
@@ -7055,11 +6957,6 @@ class IPCHandlers {
         errors.push(`Diarization stop: ${e.message}`);
       }
       try {
-        await this.getSemanticSearch?.()?.stop();
-      } catch (e) {
-        errors.push(`Vector index stop: ${e.message}`);
-      }
-      try {
         const onnxWorkerClient = require("./onnxWorkerClient");
         await onnxWorkerClient.stop();
       } catch (e) {
@@ -7071,19 +6968,6 @@ class IPCHandlers {
         await this.googleCalendarManager?.revokeAllTokens();
       } catch (e) {
         errors.push(`GCal revoke: ${e.message}`);
-      }
-
-      // Revoke every connector login stored on this device (Slack, Gmail) at
-      // its provider, for every account: Settings signs out before this
-      // runs, so there may be no signed-in account left. It must run before
-      // the connectors directory is deleted below. Best effort: the revokes
-      // run in parallel under a 5 s deadline and never block the reset.
-      try {
-        await this.connectorManager?.revokeAllStored();
-      } catch (e) {
-        const { describeError } = require("./connectors/errorSummary");
-        const { errorName, errorCode } = describeError(e);
-        errors.push(`Connector revoke: ${errorCode ?? errorName}`);
       }
 
       try {
@@ -7640,13 +7524,6 @@ class IPCHandlers {
         const { protocol } = new URL(url);
         if (!["http:", "https:", "mailto:"].includes(protocol)) {
           return { success: false, error: `Blocked URL scheme: ${protocol}` };
-        }
-        if (
-          protocol === "mailto:" &&
-          process.platform === "linux" &&
-          !(await hasLinuxMailtoHandler())
-        ) {
-          return { success: false, error: "No mail app is set up for mailto links" };
         }
         await openExternalUrl(url);
         return { success: true };
@@ -9372,7 +9249,6 @@ class IPCHandlers {
     );
     ipcMain.handle("open-accessibility-settings", () => openSystemSettings("accessibility"));
     ipcMain.handle("open-system-audio-settings", () => openSystemSettings("systemAudio"));
-    ipcMain.handle("open-screen-recording-settings", () => openSystemSettings("screenRecording"));
     ipcMain.handle("open-login-items-settings", () => openSystemSettings("loginItems"));
     ipcMain.handle("open-recording-devices-settings", async () => {
       const result = await openRecordingDevicesSettings();
@@ -9408,107 +9284,10 @@ class IPCHandlers {
     };
     let beginScreenContextPreupload = null;
 
-    ipcMain.handle("capture-screen-context", async (event, options) => {
-      // A verdict still on its way is waited for below.
-      const held = this.effectivePolicyManager.getCurrent();
-      if (held.status === "error" || isScreenContextBlocked(held)) return null;
-      const panel = this.windowManager.controlPanelWindow;
-      const panelVisible =
-        Boolean(panel) && !panel.isDestroyed?.() && panel.isVisible() && !panel.isMinimized();
-      const hidePanel = isFromWindow(event, panel) && panelVisible;
-      const focused = hidePanel && panel.isFocused();
-      // In the onboarding demo, mainWindow captures while controlPanelWindow shows the card.
-      const capturePanel =
-        hidePanel || (panelVisible && this.windowManager.isOnboardingDemoActive?.() === true);
-      const panelBounds = capturePanel ? panel.getBounds() : null;
-      let restorePanel = hidePanel;
-      const closed = () => {
-        restorePanel = false;
-      };
-      if (hidePanel) {
-        panel.once("close", closed);
-        panel.hide();
-      }
-      try {
-        if (hidePanel) await new Promise((resolve) => setTimeout(resolve, 80));
-        // Wait for any in-flight frontmost-PID capture triggered by the hotkey
-        // press so lastTargetPid is populated rather than transiently null.
-        while (this.textEditMonitor?._captureTargetPromise) {
-          await this.textEditMonitor._captureTargetPromise.catch(() => {});
-        }
-        const targetPid = this.textEditMonitor?.lastTargetPid;
-        const capturePromise = Promise.resolve(
-          panelBounds ??
-            (targetPid ? this.textEditMonitor.getTargetWindowBounds?.(targetPid) : null)
-        )
-          .catch(() => null)
-          .then((targetBounds) => screenContextCapture.captureActiveDisplay(targetBounds));
-        const appContextPromise = panelBounds
-          ? Promise.resolve(null)
-          : Promise.resolve(
-              targetPid
-                ? this.textEditMonitor?.getAppContext?.(targetPid)
-                : this.selectionManager?.getTargetAppContext?.()
-            ).catch(() => null);
-        let snapshot;
-        let timer;
-        try {
-          snapshot = await Promise.race([
-            this.refreshEffectivePolicy(event),
-            new Promise((resolve) => {
-              timer = setTimeout(
-                () => resolve(this.effectivePolicyManager.getCurrent()),
-                POLICY_TIMEOUT_MS
-              );
-            }),
-          ]);
-          if (!snapshot.success || isScreenContextBlocked(snapshot)) return null;
-        } finally {
-          clearTimeout(timer);
-        }
-        const [captured, rawAppContext] = await Promise.all([capturePromise, appContextPromise]);
-        if (!captured) return null;
-        if (options?.preuploadCloud === true) {
-          beginScreenContextPreupload?.(event, captured, snapshot);
-        }
-        const activeWindow = sanitizeMainActiveWindow(rawAppContext);
-        return activeWindow ? { ...captured, activeWindow } : captured;
-      } finally {
-        if (hidePanel) panel.removeListener("close", closed);
-        if (
-          restorePanel &&
-          this.windowManager.controlPanelWindow === panel &&
-          !panel.isDestroyed()
-        ) {
-          if (focused) {
-            panel.show();
-            panel.focus();
-          } else panel.showInactive();
-        }
-      }
-    });
 
-    // Snapshot the launch-time TCC status so a mid-session grant (which macOS
-    // only honors after a relaunch) is detectable even if the renderer never
-    // checked before the user granted.
-    screenContextCapture.getAccessStatus();
 
-    ipcMain.handle("check-screen-recording-access", () => screenContextCapture.getAccessResult());
 
-    ipcMain.handle("request-screen-recording-access", async () => {
-      const status = await screenContextCapture.requestAccess();
-      if (process.platform === "darwin" && status !== "granted") {
-        await openSystemSettings("screenRecording");
-      }
-      return screenContextCapture.getAccessResult();
-    });
 
-    // Preserve the renderer setting while app-wide content protection is
-    // temporarily disabled for screen recording.
-    ipcMain.handle("screen-context-set-enabled", (event, enabled) => {
-      this.windowManager?.setScreenContextProtection(enabled);
-      return { success: true };
-    });
 
     ipcMain.handle("open-calendar-privacy-settings", () => openSystemSettings("calendars"));
 
@@ -10529,87 +10308,6 @@ class IPCHandlers {
     // meeting hotkey, and calendar reminders all read this snapshot.
     this._audioFeaturePolicy.update(this.effectivePolicyManager.getCurrent());
 
-    registerProductHelpIpc({
-      ipcMain,
-      fetch: proxyFetch,
-      canLookup: createConnectorPolicyResolver({
-        getAuthHeader: createConnectorAuthLookup({
-          hasBearerToken: () => Boolean(tokenStore.get()),
-          windowFor: (event) => BrowserWindow.fromWebContents(event.sender),
-          authHeaderFor: getAuthHeaderFromWindow,
-        }),
-        getPolicy: (options) =>
-          this.effectivePolicyManager.getPolicy({ ...options, accountId: getScope().accountId }),
-        peekPolicy: (options) =>
-          this.effectivePolicyManager.peekPolicy({ ...options, accountId: getScope().accountId }),
-        getAuthGeneration: () => tokenStore.getState().generation,
-        classifySnapshot: (snapshot) => remoteHelpPolicyState(snapshot, app.getVersion()),
-        fallbackOnUnavailable: true,
-      }),
-      getBasics: async () => ({
-        // checkAccess reads the cached permission verdict; it never requests access.
-        systemAudioPermission:
-          process.platform === "darwin"
-            ? this.audioTapManager?.checkAccess()?.status || "unknown"
-            : "unknown",
-        platform: process.platform,
-        version: app.getVersion(),
-        microphonePermission:
-          process.platform === "linux"
-            ? "unknown"
-            : systemPreferences.getMediaAccessStatus("microphone"),
-        accessibilityPermission:
-          process.platform === "darwin"
-            ? (await this.clipboardManager.checkAccessibilityPermissions(true))
-              ? "granted"
-              : "not-granted"
-            : "not-applicable",
-      }),
-    });
-    if (this.connectorManager) {
-      registerConnectorIpc({
-        ipcMain,
-        manager: this.connectorManager,
-        getPolicyState: createConnectorPolicyResolver({
-          getAuthHeader: createConnectorAuthLookup({
-            hasBearerToken: () => Boolean(tokenStore.get()),
-            windowFor: (event) => BrowserWindow.fromWebContents(event.sender),
-            authHeaderFor: getAuthHeaderFromWindow,
-          }),
-          getPolicy: (options) =>
-            this.effectivePolicyManager.getPolicy({ ...options, accountId: getScope().accountId }),
-          peekPolicy: (options) =>
-            this.effectivePolicyManager.peekPolicy({ ...options, accountId: getScope().accountId }),
-          getAuthGeneration: () => tokenStore.getState().generation,
-        }),
-        // The account bound to the credential in use, the same binding
-        // get-active-account-scope serves (not the separately synced
-        // database scope, which lags a sign-in or account switch).
-        getAccountScope: () =>
-          accountScopeBinding.resolveActiveAccountScope({
-            ...tokenStore.getState(),
-            binding: accountScopeBinding.read(),
-          }),
-        getSlackWindowTitle: (event) =>
-          this.windowManager?.agentWindow?.slackWindowTitle(event) ?? null,
-        findContacts: (query) =>
-          searchContacts(this.databaseManager.getContactLookupSources(), query),
-        noteAttendees: createNoteAttendeesLookup({
-          getContactLookupSources: () => this.databaseManager.getContactLookupSources(),
-          getCalendarEventById: (id) => this.databaseManager.getCalendarEventById(id),
-          getSpeakerMappings: (noteId) => this.databaseManager.getSpeakerMappings(noteId),
-          getSpeakerProfiles: () => this.databaseManager.getSpeakerProfiles(),
-          getGmailAddress: async () =>
-            (await this.connectorManager.connectorStatus("gmail"))?.accountLabel ?? null,
-        }),
-      });
-    }
-    registerSkillsIpc({
-      ipcMain,
-      library: this.skillLibrary,
-      shell,
-      broadcast: broadcastToWindows,
-    });
     registerAgentSkillsIpc({
       ipcMain,
       isAuthorizedSender: (event) => isFromWindow(event, this.windowManager?.controlPanelWindow),
@@ -21466,7 +21164,6 @@ class IPCHandlers {
           // never per-note work (sync storm / O(notes × files) mirror scans).
           setImmediate(() => {
             try {
-              this.notifyVectorChanges();
               if (this.noteFiles.enabled) {
                 this.noteFiles.rebuild().catch((error) => {
                   debugLogger.error(
@@ -22922,7 +22619,6 @@ class IPCHandlers {
       this._diarizationClusterDurationsByNote?.delete(id);
       this._deleteNoteAudio(id);
       setImmediate(() => broadcastToWindows("note-deleted", { id }));
-      this.notifyVectorChanges();
       this._asyncMirrorDelete(id, snapshots);
     }
     return result;

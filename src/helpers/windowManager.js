@@ -120,8 +120,6 @@ class WindowManager {
       notifyCalendarReminders: true,
     };
     this.tray = null;
-    // Set by main.js: the assistant's own window (agentWindowManager.js).
-    this.agentWindow = null;
     this.hotkeyManager = new HotkeyManager();
     this.dragManager = new DragManager({ startThresholdPx: DRAG_MOVE_TOLERANCE_PX });
     this._mainWindowPlacementCoordinator = new MainWindowPlacementCoordinator();
@@ -153,12 +151,7 @@ class WindowManager {
   }
 
   async createMainWindow() {
-    // The agent window anchors above a center-docked dictation pill, so it
-    // follows once the pill has moved.
-    void plasmaWorkAreas.start(async () => {
-      await this._reanchorMainWindow();
-      this.agentWindow?.refit();
-    });
+    void plasmaWorkAreas.start(() => this._reanchorMainWindow());
     const display = this._getCursorDisplay() || screen.getPrimaryDisplay();
     const position = this._getDesiredMainWindowBounds(display);
 
@@ -1045,16 +1038,8 @@ class WindowManager {
     }
   }
 
-  // The assistant is listening: the microphone is its until the take ends.
-  _shouldBlockDictationInput() {
-    return Boolean(this.agentWindow?.isRecording());
-  }
-
   _sendDictationToggle(channel, inputKind) {
     if (!this._isOnboardingInputAllowed(inputKind)) return;
-    if (this._shouldBlockDictationInput()) {
-      return;
-    }
     if (this.hotkeyManager.isInListeningMode()) {
       return;
     }
@@ -1099,7 +1084,6 @@ class WindowManager {
     const nextState = normalizeDictationLifecycle(state);
     if (attempt !== undefined) {
       if (nextState === DICTATION_LIFECYCLE.PREPARING && !this._dictationAttempt) {
-        if (this.agentWindow?.isRecording()) return false;
         this._dictationAttempt = attempt;
       }
       if (this._dictationAttempt !== attempt) return false;
@@ -1143,7 +1127,7 @@ class WindowManager {
   // meeting starting.
   syncUserRecording() {
     this.meetingDetectionEngine?.setUserRecording(
-      this._isDictatingToggle || Boolean(this.agentWindow?.isRecording())
+      this._isDictatingToggle
     );
   }
 
@@ -1155,14 +1139,10 @@ class WindowManager {
     this._sendDictationToggle("toggle-dictation", "dictation");
   }
 
-  // The assistant lives in its own window. Onboarding's assistant demo is the
-  // exception: it still records in the dictation window, whose gate admits it.
+  // The voice edit hotkey records in the dictation window: with text selected
+  // the take edits it in place, otherwise it is an ordinary dictation.
   sendToggleVoiceAgent() {
-    if (this._onboardingActive) {
-      this._sendDictationToggle("toggle-voice-agent", "assistant");
-      return;
-    }
-    this.agentWindow?.handleHotkey();
+    this._sendDictationToggle("toggle-voice-agent", "assistant");
   }
 
   sendToggleTranslation() {
@@ -1183,17 +1163,8 @@ class WindowManager {
     this.mainWindow.webContents.send("meeting-recording-switched", stoppedTitle);
   }
 
-  // The tray's and the pill menu's Ask assistant: the agent window opens to the
-  // composer, and its renderer explains a policy refusal itself.
-  openAgentWindow() {
-    this.agentWindow?.open({ layout: "typing" });
-  }
-
   sendStartDictation() {
     if (!this._isOnboardingInputAllowed("dictation")) return;
-    if (this._shouldBlockDictationInput()) {
-      return;
-    }
     if (this.hotkeyManager.isInListeningMode()) {
       return;
     }
@@ -1219,9 +1190,6 @@ class WindowManager {
 
   sendPrepareDictation({ inputKind = "dictation" } = {}) {
     if (!this._isOnboardingInputAllowed(inputKind)) return;
-    if (this._shouldBlockDictationInput()) {
-      return;
-    }
     if (this.hotkeyManager.isInListeningMode()) {
       return;
     }
@@ -1251,7 +1219,6 @@ class WindowManager {
 
   startDictationExternal() {
     if (!this._isOnboardingInputAllowed("dictation")) return false;
-    if (this._shouldBlockDictationInput()) return false;
     if (this.hotkeyManager.isInListeningMode()) return false;
     if (this.isDictationProcessing()) return false;
     if (
@@ -1456,7 +1423,6 @@ class WindowManager {
           this._panelStartPosition
         );
         this._moveMainWindowTo(newPos, display, currentDisplay);
-        this.agentWindow?.refit();
       }
     }
   }
@@ -2095,14 +2061,12 @@ class WindowManager {
     this._onboardingActive = false;
     if (!this._floatingIconAutoHide) this.showDictationPanel({ reposition: true });
     this.requestCancelShortcutApproval();
-    this.agentWindow?.prewarm();
     return true;
   }
 
   _hideNormalAppSurfaces() {
     this.hideDictationPanel();
     this.hideTranscriptionPreview();
-    this.agentWindow?.dismiss();
     this.dismissMeetingNotification({ flushQueued: false });
   }
 
@@ -2379,7 +2343,7 @@ class WindowManager {
 
     const onDisplayChanged = () => {
       if (this.mainWindow !== win || win.isDestroyed()) return;
-      void this._reanchorMainWindow?.()?.then(() => this.agentWindow?.refit());
+      void this._reanchorMainWindow?.();
       this._syncIdleScreenFollow?.();
     };
     for (const event of DISPLAY_EVENTS) screen.on?.(event, onDisplayChanged);

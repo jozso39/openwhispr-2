@@ -1,7 +1,12 @@
-import { isValidEmailAddress } from "../helpers/connectors/emailCompose";
+import { isValidEmailAddress } from "../helpers/emailAddress";
 import { extractAttendeeNames, isEventGuest } from "../helpers/eventAttendees";
 import type { CalendarAttendee } from "../types/calendar";
-import type { NoteAttendee } from "../types/connectors";
+
+/** A note attendee the user can address: never the user, a room or a resource. */
+export interface NoteAttendee {
+  name: string | null;
+  email: string;
+}
 
 function isAttendee(value: unknown): value is CalendarAttendee {
   return (

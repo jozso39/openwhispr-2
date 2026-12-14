@@ -201,7 +201,7 @@ test("legacy AI aliases still resolve", async () => {
   assert.equal(resolveSettingsSection("plansBilling", nav), "plansBilling");
   assert.equal(resolveSettingsSection(undefined, nav), "account");
   assert.equal(resolveSettingsSection("noSuchSection", nav), "account");
-  assert.equal(LEGACY_SUB_TAB.agentMode, "chatIntelligence");
+  assert.equal(LEGACY_SUB_TAB.agentMode, "dictationAgent");
 });
 
 test("a meeting's refusal opens Speech-to-Text on its Note Recording tab", async () => {

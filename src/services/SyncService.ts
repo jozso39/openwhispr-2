@@ -27,8 +27,6 @@ import { syncPendingAnalytics } from "./AnalyticsService.js";
 import { DictionaryService, type CloudDictionaryEntry } from "./DictionaryService.js";
 import { SharedDictionaryService } from "./SharedDictionaryService";
 import { SnippetService, type CloudSnippetEntry } from "./SnippetService.js";
-import { SkillsService } from "./SkillsService.js";
-import type { CloudSkillEntry, SkillSyncUnavailable } from "../types/skills";
 import { CloudApiError, isAuthContextError, wasRefusedBeforeSending } from "./cloudApi.js";
 import { LeaderboardService } from "./LeaderboardService";
 import { checkStandInOwnership } from "./standInOwnershipCheck";
@@ -113,38 +111,6 @@ import {
   type PurgedSpaceReason,
   type SyncConsent,
 } from "./syncPassPolicy";
-
-// Batches within the API's caps on count and size; a skill over the size cap on its own can't
-// reach here (the library holds it back as too large to back up).
-function skillBatches<T>(entries: T[]): T[][] {
-  const encoder = new TextEncoder();
-  const batches: T[][] = [];
-  let batch: T[] = [];
-  let bytes = 2;
-  for (const entry of entries) {
-    const size = encoder.encode(JSON.stringify(entry)).length + 1;
-    if (
-      batch.length === SKILL_BATCH_SIZE ||
-      (batch.length > 0 && bytes + size > SKILL_BATCH_BYTES)
-    ) {
-      batches.push(batch);
-      batch = [];
-      bytes = 2;
-    }
-    batch.push(entry);
-    bytes += size;
-  }
-  if (batch.length > 0) batches.push(batch);
-  return batches;
-}
-
-// How a skills pull went: the names it couldn't write, "failed" when it stopped early, or
-// "unsupported" on an API without skills routes.
-type SkillPullResult = { unwritten: Set<string> } | "failed" | "unsupported";
-
-// A lookup of this computer's copy of a skill that main couldn't finish.
-const isSkillLookupFailed = (row: unknown): row is SkillSyncUnavailable =>
-  (row as SkillSyncUnavailable | null | undefined)?.error === "unavailable";
 
 function isHttpStatus(err: unknown, status: number): boolean {
   return err instanceof CloudApiError && err.status === status;
@@ -500,10 +466,6 @@ const BATCH_SIZE = 50;
 const TRANSCRIPTION_BATCH_SIZE = 100;
 const DICTIONARY_BATCH_SIZE = 200;
 const SNIPPET_BATCH_SIZE = 200;
-// The API's caps on one skills batch-create, which it measures as the JSON of the entries.
-const SKILL_BATCH_SIZE = 10;
-const SKILL_BATCH_BYTES = 3 * 1024 * 1024;
-const SKILL_PAGE_SIZE = 50;
 // Minimum gap between auto syncs, measured from the last completed pass in
 // any window (the stamp lives in shared localStorage).
 const AUTO_SYNC_THROTTLE_MS = 20000;
@@ -1099,7 +1061,6 @@ export class SyncService {
   private autoSyncStarted = false;
   private dictionaryDirty = false;
   private snippetsDirty = false;
-  private skillsDirty = false;
   // The sign-in the running pass claimed the cursors under. A pass that went on
   // past an account switch would finish as the next account and stamp that
   // account's values into the departed account's cursor slots.
@@ -1547,8 +1508,7 @@ export class SyncService {
       const method = record?.method;
       if (
         method === "syncDictionaryNow" ||
-        method === "syncSnippetsNow" ||
-        method === "syncSkillsNow"
+        method === "syncSnippetsNow"
       ) {
         if (this.canSync()) void this[method]();
       } else if (method === "requestSyncAllManual") {
@@ -1660,7 +1620,6 @@ export class SyncService {
           if (!this.passIsCurrent()) return;
           this.dictionaryDirty = true;
           this.snippetsDirty = true;
-          this.skillsDirty = true;
           if (!(await this.syncDirtyLibraries())) personalSucceeded = false;
         } else {
           // Backup is off: team-space content still syncs (membership is
@@ -1808,12 +1767,8 @@ export class SyncService {
     await this.syncLibraryNow("snippets");
   }
 
-  async syncSkillsNow(): Promise<void> {
-    await this.syncLibraryNow("skills");
-  }
-
   private async syncLibraryNow(
-    kind: "dictionary" | "snippets" | "skills"
+    kind: "dictionary" | "snippets"
   ): Promise<DictionarySyncResult> {
     if (!this.canSync()) return "skipped";
     this[`${kind}Dirty`] = true;
@@ -1851,16 +1806,15 @@ export class SyncService {
     while (
       this.passIsCurrent() &&
       this.canSync() &&
-      (this.dictionaryDirty || this.snippetsDirty || this.skillsDirty)
+      (this.dictionaryDirty || this.snippetsDirty)
     ) {
-      for (const kind of ["dictionary", "snippets", "skills"] as const) {
+      for (const kind of ["dictionary", "snippets"] as const) {
         if (!this.passIsCurrent() || !this.canSync()) return dictionarySucceeded;
         if (!this[`${kind}Dirty`]) continue;
         this[`${kind}Dirty`] = false;
         if (kind === "dictionary") {
           if (!(await this.syncDictionary())) dictionarySucceeded = false;
-        } else if (kind === "snippets") await this.syncSnippets();
-        else await this.syncSkills();
+        } else await this.syncSnippets();
       }
     }
     return dictionarySucceeded;
@@ -6351,229 +6305,6 @@ export class SyncService {
     } catch (err) {
       if (!isAuthContextError(err)) console.error("Snippet pull failed:", err);
       return false;
-    }
-  }
-
-  private async syncSkills(): Promise<void> {
-    const api = window.electronAPI;
-    const required = [
-      "getPendingSkills",
-      "getPendingSkillDeletes",
-      "exportSkillForCloud",
-      "getSkillForCloudMerge",
-      "applySkillFromCloud",
-      "markSkillSynced",
-      "hardDeleteSkill",
-      "queueSkillCloudDelete",
-      "clearSkillCloudId",
-      "broadcastSkillsUpdated",
-    ] as const;
-    const missing = required.filter((name) => typeof api[name] !== "function");
-    if (missing.length > 0) {
-      throw new Error(`Skill IPC bindings missing — preload out of date: ${missing.join(", ")}`);
-    }
-
-    // Unlike snippets, the pull goes first: a skill this computer has never sent meets a copy
-    // of the same name from another device there, and the newer of the two wins. So no such
-    // skill is sent until a pull has compared it. An API from before skills answers 404 on
-    // every skills route: nothing to do there.
-    const pulled = await this.pullSkills();
-    if (pulled === "unsupported" || !this.passIsCurrent()) return;
-    await this.pushPendingSkills(pulled);
-    if (!this.passIsCurrent()) return;
-    await this.pushSkillDeletes();
-  }
-
-  private async pushPendingSkills(pulled: Exclude<SkillPullResult, "unsupported">): Promise<void> {
-    const pending = (await window.electronAPI.getPendingSkills?.()) ?? [];
-    const updates = [];
-    const creates = [];
-    for (const row of pending) {
-      const exported = await window.electronAPI.exportSkillForCloud?.(row.name);
-      // A skill that needs fixing, or is over the backup caps, stays on this computer.
-      if (!exported || "tooLargeToSync" in exported) continue;
-      const entry = {
-        name: row.name,
-        enabled: row.enabled === 1,
-        content_hash: exported.contentHash,
-        files: exported.files,
-        edited_at: normalizeTimestamp(row.updated_at),
-      };
-      if (row.cloud_id) {
-        const switchOnly = exported.contentHash === row.synced_hash;
-        updates.push({ cloudId: row.cloud_id, entry, switchOnly });
-      } else if (pulled !== "failed" && !pulled.unwritten.has(row.name))
-        creates.push({
-          ...entry,
-          client_skill_id: row.client_skill_id,
-          created_at: row.created_at,
-        });
-    }
-
-    for (const { cloudId, entry, switchOnly } of updates) {
-      try {
-        const { name: _name, ...fields } = entry;
-        // Files unchanged here go unsent, so they can't replace a newer copy from another device.
-        const server = await SkillsService.update(
-          cloudId,
-          switchOnly ? { enabled: entry.enabled, edited_at: entry.edited_at } : fields
-        );
-        await window.electronAPI.markSkillSynced?.(
-          entry.name,
-          server.id,
-          server.updated_at,
-          entry.content_hash,
-          entry.enabled
-        );
-      } catch (err) {
-        if (isHttpStatus(err, 404)) {
-          // Purged in the cloud, or deleted there from another device: the next push creates
-          // it again, so the skill comes back.
-          await window.electronAPI.clearSkillCloudId?.(entry.name);
-        } else {
-          console.error("Skill update sync failed:", err);
-        }
-      }
-    }
-
-    for (const batch of skillBatches(creates)) {
-      try {
-        const { created } = await SkillsService.batchCreate(batch);
-        const byName = new Map(created.map((server) => [server.name, server]));
-        for (const local of batch) {
-          const server = byName.get(local.name);
-          if (!server) continue;
-          const result = await window.electronAPI.markSkillSynced?.(
-            local.name,
-            server.id,
-            server.updated_at,
-            local.content_hash,
-            local.enabled
-          );
-          if (result?.changes !== 0) continue;
-          // Edited meanwhile, it is sent again next pass. Uninstalled meanwhile, the copy
-          // that got through must go too, or the next pull would bring it back.
-          const row = await window.electronAPI.getSkillForCloudMerge?.(server);
-          // A lookup that failed can't tell, so the copy is left as it is.
-          if (isSkillLookupFailed(row)) continue;
-          if (!row || row.deleted_at) {
-            await window.electronAPI.queueSkillCloudDelete?.(local.name, server.id);
-          }
-        }
-      } catch (err) {
-        console.error("Skill batch create failed:", err);
-      }
-    }
-  }
-
-  private async pushSkillDeletes(): Promise<void> {
-    const deletes = (await window.electronAPI.getPendingSkillDeletes?.()) ?? [];
-    for (const row of deletes) {
-      if (!row.cloud_id) continue;
-      try {
-        await SkillsService.delete(row.cloud_id);
-        await window.electronAPI.hardDeleteSkill?.(row.name);
-      } catch (err) {
-        if (isHttpStatus(err, 404)) {
-          await window.electronAPI.hardDeleteSkill?.(row.name);
-        } else {
-          console.error("Skill delete sync failed:", err);
-        }
-      }
-    }
-  }
-
-  private async pullSkills(): Promise<SkillPullResult> {
-    let changed = false;
-    try {
-      // Listing rescans the skills folder, so an edit made outside the app since it was last
-      // read is a pending change here, which the cloud's copy doesn't replace.
-      await window.electronAPI.skillsList?.();
-      const since = localStorage.getItem("lastSyncedAt.skills") ?? undefined;
-      const sinceId = localStorage.getItem("lastSyncedAt.skills.id") ?? undefined;
-      // A skill that couldn't be written holds the cursor back, so the next pass tries it again.
-      const unwritten = new Set<string>();
-
-      let cursor: string | undefined = since;
-      let cursorId: string | undefined = sinceId;
-      let maxUpdatedAt = normalizeTimestamp(since);
-      let maxId = sinceId ?? "";
-      const cursorField: keyof Pick<CloudSkillEntry, "created_at" | "updated_at"> = since
-        ? "updated_at"
-        : "created_at";
-
-      while (true) {
-        const { entries, hasMore } = since
-          ? await SkillsService.listDelta(cursor, SKILL_PAGE_SIZE, cursorId)
-          : await SkillsService.listSnapshot(cursor, SKILL_PAGE_SIZE, cursorId);
-        if (entries.length === 0) break;
-
-        for (const cloudEntry of entries) {
-          const cloudTs = normalizeTimestamp(cloudEntry.updated_at);
-          const local = await window.electronAPI.getSkillForCloudMerge?.(cloudEntry);
-          // Comparing with nothing would take the cloud's copy over this one.
-          if (isSkillLookupFailed(local)) throw new Error("Couldn't read a skill on this computer");
-
-          if (cloudTs > maxUpdatedAt) {
-            maxUpdatedAt = cloudTs;
-            maxId = cloudEntry.id;
-          } else if (cloudTs === maxUpdatedAt && cloudEntry.id > maxId) {
-            maxId = cloudEntry.id;
-          }
-
-          // A delete wins, as for snippets, except over a skill this computer has never sent.
-          // A change waiting to be sent wins over the cloud's copy (the push that follows
-          // replaces it); a skill never sent meets the cloud's copy, and the one edited last
-          // wins, by when each device edited it rather than when the cloud received it. A
-          // synced skill whose files differ from the cloud's takes them, since a switch-only
-          // push leaves the files another device sent meanwhile in the cloud only.
-          const pending = local?.sync_status === "pending";
-          const shouldApply = cloudEntry.deleted_at
-            ? !!local && !local.deleted_at && !(pending && !local.cloud_id)
-            : !local ||
-              (pending
-                ? !local.cloud_id &&
-                  normalizeTimestamp(cloudEntry.edited_at) > normalizeTimestamp(local.updated_at)
-                : cloudTs > normalizeTimestamp(local.updated_at) ||
-                  local.cloud_id !== cloudEntry.id ||
-                  local.content_hash !== cloudEntry.content_hash);
-          if (!shouldApply) continue;
-          try {
-            const applied = await window.electronAPI.applySkillFromCloud?.(
-              cloudEntry,
-              local ?? null
-            );
-            if (typeof applied === "object") {
-              throw new Error(`Couldn't write the skill: ${applied.error}`);
-            }
-            if (applied) changed = true;
-          } catch (err) {
-            unwritten.add(cloudEntry.name);
-            console.error("Skill pull could not write a skill:", err);
-          }
-        }
-
-        if (!hasMore) break;
-        const last = entries[entries.length - 1];
-        const nextCursor = last[cursorField];
-        if (nextCursor === cursor && last.id === cursorId) break;
-        cursor = nextCursor;
-        cursorId = last.id;
-      }
-
-      // After a sign-in change mid-pull, the pages came from another account than the cursor's.
-      if (unwritten.size === 0 && this.passIsCurrent()) {
-        if (maxUpdatedAt) localStorage.setItem("lastSyncedAt.skills", maxUpdatedAt);
-        if (maxId) localStorage.setItem("lastSyncedAt.skills.id", maxId);
-      }
-      return { unwritten };
-    } catch (err) {
-      if (isHttpStatus(err, 404)) return "unsupported";
-      console.error("Skill pull failed:", err);
-      return "failed";
-    } finally {
-      // Also after a pull that stopped early: the skills it wrote are on disk already.
-      if (changed) await window.electronAPI.broadcastSkillsUpdated?.();
     }
   }
 

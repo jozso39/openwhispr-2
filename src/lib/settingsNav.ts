@@ -69,8 +69,8 @@ export const LEGACY_SUB_TAB: Record<string, string> = {
   meetings: "noteFormatting",
   noteFormatting: "noteFormatting",
   intelligence: "dictationCleanup",
-  agentMode: "chatIntelligence",
-  agentConfig: "chatIntelligence",
+  agentMode: "dictationAgent",
+  agentConfig: "dictationAgent",
   aiModels: "dictationCleanup",
   prompts: "dictationCleanup",
 };

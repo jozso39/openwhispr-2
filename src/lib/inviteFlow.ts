@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import type { InviteFailure } from "./workspaceErrors";
 import type { InviteOutcome } from "../services/invitePeople";
 import { isolate } from "../utils/bidiIsolate";
-import { parseAddressList } from "../utils/emailApprovalFields";
+import { parseAddressList } from "../helpers/emailAddress";
 import { EMAIL_REGEX } from "../utils/validation";
 
 export const MAX_INVITE_RECIPIENTS = 100;

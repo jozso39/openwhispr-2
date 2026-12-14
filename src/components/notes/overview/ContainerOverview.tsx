@@ -14,15 +14,13 @@ import {
   ensureContainerLoaded,
   navigateToContainer,
 } from "../../../stores/noteStore";
-import { useContainerChat } from "../../../hooks/useContainerChat";
 import { cn } from "../../lib/utils";
 import { PAGE_CONTENT_WIDTH_CLASS } from "../../ui/pageWidth";
 import { PAGE_HERO_ICON_TILE_CLASS } from "../../ui/surfaces";
 import { ContainerIcon } from "./ContainerIcon";
 import { OverviewExplainerBanner } from "./OverviewExplainerBanner";
-import { OverviewAskSection } from "./OverviewAskSection";
 import { OverviewNoteList } from "./OverviewNoteList";
-import { defaultFolderDisplayName, folderPathLabel, folderTree } from "../shared";
+import { defaultFolderDisplayName, folderTree } from "../shared";
 import type { NoteItem, SpaceItem, FolderItem } from "../../../types/electron";
 
 const SPACE_NOTES_LIMIT = 50;
@@ -113,21 +111,6 @@ export function ContainerOverview({
     [folder, folders]
   );
 
-  // Folder chat covers the subfolders too, so its context lists their notes.
-  useEffect(() => {
-    for (const subfolder of subfolders) {
-      void ensureContainerLoaded(folderContainerKey(subfolder.id)).catch(() => {});
-    }
-  }, [subfolders]);
-  const chatNotes = useMemo(
-    () => [
-      ...notes,
-      ...subfolders.flatMap(
-        (subfolder) => notesByContainer[folderContainerKey(subfolder.id)] ?? []
-      ),
-    ],
-    [notes, subfolders, notesByContainer]
-  );
 
   const spaceFolders = useMemo(
     () => folders.filter((f) => f.space_id === space.id),
@@ -143,13 +126,6 @@ export function ContainerOverview({
   // A parent whose notes all sit in its subfolders isn't an empty folder.
   const hasNotes = notes.length > 0 || subfolderNoteCount > 0;
 
-  const chat = useContainerChat({
-    space,
-    folder,
-    folderLabel: folder ? folderPathLabel(folder, folders, t) : null,
-    notes: chatNotes,
-    noteCount,
-  });
 
   const workspace = space.workspace_id
     ? workspaces.find((w) => w.id === space.workspace_id)
@@ -197,22 +173,6 @@ export function ContainerOverview({
     );
   }
 
-  // Keyed, and a direct child of the same parent in both of its slots, so crossing
-  // zero notes moves the composer instead of remounting it and losing its draft.
-  const askSection = (
-    <OverviewAskSection
-      key="ask"
-      messages={chat.messages}
-      agentState={chat.agentState}
-      onTextSubmit={chat.sendMessage}
-      onCancel={chat.cancelStream}
-      conversations={chat.conversations}
-      activeConversationId={chat.activeConversationId}
-      onSwitchConversation={chat.switchConversation}
-      onNewChat={chat.startNewChat}
-      onOpenNote={onOpenNote}
-    />
-  );
 
   return (
     <div className="flex-1 overflow-y-auto min-h-0">
@@ -256,7 +216,6 @@ export function ContainerOverview({
         </div>
 
         {hasNotes && <OverviewExplainerBanner kind={space.kind === "team" ? "team" : "private"} />}
-        {hasNotes && askSection}
         {subfolders.length > 0 && (
           <div className={hasNotes ? "border-t border-default/70" : ""}>
             <div className="pt-4 pb-1 text-[10px] font-semibold text-secondary/70 uppercase tracking-wider select-none">
@@ -290,7 +249,6 @@ export function ContainerOverview({
             />
           </div>
         )}
-        {!hasNotes && askSection}
       </div>
 
       {canInvite && workspace && space.cloud_space_id && (

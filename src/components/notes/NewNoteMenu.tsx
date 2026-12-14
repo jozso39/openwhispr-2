@@ -1,11 +1,9 @@
-import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, MessageSquare, NotebookPen, Plus } from "../icons";
+import { ChevronDown, NotebookPen, Plus } from "../icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import {
@@ -26,22 +24,11 @@ const SOFT_DIVIDER_CLASS = "bg-text-primary/8";
 
 interface NewNoteMenuProps {
   onNewNote: () => void;
-  /** Opens a new chat in the Chat tab; omitted when policy turns the assistant off. */
-  onNewChat?: () => void;
 }
 
 /** The topbar's split "New note" button; the chevron offers the other things to create. */
-export default function NewNoteMenu({ onNewNote, onNewChat }: NewNoteMenuProps) {
+export default function NewNoteMenu({ onNewNote }: NewNoteMenuProps) {
   const { t } = useTranslation();
-  const itemChosenRef = useRef(false);
-
-  // The chat input takes focus itself, so selecting chat keeps it. A new note
-  // focuses nothing (the editor mounts fresh), and dismissing the menu returns
-  // focus to the chevron, as Radix does by default.
-  const keepFocus = (action: () => void) => () => {
-    itemChosenRef.current = true;
-    action();
-  };
 
   return (
     <div className={cn(SPLIT_BUTTON_GROUP_CLASS, SOFT_GROUP_CLASS, "h-8")}>
@@ -68,29 +55,11 @@ export default function NewNoteMenu({ onNewNote, onNewChat }: NewNoteMenuProps) 
             <ChevronDown size={14} />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          sideOffset={6}
-          className="min-w-44"
-          onCloseAutoFocus={(event) => {
-            if (!itemChosenRef.current) return;
-            itemChosenRef.current = false;
-            event.preventDefault();
-          }}
-        >
+        <DropdownMenuContent align="end" sideOffset={6} className="min-w-44">
           <DropdownMenuItem onSelect={onNewNote} className="gap-2.5">
             <NotebookPen className="h-4 w-4" />
             {t("notes.createMenu.note")}
           </DropdownMenuItem>
-          {onNewChat && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={keepFocus(onNewChat)} className="gap-2.5">
-                <MessageSquare className="h-4 w-4" />
-                {t("notes.createMenu.assistantChat")}
-              </DropdownMenuItem>
-            </>
-          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

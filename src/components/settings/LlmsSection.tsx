@@ -1,7 +1,7 @@
 import { memo, useMemo, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { useTranslation } from "react-i18next";
-import { BookOpen, Languages, MessageSquare, Sparkles, Wand2 } from "../icons";
+import { BookOpen, Languages, Sparkles, Wand2 } from "../icons";
 import { usePolicyStore } from "../../stores/policyStore";
 import { isAgentAllowed } from "../../stores/policyRules";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -10,7 +10,6 @@ import { SettingsPanel, SettingsPanelRow, SettingsRow, SectionHeader } from "../
 import { Toggle } from "../ui/toggle";
 import { useToast } from "../ui/useToast";
 import PromptStudio from "../ui/PromptStudio";
-import ChatAgentSettings from "./ChatAgentSettings";
 import DictationAgentSettings from "./DictationAgentSettings";
 import DictationTranslationSettings from "./DictationTranslationSettings";
 import DictationCleanupSettings from "./DictationCleanupSettings";
@@ -115,7 +114,6 @@ const LlmsTabs = memo(function LlmsTabs({ navigation }: { navigation: SettingsNa
       dictationAgent: <DictationAgentSettings />,
       dictationTranslation: <DictationTranslationSettings />,
       noteFormatting: <NoteFormattingSettings />,
-      chatIntelligence: <ChatAgentSettings />,
     }),
     []
   );
@@ -157,7 +155,6 @@ const LlmsTabs = memo(function LlmsTabs({ navigation }: { navigation: SettingsNa
         { id: "dictationAgent", name: t("settingsPage.llms.tabs.dictationAgent") },
         { id: "dictationTranslation", name: t("settingsPage.llms.tabs.dictationTranslation") },
         { id: "noteFormatting", name: t("settingsPage.llms.tabs.noteFormatting") },
-        { id: "chatIntelligence", name: t("settingsPage.llms.tabs.chatIntelligence") },
       ].filter((item) => visibleTabIds.includes(item.id as LlmTab)),
     [t, visibleTabIds]
   );
@@ -177,8 +174,7 @@ const LlmsTabs = memo(function LlmsTabs({ navigation }: { navigation: SettingsNa
           if (id === "dictationCleanup") return <Wand2 className="w-3.5 h-3.5" />;
           if (id === "dictationAgent") return <Sparkles className="w-3.5 h-3.5" />;
           if (id === "dictationTranslation") return <Languages className="w-3.5 h-3.5" />;
-          if (id === "noteFormatting") return <BookOpen className="w-3.5 h-3.5" />;
-          return <MessageSquare className="w-3.5 h-3.5" />;
+          return <BookOpen className="w-3.5 h-3.5" />;
         }}
       />
       {(tab === "dictationCleanup" || visitedTabs.has("dictationCleanup")) && (
@@ -194,11 +190,6 @@ const LlmsTabs = memo(function LlmsTabs({ navigation }: { navigation: SettingsNa
       )}
       {(tab === "noteFormatting" || visitedTabs.has("noteFormatting")) && (
         <TabPanel active={tab === "noteFormatting"}>{content.noteFormatting}</TabPanel>
-      )}
-      {agentAllowed && (tab === "chatIntelligence" || visitedTabs.has("chatIntelligence")) && (
-        <TabPanel active={tab === "chatIntelligence"} ref={captureRemovedFocus}>
-          {content.chatIntelligence}
-        </TabPanel>
       )}
       <LocalOffInstalledModels scope="llm" />
     </div>

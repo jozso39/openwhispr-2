@@ -1,7 +1,7 @@
-const { parseEventTime } = require("../calendarAvailability");
-const { isContactEmailAddress } = require("./emailCompose");
+const { parseEventTime } = require("./calendarAvailability");
+const { isContactEmailAddress } = require("./emailAddress");
 
-const { NON_PERSON_CALENDAR_ADDRESS } = require("../eventAttendees");
+const { NON_PERSON_CALENDAR_ADDRESS } = require("./eventAttendees");
 
 // Spoken names arrive without punctuation: "jean luc" for Jean-Luc, "obrien"
 // or "o brien" for O'Brien, "gabe torres" for gabe.torres@.
@@ -47,99 +47,6 @@ function isPersonAddress(email) {
   return (
     typeof email === "string" && email.includes("@") && !NON_PERSON_CALENDAR_ADDRESS.test(email)
   );
-}
-
-// A display name is one line of plain text for the model's attendee list.
-// Invisible format characters (bidi overrides, zero-width joiners) go, and
-// so do angle brackets, their look-alikes and anything shaped like an
-// address, so a name can't pass itself off as another "Name <address>".
-const NAME_BREAKERS = /[\p{Cc}\s<>＜＞﹤﹥˂˃‹›«»〈〉《》⟨⟩]+/gu;
-function attendeeName(value) {
-  if (typeof value !== "string") return null;
-  const name = value
-    .replace(/\p{Cf}/gu, "")
-    .replace(/\S*[@＠﹫]\S*/g, " ")
-    .replace(NAME_BREAKERS, " ")
-    .trim();
-  return name || null;
-}
-
-/**
- * A note's attendees who are other people: never the user (flagged self, or
- * one of their addresses), a room or resource, a non-person calendar address
- * or anything that isn't a valid address. The meeting's organizer, when
- * known, comes last: Outlook and Apple calendars leave them out of the
- * attendees. De-duplicated case-insensitively, in the note's order.
- */
-function personAttendees(sources, attendees, { organizerEmail = null } = {}) {
-  const list = Array.isArray(attendees) ? attendees : [];
-  const excluded = excludedAddresses(sources);
-  // A participant flagged as the user excludes that address everywhere, so
-  // it can't come back as an identified speaker or as the organizer.
-  for (const attendee of list) {
-    if (attendee?.self === true && typeof attendee.email === "string") {
-      excluded.add(attendee.email.trim().toLowerCase());
-    }
-  }
-  const seen = new Set();
-  const people = [];
-  const all = [...list, ...(organizerEmail ? [{ email: organizerEmail, displayName: null }] : [])];
-  for (const attendee of all) {
-    if (!attendee || attendee.self === true || attendee.resource === true) continue;
-    const email = typeof attendee.email === "string" ? attendee.email.trim() : "";
-    if (!isPersonAddress(email) || !isContactEmailAddress(email)) continue;
-    const key = email.toLowerCase();
-    if (excluded.has(key) || seen.has(key)) continue;
-    seen.add(key);
-    people.push({ name: attendeeName(attendee.displayName), email });
-  }
-  return people;
-}
-
-// The people speaker identification named in a note, with the address their
-// speaker profile carries: they were in the meeting even when the invite
-// didn't list them.
-function identifiedSpeakers(mappings, profiles) {
-  const byId = new Map(profiles.map((profile) => [profile.id, profile]));
-  return mappings
-    .map((mapping) => byId.get(mapping.profile_id))
-    .filter((profile) => typeof profile?.email === "string" && profile.email !== "")
-    .map((profile) => ({ email: profile.email, displayName: profile.display_name ?? null }));
-}
-
-/**
- * The note chat's attendee lookup (connector-note-attendees): the note's
- * participants, then the speakers identified in it, then its calendar
- * event's organizer. Besides the stored exclusions, the user's OpenWhispr
- * address and their Gmail login's address are theirs too, even when neither
- * is one of their calendar accounts.
- */
-function createNoteAttendeesLookup({
-  getContactLookupSources,
-  getCalendarEventById,
-  getSpeakerMappings,
-  getSpeakerProfiles,
-  getGmailAddress,
-}) {
-  return async ({ noteId, participants, calendarEventId, selfEmail }) => {
-    const sources = getContactLookupSources();
-    const gmailAddress = await getGmailAddress();
-    const speakers = noteId
-      ? identifiedSpeakers(getSpeakerMappings(noteId), getSpeakerProfiles())
-      : [];
-    const calendarEvent = calendarEventId ? getCalendarEventById(calendarEventId) : null;
-    return personAttendees(
-      {
-        ...sources,
-        excludedEmails: [
-          ...(sources.excludedEmails ?? []),
-          ...[selfEmail, gmailAddress].filter(Boolean),
-        ],
-      },
-      [...participants, ...speakers],
-      { organizerEmail: calendarEvent?.organizer_self ? null : calendarEvent?.organizer_email }
-    );
-  };
 }
 
 function collectPeople({ meetings = [], contacts = [], excludedEmails = [] }, now) {
@@ -231,4 +138,4 @@ function searchContacts(sources, query, { limit = 5, now = Date.now() } = {}) {
   };
 }
 
-module.exports = { searchContacts, excludedAddresses, personAttendees, createNoteAttendeesLookup };
+module.exports = { searchContacts };

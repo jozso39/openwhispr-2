@@ -36,12 +36,6 @@ import {
 } from "../stores/transcriptionStore";
 import { clearInsightsCache } from "../lib/insightsCache";
 import { getSettings, useSettingsStore } from "../stores/settingsStore";
-import {
-  startNewChat,
-  subscribeChatAccountScope,
-  subscribeChatPolicy,
-} from "../stores/chatTurnStore";
-import { useChatNeedsAttention } from "./chat/useChatNeedsAttention";
 import { usePolicyStore } from "../stores/policyStore";
 import { useWorkspaceStore } from "../stores/workspaceStore";
 import { startWorkspaceScopeBridge } from "../stores/workspaceScopeBridge";
@@ -59,7 +53,6 @@ import { providerCleanupStandsIn } from "../helpers/dictationRouting";
 import { handleMeetingRecordingRequest } from "../helpers/meetingRecordingRequest";
 import { useMeetingNoteSession } from "../hooks/useMeetingNoteSession";
 import {
-  isAgentAllowed,
   isAudioFeatureAllowed,
   isControlPanelViewAllowed,
   isPolicyActionAllowed,
@@ -132,7 +125,6 @@ import {
 import { getAgentName } from "../utils/agentName";
 import HistoryView from "./HistoryView";
 import BackgroundActionToastListener from "./notes/BackgroundActionToastListener";
-import AssistantNoteUndoListener from "./notes/AssistantNoteUndoListener";
 import { assertValidCleanupOutput } from "../utils/cleanupOutput";
 import { providerErrorActions, providerErrorToastProps } from "../utils/describeProviderError";
 import SpaceSyncToastListener from "./notes/SpaceSyncToastListener";
@@ -148,8 +140,6 @@ import {
   consumePendingInvitationToken,
   clearPendingInvitationToken,
 } from "../utils/pendingInvitationToken";
-import type { SkillChatRequest, SkillChatStart, SkillOpenRequest } from "../types/skills";
-import type { SourceNote } from "./chat/useSourceNote";
 import type { MeetingStartSource } from "../types/electron";
 
 const platform = getCachedPlatform();
@@ -162,7 +152,6 @@ const InsightsView = React.lazy(() => import("./InsightsView"));
 const DictionaryView = React.lazy(() => import("./DictionaryView"));
 const UploadAudioView = React.lazy(() => import("./notes/UploadAudioView"));
 const IntegrationsView = React.lazy(() => import("./IntegrationsView"));
-const ChatView = React.lazy(() => import("./chat/ChatView"));
 const CommandSearch = React.lazy(() => import("./CommandSearch"));
 
 export default function ControlPanel({
@@ -189,8 +178,6 @@ export default function ControlPanel({
   const [showSearch, setShowSearch] = useState(false);
   const showDiscarded = useShowDiscarded();
   const [activeView, setActiveView] = useState<ControlPanelView>("home");
-  // The chat keeps its turns running behind other views; one that waits on the user marks Chat.
-  const chatNeedsAttention = useChatNeedsAttention();
   useModalGate("invitation", invitationToken !== null);
   // Accepting an invitation or joining a workspace routes to Notes, which may open its structure
   // intro. Notes is lazy, so it can mount late; this holds the gate until it has taken over.
@@ -235,9 +222,6 @@ export default function ControlPanel({
     trigger?: string;
     noteSessionId?: string;
   } | null>(null);
-  // Try now and Create with assistant open a chat; Open skill on a chat's card opens the skill.
-  const [skillChatRequest, setSkillChatRequest] = useState<SkillChatRequest | null>(null);
-  const [openSkillRequest, setOpenSkillRequest] = useState<SkillOpenRequest | null>(null);
   const updateReadyToastShown = useRef(false);
   const { hotkey } = useHotkey();
   const { toast } = useToast();
@@ -348,9 +332,6 @@ export default function ControlPanel({
     t,
   ]);
 
-  const agentAllowedByPolicy = usePolicyStore(isAgentAllowed);
-  useEffect(subscribeChatPolicy, []);
-  useEffect(subscribeChatAccountScope, []);
   // Main resolves where new private notes go from the workspace this window has active.
   useEffect(startWorkspaceScopeBridge, []);
   useEnsureDefaultWorkspace();
@@ -366,10 +347,10 @@ export default function ControlPanel({
   }, [settingsNavigation]);
   const policyActionsAllowed = usePolicyStore((state) => isPolicyActionAllowed(state));
   useEffect(() => {
-    if (!isControlPanelViewAllowed(activeView, agentAllowedByPolicy, policyActionsAllowed)) {
+    if (!isControlPanelViewAllowed(activeView, policyActionsAllowed)) {
       setActiveView("home");
     }
-  }, [activeView, agentAllowedByPolicy, policyActionsAllowed]);
+  }, [activeView, policyActionsAllowed]);
   const updateRequiredByOrg = usePolicyStore(isUpdateRequiredByOrg);
   const policyMinAppVersion = usePolicyStore((s) => s.policy?.minAppVersion ?? null);
 
@@ -683,17 +664,6 @@ export default function ControlPanel({
     []
   );
 
-  const startSkillChat = useCallback((start: SkillChatStart) => {
-    setSkillChatRequest({ ...start, id: Date.now() });
-    setActiveView("chat");
-  }, []);
-  const handleSkillChatRequestHandled = useCallback(() => setSkillChatRequest(null), []);
-  const openSkill = useCallback((name: string) => {
-    setIntegrationsSection("skills");
-    setOpenSkillRequest({ id: Date.now(), name });
-    setActiveView("integrations");
-  }, []);
-  const handleOpenSkillRequestHandled = useCallback(() => setOpenSkillRequest(null), []);
   // Settings sits over the notes view, so a teamspace opens by closing it and landing the tree there.
   const openTeamspace = useCallback(
     (spaceId: number) => {
@@ -742,10 +712,6 @@ export default function ControlPanel({
       setActiveView("personal-notes");
     },
     [closeOverlays]
-  );
-  const openChatSourceNote = useCallback(
-    (note: SourceNote) => openNoteInNotes(note.id, note.folderId, note.spaceId),
-    [openNoteInNotes]
   );
 
   // The side-panel layout is shared by meeting mode and by a note opened in a
@@ -1382,7 +1348,6 @@ export default function ControlPanel({
         >
           <ControlPanelSidebar
             activeView={activeView}
-            chatNeedsAttention={activeView !== "chat" && chatNeedsAttention}
             onViewChange={setActiveView}
             onOpenSettings={() => openSettings()}
             onOpenHelp={() => openSettings("help")}
@@ -1433,17 +1398,7 @@ export default function ControlPanel({
               onExitSidePanel={handleExitSidePanel}
               actions={
                 <div className="flex items-center gap-2">
-                  <NewNoteMenu
-                    onNewNote={handleNewNote}
-                    onNewChat={
-                      agentAllowedByPolicy
-                        ? () => {
-                            startNewChat();
-                            setActiveView("chat");
-                          }
-                        : undefined
-                    }
-                  />
+                  <NewNoteMenu onNewNote={handleNewNote} />
                   <ProfileMenu
                     onOpenSettings={openSettings}
                     onOpenReferrals={() => setShowReferrals(true)}
@@ -1542,16 +1497,6 @@ export default function ControlPanel({
                   <InsightsView onSignIn={() => openSettings("account")} />
                 </Suspense>
               )}
-              {activeView === "chat" && agentAllowedByPolicy && (
-                <Suspense fallback={null}>
-                  <ChatView
-                    skillRequest={skillChatRequest}
-                    onSkillRequestHandled={handleSkillChatRequestHandled}
-                    onOpenSkill={openSkill}
-                    onOpenNote={openChatSourceNote}
-                  />
-                </Suspense>
-              )}
               {activeView === "personal-notes" && (
                 <Suspense fallback={null}>
                   <PersonalNotesView
@@ -1593,9 +1538,6 @@ export default function ControlPanel({
                     onUpgrade={() => openSettings("plansBilling")}
                     section={integrationsSection}
                     onSectionChange={setIntegrationsSection}
-                    onStartSkillChat={agentAllowedByPolicy ? startSkillChat : undefined}
-                    openSkillRequest={openSkillRequest}
-                    onOpenSkillRequestHandled={handleOpenSkillRequestHandled}
                   />
                 </Suspense>
               )}
@@ -1604,7 +1546,6 @@ export default function ControlPanel({
         </main>
       </div>
       <BackgroundActionToastListener />
-      <AssistantNoteUndoListener />
       <SpaceSyncToastListener />
       <SharedDictionaryArrivalToastListener onViewWords={showDictionary} />
     </div>

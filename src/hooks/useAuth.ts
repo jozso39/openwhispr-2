@@ -59,23 +59,20 @@ async function loadAccountDependencies() {
     { invalidateSpaceRoster },
     { resetForAccountChange },
     { useWorkspaceStore },
-    { resetForAccountChange: resetChatForAccountChange, prepareChatAccountScope },
   ] = await Promise.all([
     import("../services/SyncService.js"),
     import("../lib/spaceRosterCache"),
     import("../stores/noteStore"),
     import("../stores/workspaceStore"),
-    import("../stores/chatTurnStore"),
   ]);
 
   const resetRendererCaches = () => {
-    resetChatForAccountChange();
     clearOfflineAccountProfile();
     invalidateSpaceRoster();
     resetForAccountChange();
     useWorkspaceStore.getState().resetForAccountChange();
   };
-  return { syncService, resetRendererCaches, prepareChatAccountScope };
+  return { syncService, resetRendererCaches };
 }
 
 async function refreshManagedEnterpriseIdentity(
@@ -238,10 +235,8 @@ export function useAuth() {
         : getBoundSessionGeneration(resolvedUserId) === scopeGeneration;
     let cancelled = false;
     const run = async () => {
-      const { syncService, resetRendererCaches, prepareChatAccountScope } =
-        await loadAccountDependencies();
+      const { syncService, resetRendererCaches } = await loadAccountDependencies();
       if (!isCurrent()) return;
-      prepareChatAccountScope(resolvedUserId);
       const scopeResult = await requestActiveAccountScope(resolvedUserId, scopeGeneration);
       if (!isCurrent()) return;
       if (!scopeResult?.success) {
