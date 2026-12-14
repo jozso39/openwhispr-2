@@ -206,6 +206,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
   showAudioInFolder: (id) => ipcRenderer.invoke("show-audio-in-folder", id),
   saveAudioAs: (ref) => ipcRenderer.invoke("save-audio-as", ref),
   listNoteAudio: (noteId) => ipcRenderer.invoke("list-note-audio", noteId),
+  queueMeetingRetranscribe: (noteId, options) =>
+    ipcRenderer.invoke("meeting-retranscribe-queue", noteId, options),
+  cancelMeetingRetranscribe: (noteId) => ipcRenderer.invoke("meeting-retranscribe-cancel", noteId),
+  restoreLiveTranscript: (noteId) => ipcRenderer.invoke("meeting-retranscribe-restore", noteId),
+  getMeetingRetranscribeStatus: (noteId) =>
+    ipcRenderer.invoke("meeting-retranscribe-status", noteId),
   moveMeetingAudioToNote: (fromNoteId, toNoteId) =>
     ipcRenderer.invoke("meeting-audio-move-to-note", fromNoteId, toNoteId),
   getAudioBuffer: (id) => ipcRenderer.invoke("get-audio-buffer", id),
@@ -447,6 +453,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
   onNoteDeleted: registerListener("note-deleted", (callback) => (_event, data) => callback(data)),
   onNoteAudioChanged: registerListener(
     "note-audio-changed",
+    (callback) => (_event, data) => callback(data)
+  ),
+  onMeetingRetranscribeStatus: registerListener(
+    "meeting-retranscribe-status",
     (callback) => (_event, data) => callback(data)
   ),
   onMeetingAudioRestarted: registerListener(

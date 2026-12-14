@@ -614,6 +614,8 @@ const BOOLEAN_SETTINGS = new Set([
   "noteRecordingSileroEnabled",
   "meetingSileroEnabled",
   "meetingAecEnabled",
+  "meetingRetranscribeAfterStop",
+  "meetingTranscribeAfterOnly",
   "meetingMicChannelHintDismissed",
   "isSignedIn",
   "autoPasteEnabled",
@@ -1274,6 +1276,8 @@ export interface SettingsState
   noteRecordingSileroEnabled: boolean;
   meetingSileroEnabled: boolean;
   meetingAecEnabled: boolean;
+  meetingRetranscribeAfterStop: boolean;
+  meetingTranscribeAfterOnly: boolean;
   meetingMicChannel: MeetingMicChannel;
   meetingMicChannelHintDismissed: boolean;
   whisperVadThreshold: number;
@@ -1628,6 +1632,8 @@ export interface SettingsState
   setNoteRecordingSileroEnabled: (value: boolean) => void;
   setMeetingSileroEnabled: (value: boolean) => void;
   setMeetingAecEnabled: (value: boolean) => void;
+  setMeetingRetranscribeAfterStop: (value: boolean) => void;
+  setMeetingTranscribeAfterOnly: (value: boolean) => void;
   setMeetingMicChannel: (value: MeetingMicChannel) => void;
   setMeetingMicChannelHintDismissed: (value: boolean) => void;
   setWhisperVadThreshold: (value: number) => void;
@@ -2117,6 +2123,11 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   // Acoustic echo cancellation for meetings is opt-in: on headsets there's no
   // echo to cancel and it can suppress the mic entirely. See ipcHandlers AEC gate.
   meetingAecEnabled: readBoolean("meetingAecEnabled", false),
+  // After Stop, a meeting's saved audio is transcribed again with the local
+  // model, per speaker turn, and replaces the live transcript (meetingRetranscribe.js).
+  meetingRetranscribeAfterStop: readBoolean("meetingRetranscribeAfterStop", true),
+  // Local Note Recording with no live text: the transcript comes from that run.
+  meetingTranscribeAfterOnly: readBoolean("meetingTranscribeAfterOnly", false),
   // Input 1 unless the user picked Input 2 (a stereo interface with the mic on
   // its second input, #2893). The recording only ever suggests the switch.
   meetingMicChannel: snapMeetingMicChannel(readNumber("meetingMicChannel", 0)),
@@ -2987,6 +2998,8 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     }
   },
   setMeetingAecEnabled: createBooleanSetter("meetingAecEnabled"),
+  setMeetingRetranscribeAfterStop: createBooleanSetter("meetingRetranscribeAfterStop"),
+  setMeetingTranscribeAfterOnly: createBooleanSetter("meetingTranscribeAfterOnly"),
   setMeetingMicChannel: (value: MeetingMicChannel) => {
     const next = snapMeetingMicChannel(value);
     if (isBrowser) localStorage.setItem("meetingMicChannel", String(next));

@@ -213,8 +213,9 @@ function convertToPcm16(inputPath, outputPath, options = {}) {
   );
 }
 
+// `channel` (0, 1, …) keeps one channel of a multi-channel input, mono.
 function convertToWav(inputPath, outputPath, options = {}) {
-  const { sampleRate = 16000, channels = 1, signal } = options;
+  const { sampleRate = 16000, channels = 1, channel = null, signal } = options;
 
   debugLogger.debug("Converting audio with FFmpeg", {
     input: inputPath,
@@ -224,7 +225,17 @@ function convertToWav(inputPath, outputPath, options = {}) {
   });
 
   return runFFmpegConversion(
-    ["-i", inputPath, "-ar", String(sampleRate), "-ac", String(channels), "-c:a", "pcm_s16le"],
+    [
+      "-i",
+      inputPath,
+      ...(Number.isInteger(channel) ? ["-af", `pan=mono|c0=c${channel}`] : []),
+      "-ar",
+      String(sampleRate),
+      "-ac",
+      String(Number.isInteger(channel) ? 1 : channels),
+      "-c:a",
+      "pcm_s16le",
+    ],
     outputPath,
     { signal }
   );

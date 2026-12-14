@@ -503,3 +503,37 @@ test("every path that deletes a note by id deletes its recordings", () => {
   ];
   for (const site of sites) assert.match(source, site);
 });
+
+test("a kept take reports its file and first sample's time; a queued re-run's file outlives retention", async (t) => {
+  const storage = storageIn(t);
+  const made = [];
+  const saved = [];
+  const session = new MeetingAudioSession({
+    storage,
+    noteId: 5,
+    sessionId: "take-start",
+    createRecorder: (filePath) => {
+      const recorder = {
+        filePath,
+        receivedAudio: true,
+        write() {},
+        stop: async () => {
+          fs.writeFileSync(recorder.filePath, "ogg");
+          return { success: true, path: recorder.filePath, startedAt: 1234 };
+        },
+      };
+      made.push(recorder);
+      return recorder;
+    },
+    onTakeSaved: (filePath, startedAt) => saved.push([filePath, startedAt]),
+  });
+  await session.finish();
+  const [file] = storage.listNoteAudio(5);
+  assert.deepEqual(saved, [[path.join(storage.meetingAudioDir, file.fileName), 1234]]);
+
+  backdate(saved[0][0], 30 * DAY_MS);
+  storage.cleanupExpiredAudio(7, null, { exceptPaths: [saved[0][0]] });
+  assert.equal(fs.existsSync(saved[0][0]), true);
+  storage.cleanupExpiredAudio(7, null);
+  assert.equal(fs.existsSync(saved[0][0]), false);
+});

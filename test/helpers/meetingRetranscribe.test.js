@@ -1,0 +1,232 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const {
+  MeetingRetranscriber,
+  segmentsToTurns,
+  startFromFileName,
+  takeKey,
+} = require("../../src/helpers/meetingRetranscribe");
+const { pcm16ToWav } = require("../../src/utils/audioUtils");
+
+const RATE = 16000;
+const FILE = "OpenWhispr-Meeting-2026-12-14-09-30-00-n7-abcd1234.ogg";
+const START = new Date(2026, 11, 14, 9, 30, 0).getTime();
+
+// Seconds of tone where someone speaks, silence elsewhere.
+function wavWithSpeech(totalSeconds, spans) {
+  const pcm = Buffer.alloc(totalSeconds * RATE * 2);
+  for (const [from, to] of spans) {
+    for (let i = Math.floor(from * RATE); i < Math.floor(to * RATE); i += 1) {
+      pcm.writeInt16LE(Math.round(Math.sin(i / 7) * 8000), i * 2);
+    }
+  }
+  return pcm16ToWav(pcm, RATE, 1);
+}
+
+function setup({
+  transcript = [],
+  mic = [],
+  system = [],
+  diarize = null,
+  extractCentroids = null,
+  similarity = null,
+  texts = [],
+  files = [FILE],
+  starts = null,
+} = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ow-retranscribe-test-"));
+  const note = { id: 7, transcript: JSON.stringify(transcript), expected_speaker_count: null };
+  const writes = [];
+  const statuses = [];
+  const transcribed = [];
+  if (starts) {
+    fs.writeFileSync(path.join(dir, "state.json"), JSON.stringify({ jobs: [], starts }));
+  }
+  const runner = new MeetingRetranscriber({
+    stateFile: path.join(dir, "state.json"),
+    backupDir: path.join(dir, "backups"),
+    tempDir: dir,
+    listNoteAudio: () =>
+      files.map((fileName) => ({
+        fileName,
+        filePath: path.join(dir, fileName),
+        durationSeconds: 20,
+        recordedAt: START + 20_000,
+      })),
+    decodeChannel: async (_file, index, out) => {
+      fs.writeFileSync(out, wavWithSpeech(20, index === 0 ? mic : system));
+    },
+    diarize,
+    extractCentroids,
+    similarity,
+    transcribe: async (wav, options) => {
+      transcribed.push(options);
+      const next = texts.shift();
+      return typeof next === "object" ? next : { success: true, text: next ?? "words" };
+    },
+    readNote: () => note,
+    writeTranscript: async (_id, json) => {
+      note.transcript = json;
+      writes.push(JSON.parse(json));
+    },
+    onStatus: (status) => statuses.push(status),
+    waitMs: 5,
+  });
+  return { runner, note, writes, statuses, transcribed, dir };
+}
+
+test("file names give the recording's start and a key that survives a move to another note", () => {
+  assert.equal(startFromFileName(`/x/${FILE}`), START);
+  assert.equal(
+    takeKey(`/a/${FILE}`),
+    takeKey("/b/OpenWhispr-Meeting-2026-12-14-09-30-00-n9-abcd1234.ogg")
+  );
+  assert.equal(startFromFileName("/x/other.ogg"), null);
+});
+
+test("segments of one speaker close together become one turn", () => {
+  assert.deepEqual(
+    segmentsToTurns([
+      { start: 0, end: 2, speaker: "a" },
+      { start: 2.5, end: 4, speaker: "a" },
+      { start: 4.2, end: 6, speaker: "b" },
+      { start: 9, end: 10, speaker: "a" },
+    ]),
+    [
+      { start: 0, end: 4, speaker: "a" },
+      { start: 4.2, end: 6, speaker: "b" },
+      { start: 9, end: 10, speaker: "a" },
+    ]
+  );
+});
+
+test("an in-room recording is re-transcribed per speaker turn and the live text can be restored", async () => {
+  const live = [
+    { id: "l1", text: "hello everyone", source: "mic", timestamp: START + 1000, endTimestamp: START + 3000, speaker: "speaker_0", speakerName: "Ana", speakerNameFromUser: true },
+    { id: "l2", text: "hi", source: "mic", timestamp: START + 6000, endTimestamp: START + 8000, speaker: "speaker_1" },
+  ];
+  const { runner, note, writes, statuses } = setup({
+    transcript: live,
+    mic: [
+      [1, 3],
+      [6, 8],
+    ],
+    diarize: async () => ({
+      segments: [
+        { start: 1, end: 3, speaker: 0 },
+        { start: 6, end: 8, speaker: 1 },
+      ],
+      centroids: new Map(),
+    }),
+    texts: ["Hello, everyone.", "Hi there."],
+    starts: { [takeKey(FILE)]: START },
+  });
+  assert.equal(runner.queue(7, { provider: "nvidia", model: "m" }).success, true);
+  await runner.idle();
+
+  assert.equal(writes.length, 1);
+  assert.deepEqual(
+    writes[0].map((row) => [row.text, row.speaker, row.speakerName]),
+    [
+      ["Hello, everyone.", "speaker_0", "Ana"],
+      ["Hi there.", "speaker_1", undefined],
+    ]
+  );
+  assert.equal(statuses.at(-1).state, "idle");
+  assert.equal(statuses.at(-1).canRestore, true);
+
+  assert.equal((await runner.restore(7)).success, true);
+  assert.deepEqual(JSON.parse(note.transcript), live);
+  assert.equal(runner.getStatus(7).canRestore, false);
+});
+
+test("a turn the model hears nothing in is left out instead of failing the job", async () => {
+  const { runner, writes } = setup({
+    mic: [
+      [1, 3],
+      [6, 8],
+    ],
+    texts: [{ success: false, code: "NO_SPEECH_DETECTED" }, "Second turn."],
+  });
+  runner.queue(7, {});
+  await runner.idle();
+  assert.deepEqual(
+    writes[0].map((row) => row.text),
+    ["Second turn."]
+  );
+});
+
+test("a failed transcription keeps the live transcript and reports the error", async () => {
+  const live = [{ text: "live", source: "mic", timestamp: START + 1000 }];
+  const { runner, writes } = setup({
+    transcript: live,
+    mic: [[1, 3]],
+    texts: [{ success: false, code: "POLICY_MODEL_BLOCKED", message: "blocked" }],
+  });
+  runner.queue(7, {});
+  await runner.idle();
+  assert.equal(writes.length, 0);
+  assert.equal(runner.getStatus(7).error, "POLICY");
+});
+
+test("on a call a microphone voice that matches a remote voice is echo and dropped", async () => {
+  const { runner, writes } = setup({
+    mic: [
+      [1, 4],
+      [10, 12],
+    ],
+    system: [[1, 5]],
+    diarize: async (wav) => {
+      const isMic = wav.includes("-mic");
+      return {
+        segments: isMic
+          ? [
+              { start: 1, end: 4, speaker: 0 },
+              { start: 10, end: 12, speaker: 1 },
+            ]
+          : [{ start: 1, end: 5, speaker: 0 }],
+        centroids: isMic
+          ? new Map([
+              [0, [1, 0]],
+              [1, [0, 1]],
+            ])
+          : new Map([[0, [0.99, 0.05]]]),
+      };
+    },
+    similarity: (a, b) => a[0] * b[0] + a[1] * b[1],
+    // System side first, then the microphone's remaining turn.
+    texts: ["Remote speaks.", "I answer."],
+  });
+  runner.queue(7, {});
+  await runner.idle();
+  assert.deepEqual(
+    writes[0].map((row) => [row.source, row.text, row.speaker]),
+    [
+      ["system", "Remote speaks.", "speaker_0"],
+      ["mic", "I answer.", undefined],
+    ]
+  );
+});
+
+test("a job after 'record more' covers only that session's file", async () => {
+  const second = "OpenWhispr-Meeting-2026-12-14-10-30-00-n7-ef567890.ogg";
+  const { runner, transcribed } = setup({ files: [FILE, second], mic: [[1, 3]] });
+  runner.queue(7, { files: [takeKey(second)] });
+  await runner.idle();
+  assert.equal(transcribed.length, 1);
+  assert.equal(runner.queue(7, { files: ["missing.ogg"] }).error, "NO_AUDIO");
+});
+
+test("a queued job survives a restart and its files stay protected", () => {
+  const { runner, dir } = setup({ mic: [[1, 3]] });
+  runner.isMeetingRecording = () => true;
+  runner.queue(7, {});
+  assert.deepEqual(runner.protectedPaths, [path.join(dir, FILE)]);
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, "state.json"), "utf8"));
+  assert.equal(saved.jobs[0].noteId, 7);
+  runner.cancel(7);
+  assert.deepEqual(runner.protectedPaths, []);
+});

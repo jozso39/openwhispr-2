@@ -15,6 +15,7 @@ import { fetchProviders, useStreamingProvidersStore } from "./streamingProviders
 import { getMeetingStreamingTranscriptionProviders } from "../models/ModelRegistry";
 import {
   mergeMeetingKeyterms,
+  resolveMeetingLocalModel,
   resolveMeetingTranscriptionOptions,
 } from "../helpers/meetingTranscriptionRouting";
 import {
@@ -338,8 +339,37 @@ const getMeetingTranscriptionOptions = (
     enterpriseIdentity,
     enterpriseSetupMode: state.enterpriseTranscriptionSetupMode,
     spokenLanguages: state.spokenLanguages,
+    ...(!cloudForThisRecording &&
+    resolved.transcriptionMode === "local" &&
+    transcribesAfterMeetingOnly(state)
+      ? { afterMeetingOnly: true }
+      : {}),
   };
 };
+
+// The local model a meeting is transcribed again with after the call: Note
+// Recording's own local model, whatever mode the live transcript used.
+export const getMeetingRetranscribeOptions = () => {
+  const state = getSettings();
+  if (state.policyBlockedLocalScopes?.includes("meeting")) return null;
+  const resolved = selectResolvedMeetingTranscription(state);
+  const provider = resolved.localTranscriptionProvider;
+  const model = resolveMeetingLocalModel({
+    localProvider: provider,
+    whisperModel: resolved.whisperModel,
+    parakeetModel: resolved.parakeetModel,
+    cohereModel: resolved.cohereModel,
+  });
+  if (!model) return null;
+  return { provider, model, language: getBaseLanguageCode(state.preferredLanguage) };
+};
+
+// No live text only while the audio is kept for the run after Stop.
+const transcribesAfterMeetingOnly = (state: ReturnType<typeof getSettings>) =>
+  state.meetingTranscribeAfterOnly &&
+  state.meetingRetranscribeAfterStop &&
+  state.dataRetentionEnabled &&
+  state.audioRetentionDays > 0;
 
 const stopMediaStream = (stream: MediaStream | null) => {
   try {
@@ -3819,6 +3849,18 @@ if (typeof window !== "undefined") {
   // getNote await and overwrite each other's speaker labels — the later
   // result merges on top of the earlier one's persisted transcript.
   window.electronAPI?.onMeetingDiarizationComplete?.((data) => {
+    // After the result above is persisted, so the re-run starts from it.
+    const retranscribe = () => {
+      if (data?.noteId == null || !getSettings().meetingRetranscribeAfterStop) return;
+      const options = getMeetingRetranscribeOptions();
+      if (!options) return;
+      void window.electronAPI
+        ?.queueMeetingRetranscribe?.(data.noteId, {
+          ...options,
+          lastSession: true,
+        })
+        .catch(() => {});
+    };
     enqueueDiarizationCompletion(async () => {
       const payloadNoteId = data?.noteId;
       let targetNoteId = payloadNoteId;
@@ -4008,6 +4050,7 @@ if (typeof window !== "undefined") {
         "meeting"
       );
     });
+    void enqueueDiarizationCompletion(async () => retranscribe());
   });
 }
 
