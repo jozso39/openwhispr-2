@@ -6,7 +6,6 @@ import { openProviderSettings } from "../../utils/describeProviderError";
 import { meetingRecordingRefusal } from "../../stores/policyRules";
 import {
   Loader2,
-  FileText,
   Sparkles,
   AlignLeft,
   MessageSquareText,
@@ -89,23 +88,17 @@ import { Button } from "../ui/button";
 import { BIDI_VALUE_TOKEN, BidiInterpolatedText } from "../ui/BidiInterpolatedText";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { GENERATE_NOTES_KEY } from "../../helpers/builtinActions";
-import EmbeddedChat, { type EmbeddedChatMode } from "./EmbeddedChat";
-import { useEmbeddedChat } from "../../hooks/useEmbeddedChat";
 import ActionChips from "./ActionChips";
-import ActionPicker from "./ActionPicker";
-import { getActionIcon } from "./actionIcons";
+import NoteActionAnswerPanel from "./NoteActionAnswerPanel";
+import { dismissActionAnswer, useActionProcessingStore } from "../../stores/actionProcessingStore";
 import TemplatePicker from "./TemplatePicker";
 import {
-  getActionCta,
-  getActionDescription,
   getActionName,
   initializeActions,
   resolveDefaultTemplate,
   resolveTemplate,
   useActionsOfKind,
 } from "../../stores/actionStore";
-import { compileChatActionPrompt } from "../../helpers/templatePrompts";
-import type { SlashCommand } from "../chat/slashCommands";
 import { formatNoteDate, formatRelativeTime, formatShortDate } from "../../utils/dateFormatting";
 import { collectKnownPeople, type MeetingIdentity } from "../../utils/llmTranscript";
 import {
@@ -115,7 +108,6 @@ import {
   resolveNoteRecorder,
   resolveSpeakerAssignmentName,
 } from "../../utils/noteRecorder";
-import { noteChatTranscript } from "../../utils/transcriptEvidence";
 import { parseTranscriptSegments } from "../../utils/parseTranscriptSegments";
 import {
   applyTranscriptSpeakerPatch,
@@ -139,7 +131,6 @@ import {
 } from "../../utils/speakerRoster";
 import NoteParticipants from "./NoteParticipants";
 import { parseNoteParticipants } from "../../utils/noteAttendees";
-import { observeFloatingChatLayout } from "./floatingChatLayout";
 import {
   MEETING_RECORDING_REFUSAL_KEYS,
   NOTE_META_CHIP_CLASS,
@@ -348,17 +339,6 @@ export default function NoteEditor({
   // rendering, and a tab that no longer renders can never be the current one.
   const viewMode: MeetingViewMode =
     selectedViewMode === "enhanced" && !enhancement ? "raw" : selectedViewMode;
-  const [chatMode, setChatMode] = useState<EmbeddedChatMode>("hidden");
-  const [chatDraft, setChatDraft] = useState("");
-  const closeChat = useCallback(() => {
-    if (
-      document.activeElement instanceof HTMLElement &&
-      document.activeElement.closest("[data-note-chat-panel]")
-    ) {
-      document.activeElement.blur();
-    }
-    setChatMode("hidden");
-  }, []);
   const [folderSearch, setFolderSearch] = useState("");
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
@@ -603,6 +583,10 @@ export default function NoteEditor({
         template: defaultTemplate ? getActionName(defaultTemplate, t) : "",
       });
   const isActionRunning = actionProcessingState === "processing";
+  const actionAnswer = useActionProcessingStore((state) => state.answers[note.id]);
+  // An answer runs beside the note: it neither covers nor locks it.
+  const answerRunning = isActionRunning && actionAnswer?.text === null;
+  const summaryRunning = isActionRunning && !answerRunning;
   const isWaitingForSummaryDiarization = Boolean(activePendingSummary && isDiarizing);
   const hasNoteMaterial = !!note.content.trim() || hasMeetingTranscript;
   const canRunTemplate =
@@ -663,34 +647,6 @@ export default function NoteEditor({
     () => collectKnownPeople(meetingIdentity, speakerMappings, displaySegments),
     [meetingIdentity, speakerMappings, displaySegments]
   );
-
-  // The chat labels speakers as get_note does, so a name it sees can be searched
-  // for, and says whether the note taker is the user.
-  const chatTranscript = useMemo(
-    () =>
-      noteChatTranscript(
-        displaySegments,
-        speakerMappings,
-        recordedByUser ? meetingIdentity : null
-      ) ??
-      note.transcript ??
-      undefined,
-    [displaySegments, meetingIdentity, note.transcript, recordedByUser, speakerMappings]
-  );
-
-  const embeddedChat = useEmbeddedChat({
-    noteId: note.id,
-    folderId: note.folder_id,
-    noteTitle: note.title,
-    noteContent: note.content,
-    noteTranscript: chatTranscript,
-    noteSummary: enhancement?.content,
-    noteParticipants: parsedParticipants,
-    noteOwnedByUser: recordedByUser,
-    selfEmail: user?.email ?? null,
-    noteCalendarEventId: note.calendar_event_id,
-    onNewChatUnsent: setChatDraft,
-  });
 
   const refreshSpeakerProfiles = useCallback(() => {
     window.electronAPI?.getSpeakerProfiles?.().then((profiles) => {
@@ -763,8 +719,6 @@ export default function NoteEditor({
     if (note.id !== prevNoteIdRef.current) {
       prevNoteIdRef.current = note.id;
       return scheduleUiUpdate(() => {
-        setChatMode("hidden");
-        setChatDraft("");
         setDiarizedSegments(null);
         setSummaryRenameState({ noteId: note.id, renames: [] });
         setSummarySyncUndo(null);
@@ -1820,31 +1774,6 @@ export default function NoteEditor({
 
   const contentScrollRef = useRef<HTMLDivElement>(null);
 
-  const getActiveScroller = useCallback((root: HTMLDivElement): HTMLElement | null => {
-    const candidates = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))].filter(
-      (el) => el.scrollHeight - el.clientHeight > 2
-    );
-    if (!candidates.length) return null;
-    return candidates.reduce((a, b) =>
-      b.scrollHeight - b.clientHeight > a.scrollHeight - a.clientHeight ? b : a
-    );
-  }, []);
-
-  const floatingChatPanelRef = useCallback(
-    (panel: HTMLDivElement, container: HTMLElement): (() => void) | undefined => {
-      const contentRoot = contentScrollRef.current;
-      if (!contentRoot) return undefined;
-
-      return observeFloatingChatLayout({
-        panel,
-        container,
-        contentRoot,
-        getActiveScroller: (): HTMLElement | null => getActiveScroller(contentRoot),
-      });
-    },
-    [getActiveScroller]
-  );
-
   const handleContentChange = useCallback(
     (newValue: string) => {
       onContentChange(note.id, newValue);
@@ -1860,89 +1789,25 @@ export default function NoteEditor({
     [enhancement, note.id]
   );
 
-  // Whatever the ask bar sends starts a new conversation, which carries on in the docked chat.
-  const handleAskSubmit = useCallback(
-    (text: string) => {
-      setChatMode("sidebar");
-      // The chat is still replying: keep the question as the draft instead of dropping it.
-      if (embeddedChat.agentState !== "idle") {
-        setChatDraft(text);
-        return;
-      }
-      embeddedChat.sendInNewChat(text);
-    },
-    [embeddedChat]
-  );
-
-  // The chat shows the action's name while the model gets its prompt. Run from the docked
-  // chat, it continues the open conversation; from the ask bar, it starts a new one.
-  const handleChatAction = useCallback(
-    (action: ActionItem) => {
-      if (embeddedChat.agentState !== "idle") return;
-      const cta = getActionCta(action, t);
-      const options = {
-        requestText: compileChatActionPrompt(action, { fromSummary: !!enhancement }),
-        // Its result belongs in the chat: the editor promises the note stays as it is.
-        keepNotesUnchanged: true,
-      };
-      if (chatMode === "sidebar") {
-        void embeddedChat.sendMessage(cta, options);
-        return;
-      }
-      setChatMode("sidebar");
-      embeddedChat.sendInNewChat(cta, options);
-    },
-    [chatMode, embeddedChat, enhancement, t]
-  );
-
-  const runAction = useCallback(
-    (action: ActionItem) => {
-      if (action.output === "chat") {
-        handleChatAction(action);
-        return;
-      }
-      // Uncover the summary the action rewrites; a docked chat already sits beside it.
-      if (chatMode === "floating") closeChat();
-      requestNoteAction(action);
-    },
-    [chatMode, closeChat, handleChatAction, requestNoteAction]
-  );
+  const runAction = requestNoteAction;
   const offersActions =
     !isLiveTranscript &&
     canEditNote &&
     !(viewMode === "transcript" && !hasMeetingTranscript && !hasChatSegments);
-  // A summary action waits for a run already writing the summary; a chat action
-  // for the reply the chat is still writing.
+  // One run at a time per note, whether it writes the summary or answers.
   const canRunAction = (action: ActionItem) =>
     hasNoteMaterial &&
-    (action.kind === "template" || action.output === "summary"
-      ? !isActionRunning && !isWaitingForSummaryDiarization
-      : embeddedChat.agentState === "idle");
-  const actionCommands: SlashCommand[] | undefined = offersActions
-    ? noteActions.map((action) => ({
-        id: action.client_id,
-        label: getActionName(action, t),
-        icon: getActionIcon(action),
-        hint: t(
-          action.output === "summary" ? "notes.actions.output.summary" : "notes.actions.output.chat"
-        ),
-        description: getActionDescription(action, t),
-        disabled: !canRunAction(action),
-        run: () => runAction(action),
-      }))
-    : undefined;
+    !isActionRunning &&
+    !(
+      isWaitingForSummaryDiarization &&
+      (action.kind === "template" || action.output === "summary")
+    );
   const chipProps = {
     actions: noteActions,
     canRun: canRunAction,
     onRunAction: runAction,
     onManageActions: () => onManageActions?.("action"),
   };
-
-  const handleChatInputFocus = useCallback(() => {
-    if (chatMode === "hidden") {
-      setChatMode("floating");
-    }
-  }, [chatMode]);
 
   // Apply the newer cloud copy over the local edits, keeping the note's
   // current local placement.
@@ -2628,18 +2493,18 @@ export default function NoteEditor({
                 onChange={handleContentChange}
                 editorRef={editorRef}
                 placeholder={t("notes.editor.startWriting")}
-                disabled={
-                  !canEditNote ||
-                  actionProcessingState === "processing" ||
-                  isWaitingForSummaryDiarization
-                }
+                disabled={!canEditNote || summaryRunning || isWaitingForSummaryDiarization}
                 mentionPeople={mentionPeople}
               />
             )}
           </div>
           <ActionProcessingOverlay
             state={
-              isWaitingForSummaryDiarization ? "processing" : (actionProcessingState ?? "idle")
+              isWaitingForSummaryDiarization
+                ? "processing"
+                : answerRunning
+                  ? "idle"
+                  : (actionProcessingState ?? "idle")
             }
             actionName={
               isWaitingForSummaryDiarization && activePendingSummary
@@ -2692,27 +2557,18 @@ export default function NoteEditor({
           )}
           <NoteBottomBar
             isRecording={isLiveTranscript}
-            draftText={chatDraft}
-            onDraftChange={setChatDraft}
-            onAskSubmit={handleAskSubmit}
-            onInputFocus={handleChatInputFocus}
-            onInputEscape={closeChat}
-            onClickOutside={closeChat}
-            chatOpen={chatMode === "floating"}
-            floatingPanelRef={floatingChatPanelRef}
-            actionPicker={
-              offersActions &&
-              noteActions.length > 0 && (
-                <ActionPicker
-                  actions={noteActions}
-                  canRun={canRunAction}
-                  onRunAction={runAction}
-                  onManageActions={() => onManageActions?.("action")}
+            answerPanel={
+              actionAnswer && (
+                <NoteActionAnswerPanel
+                  action={actionAnswer?.action ?? null}
+                  text={actionAnswer?.text ?? null}
+                  running={answerRunning}
+                  onStop={() => onCancelAction?.()}
+                  onClose={() => dismissActionAnswer(note.id)}
                 />
               )
             }
-            actionChips={offersActions && <ActionChips {...chipProps} />}
-            slashCommands={actionCommands}
+            actionChips={offersActions && noteActions.length > 0 && <ActionChips {...chipProps} />}
             callout={
               showSummaryCallout &&
               defaultTemplate &&
@@ -2748,27 +2604,9 @@ export default function NoteEditor({
                 </>
               )
             }
-            hideInput={chatMode === "sidebar"}
           />
         </div>
       </div>
-      {chatMode === "sidebar" && (
-        <EmbeddedChat
-          onClose={closeChat}
-          messages={embeddedChat.messages}
-          agentState={embeddedChat.agentState}
-          draftText={chatDraft}
-          onDraftChange={setChatDraft}
-          onTextSubmit={embeddedChat.sendMessage}
-          onCancel={embeddedChat.cancelStream}
-          noteConversations={embeddedChat.noteConversations}
-          activeConversationId={embeddedChat.activeConversationId}
-          onSwitchConversation={embeddedChat.switchConversation}
-          onNewChat={embeddedChat.startNewChat}
-          actionChips={offersActions && <ActionChips {...chipProps} docked />}
-          slashCommands={actionCommands}
-        />
-      )}
       <ShareNoteDialog
         open={shareDialogOpen}
         onOpenChange={setShareDialogOpen}

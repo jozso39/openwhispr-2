@@ -106,8 +106,8 @@ export interface OnboardingRouteContext {
 }
 
 // Dictation first, then Notes (the meeting recorder and its calendar
-// connections), then the assistant: the assistant demo suggests meeting times
-// from whatever calendar the Notes step connected.
+// connections). The assistant steps are retired: a session saved on one
+// reconciles to its neighbour on the route.
 const ACCOUNT_ROUTE: OnboardingStepId[] = [
   "auth",
   "permissions",
@@ -327,13 +327,7 @@ export function getOnboardingRoute(context: OnboardingRouteContext): OnboardingS
           "dictation-hotkey",
           ...(GUESTS_SET_UP_LOCALLY ? [] : ["setup-choice"]),
         ] as OnboardingStepId[])
-      : [
-          ...ACCOUNT_ROUTE,
-          ...(context.agentAllowed
-            ? (["assistant-hotkey", "assistant-demo"] as OnboardingStepId[])
-            : []),
-          ...setupChoice,
-        ];
+      : [...ACCOUNT_ROUTE, ...setupChoice];
 
   if (context.requiredModelsPending && context.authPath === "account") {
     route.splice(route.indexOf("auth") + 1, 0, "required-models");
@@ -385,34 +379,6 @@ export function getNotesFooterAction({
 }): "skip" | "continue" | "loading" {
   if (setupDecisionPending) return "loading";
   return hasConnectedCalendar ? "continue" : "skip";
-}
-
-/**
- * The Assistant shortcut step's forward action. Setting an assistant shortcut is
- * optional, so the step offers Skip while empty and switches to Continue once a
- * key is confirmed.
- */
-export function getAssistantHotkeyFooterAction({
-  setupDecisionPending,
-  assistantHotkeyConfirmed,
-}: {
-  setupDecisionPending: boolean;
-  assistantHotkeyConfirmed: boolean;
-}): "skip" | "continue" | "loading" {
-  if (setupDecisionPending) return "loading";
-  return assistantHotkeyConfirmed ? "continue" : "skip";
-}
-
-/**
- * Skipping assistant-hotkey leaves no voice-assistant shortcut registered, so
- * onboarding steps past assistant-demo (whose prompt requires that shortcut)
- * straight to whatever follows it on the route.
- */
-export function getStepAfterSkippingAssistantHotkey(
-  route: OnboardingStepId[]
-): OnboardingStepId | null {
-  const fromStep = route.includes("assistant-demo") ? "assistant-demo" : "assistant-hotkey";
-  return getNextOnboardingStep(fromStep, route);
 }
 
 /**

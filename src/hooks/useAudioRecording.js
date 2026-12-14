@@ -2,10 +2,8 @@ import {
   captureInferenceOwner,
   DICTATION_INFERENCE_SCOPES,
   getManagedScopeResolution,
-  inferenceRoutingKey,
   refreshEnterpriseIdentityForUse,
   subscribeInferenceRouteChange,
-  useEnterpriseIdentityStore,
 } from "../stores/enterpriseIdentityStore";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,7 +28,6 @@ import {
   effectiveLocalHistoryEnabled,
   isAgentAllowed,
   isLocalChoiceRefusal,
-  isScreenContextAllowed,
   isTranscriptionContextAllowed,
   transcriptionChoiceRefusal,
 } from "../stores/policyRules";
@@ -40,7 +37,6 @@ import {
   isManagedTranscriptionActive,
 } from "../services/managedTranscription";
 import { usePolicyStore } from "../stores/policyStore";
-import { getOnboardingDemoKind } from "../utils/onboardingDemo";
 import {
   buildLiveTranscriptionPreview,
   shouldShowStreamingPreview,
@@ -154,9 +150,6 @@ export const useAudioRecording = (toast, options = {}) => {
   const [partialTranscript, setPartialTranscript] = useState("");
   const audioManagerRef = useRef(null);
   const startLockRef = useRef(false);
-  // The agent window holds the microphone while it records. Starts from the
-  // pill or its menu never pass main's hotkey guard, so they check this.
-  const agentRecordingRef = useRef(false);
   const stopRequestedDuringStartRef = useRef(false);
   const startEffectsOnReportRef = useRef(false);
   const startCuePendingRef = useRef(false);
@@ -169,6 +162,7 @@ export const useAudioRecording = (toast, options = {}) => {
   const pastesInFlightRef = useRef(0);
   const clipboardNoticeShownRef = useRef(false);
   const wasMicUnavailableRef = useRef(false);
+  // Onboarding has one demo: every take there is dictation.
   const demoKindRef = useRef("dictation");
   const onDemoEventRef = useRef(options.onDemoEvent);
   const reportedLifecycleRef = useRef(null);
@@ -182,7 +176,6 @@ export const useAudioRecording = (toast, options = {}) => {
   });
   const {
     onToggle,
-    onOnboardingAssistantCommand,
     dismissDictationError,
     onDictationError,
     onShowTranscript,
@@ -200,20 +193,6 @@ export const useAudioRecording = (toast, options = {}) => {
     onDemoEventRef.current = onDemoEvent;
   }, [onDemoEvent]);
 
-  useEffect(
-    () =>
-      window.electronAPI?.onAgentRecordingChanged?.((recording) => {
-        agentRecordingRef.current = recording;
-      }),
-    []
-  );
-
-  // Read through a ref so a re-render never tears down the AudioManager
-  // (the mount effect below must not depend on this callback).
-  const onOnboardingAssistantCommandRef = useRef(onOnboardingAssistantCommand);
-  useEffect(() => {
-    onOnboardingAssistantCommandRef.current = onOnboardingAssistantCommand;
-  });
   const onShowTranscriptRef = useRef(onShowTranscript);
   useEffect(() => {
     onShowTranscriptRef.current = onShowTranscript;
@@ -328,7 +307,7 @@ export const useAudioRecording = (toast, options = {}) => {
       const manager = audioManagerRef.current;
       let attempt = null;
       try {
-        if (!manager || agentRecordingRef.current) return false;
+        if (!manager) return false;
         let policyState = usePolicyStore.getState();
         if (!isDictationRecordingAllowed(policyState)) {
           const refusal = transcriptionChoiceRefusal(policyState, getSettings(), "dictation");
@@ -395,26 +374,9 @@ export const useAudioRecording = (toast, options = {}) => {
         }
         if (!current()) return false;
 
-        demoKindRef.current = getOnboardingDemoKind(voiceAgentRequested);
         audioManagerRef.current.setVoiceAgentRequested(voiceAgentRequested);
         audioManagerRef.current.setTranslationRequested(translationRequested);
-        if (voiceAgentRequested) {
-          logger.info(
-            "Voice agent recording start",
-            { screenContextEnabled: !!getSettings().voiceAgentScreenContext },
-            "reasoning"
-          );
-        }
-        // getSettings() already reflects a managed policy that forces the
-        // setting off; the predicate additionally fails closed while the
-        // policy is still loading or errored.
-        if (
-          voiceAgentRequested &&
-          getSettings().voiceAgentScreenContext &&
-          isScreenContextAllowed(policyState)
-        ) {
-          audioManagerRef.current.beginScreenContextCapture();
-        }
+        if (voiceAgentRequested) logger.info("Voice edit recording start", {}, "reasoning");
 
         // The selection to edit is whatever was highlighted at press time, so
         // read it now: it resolves while the user speaks instead of adding a
@@ -1031,10 +993,9 @@ export const useAudioRecording = (toast, options = {}) => {
 
           // Spoken under an account that has since been replaced. Its row is saved
           // as that account's, so the snippets now loaded (the next account's)
-          // must not expand into it, and neither the agent window nor the
-          // onboarding demo may answer it for the next account.
+          // must not expand into it.
           const outlivedAccount =
-            (result.assistantConversation || getSettings().snippets?.length > 0) &&
+            getSettings().snippets?.length > 0 &&
             (await window.electronAPI?.accountChangedSince?.(result.analyticsOccurredAt));
 
           if (sameOwner && !sameOwner()) {
@@ -1070,84 +1031,12 @@ export const useAudioRecording = (toast, options = {}) => {
           }
 
           setTranscript(result.text);
-          if (result.assistantConversation && outlivedAccount) {
-            onDemoEventRef.current?.({
-              kind: demoKindRef.current,
-              status: "error",
-              message: t("hooks.audioRecording.commandAccountChanged.title"),
-            });
-            window.electronAPI?.hideDictationPreview?.();
-            // The save below files it under the account it was spoken under, so
-            // the pill points there and never shows it to the account now signed in.
-            const keptInHistory = effectiveLocalHistoryEnabled(
-              usePolicyStore.getState(),
-              getSettings().dataRetentionEnabled
-            );
-            showDictationError({
-              title: t("hooks.audioRecording.commandAccountChanged.title"),
-              description: t(
-                keptInHistory
-                  ? "hooks.audioRecording.commandAccountChanged.description"
-                  : "hooks.audioRecording.commandAccountChanged.descriptionNotSaved"
-              ),
-              offerTranscript: false,
-            });
-          } else if (result.assistantConversation) {
-            window.electronAPI?.hideDictationPreview?.();
-            const { screenContext, transcript, selectedContext } = result.assistantConversation;
-            const command = {
-              text: await expandSnippetsWithRuntimeContext(
-                transcript,
-                getSettings().snippets,
-                getSettings().uiLanguage
-              ),
-              attachment: screenContext
-                ? { image: screenContext.data, mediaType: screenContext.mediaType }
-                : null,
-            };
-            if (localStorage.getItem("onboardingCompleted") !== "true") {
-              // The agent window would cover the onboarding flow, so a headless
-              // responder answers and streams the reply back as demo events.
-              onDemoEventRef.current?.({
-                kind: demoKindRef.current,
-                status: "processing",
-                text: command.text,
-              });
-              onOnboardingAssistantCommandRef.current?.(command);
-            } else {
-              // A conversational wake-word command is answered in the agent window.
-              // Main and the agent window both verify the originating workspace before dispatch.
-              const inferenceRoute = inferenceRoutingKey("dictationAgent");
-              const workspaceId = useEnterpriseIdentityStore.getState().workspaceId;
-              void Promise.resolve(
-                window.electronAPI?.submitAgentCommand?.({
-                  ...command,
-                  spokenAt: result.analyticsOccurredAt,
-                  inferenceRoute,
-                  workspaceId,
-                  selectedContext: selectedContext
-                    ? { text: selectedContext.text, source: "external" }
-                    : null,
-                })
-              )
-                .then((delivered) => {
-                  if (delivered !== false) return;
-                  toast({
-                    title: t("hooks.audioRecording.commandWorkspaceChanged.title"),
-                    description: t("hooks.audioRecording.commandWorkspaceChanged.description"),
-                    variant: "destructive",
-                  });
-                })
-                .catch(() => {});
-            }
-          } else {
-            onDemoEventRef.current?.({
-              kind: demoKindRef.current,
-              status: "success",
-              text: result.text,
-            });
-            window.electronAPI?.completeDictationPreview?.({ text: result.text });
-          }
+          onDemoEventRef.current?.({
+            kind: demoKindRef.current,
+            status: "success",
+            text: result.text,
+          });
+          window.electronAPI?.completeDictationPreview?.({ text: result.text });
 
           if (result.warning) {
             toast({
@@ -1341,7 +1230,7 @@ export const useAudioRecording = (toast, options = {}) => {
           };
 
           let pasted = false;
-          if (pushForceStoppedRef.current && autoPasteEnabled && !result.assistantConversation) {
+          if (pushForceStoppedRef.current && autoPasteEnabled) {
             // The push hit its safety ceiling while the trigger keys were still
             // down. Injecting the paste shortcut into those held modifiers is
             // what silently loses the transcript, so keep it instead. Only macOS
@@ -1354,7 +1243,7 @@ export const useAudioRecording = (toast, options = {}) => {
                 "hooks.audioRecording.pushForceStopped.descriptionClipboardFailed"
               ),
             });
-          } else if (autoPasteEnabled && !result.assistantConversation) {
+          } else if (autoPasteEnabled) {
             const pasteStart = performance.now();
             let pasteSucceeded;
             if (result.selectionEdit?.sessionId) {
@@ -1415,7 +1304,7 @@ export const useAudioRecording = (toast, options = {}) => {
               window.electronAPI?.hideDictationPreview?.();
             }
             pasted = pasteSucceeded;
-          } else if (keepTranscriptionInClipboard && !result.assistantConversation) {
+          } else if (keepTranscriptionInClipboard) {
             await keepInClipboard("clipboard-only");
           }
 
@@ -1490,14 +1379,6 @@ export const useAudioRecording = (toast, options = {}) => {
       },
     });
 
-    // Keep overlay content protection in sync with the screen-context setting
-    // so the dictation pill stays out of captures (survives window recreation).
-    window.electronAPI.setScreenContextEnabled?.(getSettings().voiceAgentScreenContext);
-    // A policy refresh can flip the effective screen-context value mid-session;
-    // re-sync overlay content protection when it does.
-    const unsubscribePolicy = usePolicyStore.subscribe(() => {
-      window.electronAPI.setScreenContextEnabled?.(getSettings().voiceAgentScreenContext);
-    });
     const stopIfRecordingOwnerChanged = () => {
       const attempt = recordingAttemptRef.current;
       if (!attempt || attempt.abandoned || attempt.sameOwner()) return;
@@ -1671,7 +1552,6 @@ export const useAudioRecording = (toast, options = {}) => {
     return () => {
       preparationGenerationRef.current += 1;
       if (recordingAttemptRef.current) recordingAttemptRef.current.abandoned = true;
-      unsubscribePolicy();
       unsubscribeAuthBoundary();
       window.removeEventListener("storage", onFourierPreferenceChange);
       unsubscribeRecordingOwner();

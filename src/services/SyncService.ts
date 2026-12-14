@@ -11,8 +11,6 @@ import type {
   FolderItem,
   FolderPushSnapshot,
   SpaceItem,
-  TranscriptionItem,
-  ConversationPreview,
   ConversationCreateSnapshot,
   StaleSyncWrite,
   PrivatePlacementBackupCandidates,

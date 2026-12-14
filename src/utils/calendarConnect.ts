@@ -1,7 +1,15 @@
 import { useSettingsStore } from "../stores/settingsStore";
 import { subscribeAuthBoundary } from "../lib/authRequestContext";
+import { getCachedPlatform } from "./platform";
 
 export type CalendarProvider = "google" | "microsoft" | "apple";
+
+/** The calendar providers this computer can connect; Apple Calendar only on macOS. */
+export function calendarProviders(): CalendarProvider[] {
+  return getCachedPlatform() === "darwin"
+    ? ["google", "microsoft", "apple"]
+    : ["google", "microsoft"];
+}
 
 /** cancelled: the user backed out on the consent screen. denied: macOS refused Calendar access. */
 export type CalendarConnectResult =

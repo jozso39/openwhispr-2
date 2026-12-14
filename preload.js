@@ -88,33 +88,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
     "permission-guide-action",
     (callback) => (_event, action) => callback(action)
   ),
-  // The agent window (`?agent=true`) and the dictation window's ways into it.
-  agentWindowReady: () => ipcRenderer.send("agent-window-ready"),
-  agentWindowSetLayout: (request) => ipcRenderer.invoke("agent-window-set-layout", request),
-  agentWindowHide: () => ipcRenderer.invoke("agent-window-hide"),
-  agentWindowSetDragging: (dragging) => ipcRenderer.send("agent-window-drag", dragging),
-  agentWindowRequestStarted: () => ipcRenderer.send("agent-window-request-started"),
-  agentWindowSetVoiceState: (state, attempt) =>
-    ipcRenderer.invoke("agent-window-voice-state", state, attempt),
-  openAgentWindow: () => ipcRenderer.invoke("open-agent-window"),
-  submitAgentCommand: (command) => ipcRenderer.invoke("agent-window-submit-command", command),
-  onAgentWindowHotkey: registerListener(
-    "agent-window-hotkey",
-    (callback) => (_event, payload) => callback(payload)
-  ),
-  onAgentWindowOpen: registerListener(
-    "agent-window-open",
-    (callback) => (_event, payload) => callback(payload)
-  ),
-  onAgentWindowCommand: registerListener(
-    "agent-window-command",
-    (callback) => (_event, command) => callback(command)
-  ),
-  onAgentWindowDismiss: registerListener("agent-window-dismiss", (callback) => () => callback()),
-  onAgentRecordingChanged: registerListener(
-    "agent-recording-changed",
-    (callback) => (_event, recording) => callback(recording)
-  ),
   markMacAccessibilityFeaturesReady: (expectedAccountScope) =>
     expectedAccountScope
       ? ipcRenderer.send("mac-accessibility-features-ready", expectedAccountScope)
@@ -237,45 +210,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
     "snippets-updated",
     (callback) => (_event, snippets) => callback(snippets)
   ),
-  skillsList: () => ipcRenderer.invoke("skills-list"),
-  skillsGet: (name) => ipcRenderer.invoke("skills-get", name),
-  skillsReadFile: (name, path) => ipcRenderer.invoke("skills-read-file", name, path),
-  skillsSetEnabled: (name, enabled) => ipcRenderer.invoke("skills-set-enabled", name, enabled),
-  skillsUninstall: (name) => ipcRenderer.invoke("skills-uninstall", name),
-  skillsReveal: (name) => ipcRenderer.invoke("skills-reveal", name),
-  skillsPreviewUpload: (items) => ipcRenderer.invoke("skills-preview-upload", items),
-  skillsCommitUpload: (request) => ipcRenderer.invoke("skills-commit-upload", request),
-  skillsDiscardUploads: (tokens) => ipcRenderer.invoke("skills-discard-uploads", tokens),
-  skillsCreate: (input) => ipcRenderer.invoke("skills-create", input),
-  skillsAddRecommended: (id, copy) => ipcRenderer.invoke("skills-add-recommended", id, copy),
-  skillsReadForModel: (ref) => ipcRenderer.invoke("skills-read-for-model", ref),
-  skillsCheckProposal: (request) => ipcRenderer.invoke("skills-check-proposal", request),
-  skillsSaveProposal: (proposal) => ipcRenderer.invoke("skills-save-proposal", proposal),
-  skillsApplyUpdate: (update) => ipcRenderer.invoke("skills-apply-update", update),
-  skillsMarkUsed: (name) => ipcRenderer.invoke("skills-mark-used", name),
-  skillsUndo: (name, versionId) => ipcRenderer.invoke("skills-undo", name, versionId),
-  getPendingSkills: () => ipcRenderer.invoke("skills-get-pending"),
-  getPendingSkillDeletes: () => ipcRenderer.invoke("skills-get-pending-deletes"),
-  exportSkillForCloud: (name) => ipcRenderer.invoke("skills-export-for-cloud", name),
-  getSkillForCloudMerge: (cloudEntry) =>
-    ipcRenderer.invoke("skills-get-for-cloud-merge", cloudEntry),
-  applySkillFromCloud: (cloudEntry, expectedLocal) =>
-    ipcRenderer.invoke("skills-apply-from-cloud", cloudEntry, expectedLocal),
-  markSkillSynced: (name, cloudId, serverUpdatedAt, expectedHash, expectedEnabled) =>
-    ipcRenderer.invoke(
-      "skills-mark-synced",
-      name,
-      cloudId,
-      serverUpdatedAt,
-      expectedHash,
-      expectedEnabled
-    ),
-  hardDeleteSkill: (name) => ipcRenderer.invoke("skills-hard-delete", name),
-  queueSkillCloudDelete: (name, cloudId) =>
-    ipcRenderer.invoke("skills-queue-cloud-delete", name, cloudId),
-  clearSkillCloudId: (name) => ipcRenderer.invoke("skills-clear-cloud-id", name),
-  broadcastSkillsUpdated: () => ipcRenderer.invoke("skills-broadcast-updated"),
-  onSkillsChanged: registerListener("skills-changed", (callback) => () => callback()),
   agentSkillsStatus: (options) => ipcRenderer.invoke("agent-skills-status", options),
   agentSkillsInstall: (agentId, skillId, options) =>
     ipcRenderer.invoke("agent-skills-install", agentId, skillId, options),
@@ -328,8 +262,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   exportDictionary: (words) => ipcRenderer.invoke("export-dictionary", words),
   searchNotes: (query, limit, spaceId, folderId, spaceIds) =>
     ipcRenderer.invoke("db-search-notes", query, limit, spaceId, folderId, spaceIds),
-  semanticSearchNotes: (query, limit, spaceId, folderId, spaceIds) =>
-    ipcRenderer.invoke("db-semantic-search-notes", query, limit, spaceId, folderId, spaceIds),
   updateNoteCloudId: (id, cloudId) => ipcRenderer.invoke("db-update-note-cloud-id", id, cloudId),
   updateNoteShareState: (id, state) => ipcRenderer.invoke("db-update-note-share-state", id, state),
 
@@ -962,15 +894,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   openRecordingDevicesSettings: () => ipcRenderer.invoke("open-recording-devices-settings"),
   openAccessibilitySettings: () => ipcRenderer.invoke("open-accessibility-settings"),
   openSystemAudioSettings: () => ipcRenderer.invoke("open-system-audio-settings"),
-  openScreenRecordingSettings: () => ipcRenderer.invoke("open-screen-recording-settings"),
   openLoginItemsSettings: () => ipcRenderer.invoke("open-login-items-settings"),
-  checkScreenRecordingAccess: () => ipcRenderer.invoke("check-screen-recording-access"),
-  requestScreenRecordingAccess: () => ipcRenderer.invoke("request-screen-recording-access"),
-  captureScreenContext: (options) =>
-    options === undefined
-      ? ipcRenderer.invoke("capture-screen-context")
-      : ipcRenderer.invoke("capture-screen-context", options),
-  setScreenContextEnabled: (enabled) => ipcRenderer.invoke("screen-context-set-enabled", enabled),
   toggleMediaPlayback: () => ipcRenderer.invoke("toggle-media-playback"),
   pauseMediaPlayback: (sessionId) => ipcRenderer.invoke("pause-media-playback", sessionId),
   resumeMediaPlayback: (sessionId, restore) =>
@@ -1363,39 +1287,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
   hideDictationPreview: () => ipcRenderer.invoke("hide-dictation-preview"),
   sendDictationPreviewAudio: (data) => ipcRenderer.send("dictation-preview-audio", data),
 
-  // Agent cloud streaming (event-based for real-time chunks)
-  startAgentStream: (requestId, messages, opts) =>
-    ipcRenderer.send("cloud-agent-stream-start", requestId, messages, opts),
-  cancelAgentStream: (requestId) => ipcRenderer.send("cloud-agent-stream-cancel", requestId),
-  onAgentStreamChunk: registerListener(
-    "cloud-agent-stream-chunk",
-    (callback) => (_event, payload) => callback(payload)
-  ),
-  onAgentStreamError: registerListener(
-    "cloud-agent-stream-error",
-    (callback) => (_event, payload) => callback(payload)
-  ),
-  onAgentStreamEnd: registerListener(
-    "cloud-agent-stream-end",
-    (callback) => (_event, payload) => callback(payload)
-  ),
 
-  // Agent cloud tools
-  productHelp: (id, input) => ipcRenderer.invoke("product-help", id, input),
-  cancelProductHelp: (id) => ipcRenderer.send("product-help-cancel", id),
-  productHelpBasics: () => ipcRenderer.invoke("product-help-basics"),
-  agentWebSearch: (query, numResults) => ipcRenderer.invoke("agent-web-search", query, numResults),
   agentOpenNote: (noteId) => ipcRenderer.invoke("agent-open-note", noteId),
 
-  // Agent conversation persistence
-  claimAgentConversation: (id, ownerId) =>
-    ipcRenderer.invoke("claim-agent-conversation", id, ownerId),
-  releaseAgentConversation: (id, ownerId) =>
-    ipcRenderer.invoke("release-agent-conversation", id, ownerId),
-  onAgentConversationReleased: registerListener(
-    "agent-conversation-released",
-    (callback) => (_event, payload) => callback(payload)
-  ),
   createAgentConversation: (title, noteId, spaceId, folderId) =>
     ipcRenderer.invoke("db-create-agent-conversation", title, noteId, spaceId, folderId),
   getAgentConversations: (limit) => ipcRenderer.invoke("db-get-agent-conversations", limit),
@@ -1430,8 +1324,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   unarchiveAgentConversation: (id) => ipcRenderer.invoke("db-unarchive-agent-conversation", id),
   updateAgentConversationCloudId: (id, cloudId) =>
     ipcRenderer.invoke("db-update-agent-conversation-cloud-id", id, cloudId),
-  semanticSearchConversations: (query, limit, spaceIds) =>
-    ipcRenderer.invoke("db-semantic-search-conversations", query, limit, spaceIds),
 
   // Sync operations
   getPendingNotes: (spaceKind) => ipcRenderer.invoke("db-get-pending-notes", spaceKind),
@@ -1736,34 +1628,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   gcalSyncEvents: () => ipcRenderer.invoke("gcal-sync-events"),
   gcalGetUpcomingEvents: (windowMinutes, options) =>
     ipcRenderer.invoke("gcal-get-upcoming-events", windowMinutes, options),
-  connectorStatus: () => ipcRenderer.invoke("connector-status"),
-  connectorPrepare: (connectorId, action, args) =>
-    ipcRenderer.invoke("connector-prepare", connectorId, action, args),
-  connectorQuery: (connectorId, action, args) =>
-    ipcRenderer.invoke("connector-query", connectorId, action, args),
-  connectorCommit: (actionId, edits) => ipcRenderer.invoke("connector-commit", actionId, edits),
-  connectorCancel: (actionId, reason) => ipcRenderer.invoke("connector-cancel", actionId, reason),
-  connectorRunDirect: (connectorId, action, args, runId) =>
-    ipcRenderer.invoke("connector-run-direct", connectorId, action, args, runId),
-  connectorRecentActions: (connectorId, limit) =>
-    ipcRenderer.invoke("connector-recent-actions", connectorId, limit),
-  connectorFindContacts: (query) => ipcRenderer.invoke("connector-find-contacts", query),
-  connectorNoteAttendees: (request) => ipcRenderer.invoke("connector-note-attendees", request),
-  connectorConnect: (connectorId, options) =>
-    ipcRenderer.invoke("connector-connect", connectorId, options),
-  connectorCancelConnect: (connectorId) =>
-    ipcRenderer.invoke("connector-cancel-connect", connectorId),
-  connectorDisconnect: (connectorId) => ipcRenderer.invoke("connector-disconnect", connectorId),
-  onConnectorStatusChanged: registerListener(
-    "connector-status-changed",
-    (callback) => (_event, statuses) => callback(statuses)
-  ),
-  // A connect's progress, such as the code GitHub's device flow shows.
-  onConnectorConnectProgress: registerListener(
-    "connector-connect-progress",
-    (callback) => (_event, progress) => callback(progress)
-  ),
-  calendarGetAvailability: (request) => ipcRenderer.invoke("calendar-get-availability", request),
   gcalGetEvent: (eventId) => ipcRenderer.invoke("gcal-get-event", eventId),
   calendarGetLinkableEvents: () => ipcRenderer.invoke("calendar-get-linkable-events"),
 

@@ -470,7 +470,6 @@ const {
   isSignInRefusal,
 } = require("./realtimeTokenProviders");
 const { createMeetingUsageMeter, isCloudMeteredMeeting } = require("./meetingUsageMeter");
-const { getCalendarAvailability } = require("./calendarAvailabilityService");
 const { CALENDAR_LOOKBACK_MS } = require("./calendarCacheWindow");
 const { extractAttendeeNames } = require("./eventAttendees");
 
@@ -4060,74 +4059,6 @@ class IPCHandlers {
       );
     });
 
-    ipcMain.handle(
-      "db-semantic-search-notes",
-      async (event, query, limit = 5, spaceId, folderId, requestedSpaceIds) => {
-        // The assistant names the spaces in its workspace scope; an empty or
-        // malformed list reads nothing rather than everything.
-        const spaceIds = spaceIdsArgument(requestedSpaceIds);
-        if (spaceIds?.length === 0) return [];
-        try {
-          // Qdrant payload updates are best-effort. Use its space filter to
-          // reduce the candidate set, then validate every scoped vector hit
-          // against SQLite before it can enter the fused ranking.
-          const overFetch = folderId != null ? limit * 4 : limit * 2;
-          const must = [];
-          if (spaceId != null) must.push({ key: "space_id", match: { value: spaceId } });
-          if (spaceIds) must.push({ key: "space_id", match: { any: spaceIds } });
-          const vectorFilter = must.length > 0 ? { must } : undefined;
-          const [ftsResults, vectorResults] = await Promise.all([
-            this.databaseManager.searchNotes(query, overFetch, spaceId, folderId, spaceIds),
-            this.getSemanticSearch?.()?.search(query, overFetch, vectorFilter),
-          ]);
-          if (vectorResults == null) return ftsResults.slice(0, limit);
-          const scopedIds = new Set(
-            this.databaseManager.getNoteIdsInScope(
-              spaceId,
-              folderId,
-              vectorResults.map(({ noteId }) => noteId),
-              spaceIds
-            )
-          );
-
-          // Filter low-confidence semantic matches before RRF
-          const filteredVectorResults = vectorResults.filter(
-            ({ noteId, score }) => score > 0.3 && scopedIds.has(noteId)
-          );
-
-          // Reciprocal Rank Fusion (K=60, matching cloud implementation)
-          const scores = new Map();
-          ftsResults.forEach((note, i) => {
-            scores.set(note.id, (scores.get(note.id) || 0) + 1 / (60 + i));
-          });
-          filteredVectorResults.forEach(({ noteId }, i) => {
-            scores.set(noteId, (scores.get(noteId) || 0) + 1 / (60 + i));
-          });
-
-          const rankedIds = [...scores.entries()]
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, limit)
-            .map(([id]) => id);
-
-          const noteMap = new Map();
-          ftsResults.forEach((n) => noteMap.set(n.id, n));
-          for (const id of rankedIds) {
-            if (!noteMap.has(id)) {
-              const note = this.databaseManager.getNote(id);
-              if (note) noteMap.set(id, note);
-            }
-          }
-
-          return rankedIds.map((id) => noteMap.get(id)).filter(Boolean);
-        } catch (error) {
-          debugLogger.error("Semantic search failed, falling back to FTS5", {
-            error: error.message,
-          });
-          return this.databaseManager.searchNotes(query, limit, spaceId, folderId, spaceIds);
-        }
-      }
-    );
-
     ipcMain.handle("db-update-note-cloud-id", async (event, id, cloudId) => {
       return this.databaseManager.updateNoteCloudId(id, cloudId);
     });
@@ -4792,46 +4723,6 @@ class IPCHandlers {
     const conversationOwners = new Map();
     const conversationScope = () =>
       `${this.databaseManager.activeAccountId ?? ""}:${tokenStore.getState().generation}`;
-    ipcMain.handle("claim-agent-conversation", (event, id, ownerId) => {
-      if (
-        !Number.isSafeInteger(id) ||
-        typeof ownerId !== "string" ||
-        !ownerId ||
-        ownerId.length > 128
-      ) {
-        return { owned: false, conversation: null };
-      }
-      const conversation = this.databaseManager.getAgentConversation(id);
-      if (!conversation) return { owned: false, conversation: null };
-      const scope = conversationScope();
-      let owner = conversationOwners.get(id);
-      if (owner && owner.scope !== scope) {
-        owner.release();
-        owner = undefined;
-      }
-      if (owner) {
-        return { owned: owner.sender === event.sender && owner.id === ownerId, conversation };
-      }
-      const sender = event.sender;
-      const release = () => {
-        if (conversationOwners.get(id) !== entry) return;
-        conversationOwners.delete(id);
-        sender.removeListener("destroyed", release);
-        sender.removeListener("render-process-gone", release);
-        sender.removeListener("did-navigate", release);
-        broadcastToWindows("agent-conversation-released", { conversationId: id });
-      };
-      const entry = { sender, id: ownerId, scope, release };
-      conversationOwners.set(id, entry);
-      sender.once("destroyed", release);
-      sender.once("render-process-gone", release);
-      sender.on("did-navigate", release);
-      return { owned: true, conversation };
-    });
-    ipcMain.handle("release-agent-conversation", (event, id, ownerId) => {
-      const owner = conversationOwners.get(id);
-      if (owner?.sender === event.sender && owner.id === ownerId) owner.release();
-    });
 
     // Agent conversation handlers
     ipcMain.handle(
@@ -4956,44 +4847,6 @@ class IPCHandlers {
     ipcMain.handle("db-update-agent-conversation-cloud-id", async (event, id, cloudId) => {
       return this.databaseManager.updateAgentConversationCloudId(id, cloudId);
     });
-
-    ipcMain.handle(
-      "db-semantic-search-conversations",
-      async (event, query, limit = 20, spaceIds = null) => {
-        const scopeSpaceIds = spaceIdsArgument(spaceIds);
-        const allowedIds = this.databaseManager.getConversationIdsInScope(scopeSpaceIds);
-        if (allowedIds.length === 0) return [];
-        if (this.vectorIndex?.isReady?.()) {
-          try {
-            const vectorResults = await this.vectorIndex.searchConversations(
-              query,
-              limit,
-              allowedIds
-            );
-            if (vectorResults?.length > 0) {
-              const currentIds = new Set(
-                this.databaseManager.getConversationIdsInScope(scopeSpaceIds)
-              );
-              const ids = vectorResults
-                .map((r) => r.conversationId)
-                .filter((id) => currentIds.has(id));
-              const previews = ids
-                .map((id) => this.databaseManager.getAgentConversation(id))
-                .filter(Boolean)
-                .map((c) => ({
-                  ...c,
-                  message_count: c.messages?.length ?? 0,
-                  last_message: c.messages?.[c.messages.length - 1]?.content,
-                }));
-              if (previews.length > 0) return previews;
-            }
-          } catch {
-            // fall through to keyword search
-          }
-        }
-        return this.databaseManager.searchAgentConversations(query, limit, scopeSpaceIds);
-      }
-    );
 
     // Notes sync
     // Full Backup reads personal rows too; SyncService applies the current consent.
@@ -9258,31 +9111,6 @@ class IPCHandlers {
       return result;
     });
 
-    const ACTIVE_WINDOW_HOST_PATTERN =
-      /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
-    const cleanWindowField = (value, maxLength) => {
-      if (typeof value !== "string") return undefined;
-      const cleaned = value
-        .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, maxLength);
-      return cleaned || undefined;
-    };
-    const sanitizeMainActiveWindow = (raw) => {
-      if (!raw || typeof raw !== "object") return null;
-      const appName = cleanWindowField(raw.appName, 120);
-      const windowTitle = cleanWindowField(raw.windowTitle, 240);
-      const rawHost = cleanWindowField(raw.urlHost, 253)?.toLowerCase();
-      const urlHost = rawHost && ACTIVE_WINDOW_HOST_PATTERN.test(rawHost) ? rawHost : undefined;
-      if (!appName && !windowTitle && !urlHost) return null;
-      return {
-        ...(appName ? { appName } : {}),
-        ...(windowTitle ? { windowTitle } : {}),
-        ...(urlHost ? { urlHost } : {}),
-      };
-    };
-    let beginScreenContextPreupload = null;
 
 
 
@@ -9673,83 +9501,11 @@ class IPCHandlers {
       withPolicyRequestHeaders(headers, app.getVersion(), this.databaseManager.activeWorkspaceId);
 
     const preuploadedScreenContexts = new Map();
-    const MAX_PREUPLOADED_SCREEN_CONTEXTS = 4;
-    const PREUPLOAD_TTL_MS = 150_000;
     const PREUPLOAD_AWAIT_BUDGET_MS = 80;
     const screenContextDigestKey = (accountId, screenContext) => {
       if (!accountId || !screenContext?.data || !screenContext?.mediaType) return null;
       const hash = crypto.createHash("sha256").update(screenContext.data).digest("hex");
       return `${accountId}:${screenContext.mediaType}:${hash}`;
-    };
-    beginScreenContextPreupload = (event, screenContext, snapshot) => {
-      const accountId = snapshot?.accountId;
-      if (!accountId || snapshot?.localOnly || isScreenContextBlocked(snapshot)) return;
-      const key = screenContextDigestKey(accountId, screenContext);
-      if (!key) return;
-      const existing = preuploadedScreenContexts.get(key);
-      if (existing && existing.expiresAtMs > Date.now()) return;
-
-      const controller = new AbortController();
-      const operation = {
-        channel: "cloud-agent-stream-start",
-        args: [],
-        remote: true,
-        accountId,
-        signal: controller.signal,
-      };
-      if (!mayStart(operation)) return;
-      this._productRequests.set(controller, operation);
-
-      const pending = this._productRequestContext
-        .run(operation, async () => {
-          const apiUrl = getApiUrl();
-          if (!apiUrl) return null;
-          const authHeader = await getAuthHeader(event);
-          if (!Object.keys(authHeader).length) return null;
-          const response = await proxyFetch(`${apiUrl}/api/agent/screen-context`, {
-            method: "POST",
-            headers: withPolicyHeaders({
-              "Content-Type": "application/json",
-              ...authHeader,
-            }),
-            body: JSON.stringify({
-              screenContext: {
-                mediaType: screenContext.mediaType,
-                data: screenContext.data,
-              },
-            }),
-            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]),
-          });
-          if (!response.ok) return null;
-          const payload = await response.json().catch(() => null);
-          return typeof payload?.screenContextId === "string" ? payload.screenContextId : null;
-        })
-        .catch(() => null)
-        .finally(() => {
-          this._productRequests.delete(controller);
-        });
-
-      const entry = {
-        screenContextId: null,
-        expiresAtMs: Date.now() + PREUPLOAD_TTL_MS,
-        pending,
-      };
-      if (
-        preuploadedScreenContexts.size >= MAX_PREUPLOADED_SCREEN_CONTEXTS &&
-        !preuploadedScreenContexts.has(key)
-      ) {
-        const oldest = preuploadedScreenContexts.keys().next().value;
-        if (oldest !== undefined) preuploadedScreenContexts.delete(oldest);
-      }
-      preuploadedScreenContexts.set(key, entry);
-      void pending.then((id) => {
-        if (!id) {
-          if (preuploadedScreenContexts.get(key) === entry) preuploadedScreenContexts.delete(key);
-          return;
-        }
-        entry.screenContextId = id;
-        entry.expiresAtMs = Date.now() + PREUPLOAD_TTL_MS;
-      });
     };
     const resolvePreuploadedScreenContextId = async (accountId, screenContext) => {
       if (isScreenContextBlocked(this.effectivePolicyManager.getCurrent())) return null;
@@ -17818,163 +17574,7 @@ class IPCHandlers {
       this._cloudReasonRequests.cancelSender(event.sender.id);
     });
 
-    ipcMain.on("cloud-agent-stream-start", async (event, requestId, messages, opts = {}) => {
-      if (typeof requestId !== "string" || !requestId.trim()) return;
 
-      const sender = event.sender;
-      const senderId = sender.id;
-      const controller = this._agentStreamRequests.begin(senderId, requestId);
-      const operation = {
-        channel: "cloud-agent-stream-start",
-        args: [],
-        remote: true,
-        accountId: this.effectivePolicyManager.getCurrent().accountId,
-      };
-      this._productRequests.set(controller, operation);
-      const cancelSenderRequests = () => this._agentStreamRequests.cancelSender(senderId);
-      const sendToRenderer = (channel, payload) => {
-        if (!sender.isDestroyed()) sender.send(channel, payload);
-      };
-      sender.once("destroyed", cancelSenderRequests);
-
-      try {
-        const restricted = () =>
-          Object.assign(new Error(i18nMain.t("common.policyAiProcessingRestricted")), {
-            code: "DEVICE_POLICY_BLOCKED",
-          });
-        if (this.effectivePolicyManager.getCurrent().status === "loading")
-          await awaitVerdict(event);
-        if (!mayStart(operation)) throw restricted();
-        const assertAllowed = () => {
-          const policy = this.effectivePolicyManager.getCurrent();
-          if (
-            policy.localOnly ||
-            !runningOperationAllowed(
-              policy,
-              operation.accountId,
-              app.getVersion(),
-              operation.channel
-            )
-          )
-            throw restricted();
-          controller.signal.throwIfAborted();
-        };
-        assertAllowed();
-        const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
-
-        assertAllowed();
-        let cachedScreenContextId = opts.screenContext
-          ? await resolvePreuploadedScreenContextId(operation.accountId, opts.screenContext)
-          : null;
-        const sendStreamFetch = (usePreuploadedId) =>
-          proxyFetch(`${apiUrl}/api/agent/stream`, {
-            method: "POST",
-            headers: withPolicyHeaders({
-              "Content-Type": "application/json",
-              ...authHeader,
-            }),
-            body: JSON.stringify({
-              messages,
-              systemPrompt: opts.systemPrompt,
-              tools: opts.tools,
-              ...(usePreuploadedId
-                ? { screenContextId: usePreuploadedId }
-                : opts.screenContext
-                  ? { screenContext: opts.screenContext }
-                  : {}),
-              sessionId: this.sessionId,
-              clientType: "desktop",
-              appVersion: app.getVersion(),
-            }),
-            signal: controller.signal,
-          });
-        let response = await sendStreamFetch(cachedScreenContextId);
-        if (cachedScreenContextId && response.status === 409) {
-          evictPreuploadedScreenContext(operation.accountId, opts.screenContext);
-          cachedScreenContextId = null;
-          assertAllowed();
-          response = await sendStreamFetch(null);
-        }
-
-        if (!response.ok) {
-          const error = await readPolicyResponseError(response, `API error: ${response.status}`);
-          if (response.status === 401 && !error.code) error.code = "AUTH_EXPIRED";
-          if (response.status === 503 && !error.code) error.code = "SERVER_ERROR";
-          sendToRenderer("cloud-agent-stream-error", {
-            requestId,
-            ...toPolicyFailure(error),
-          });
-          return;
-        }
-
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
-
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            assertAllowed();
-            if (done) break;
-
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split("\n");
-            buffer = lines.pop() || "";
-
-            for (const line of lines) {
-              if (!line.trim()) continue;
-              try {
-                sendToRenderer("cloud-agent-stream-chunk", {
-                  requestId,
-                  chunk: JSON.parse(line),
-                });
-              } catch {
-                // skip malformed NDJSON line
-              }
-            }
-          }
-          if (buffer.trim()) {
-            try {
-              sendToRenderer("cloud-agent-stream-chunk", {
-                requestId,
-                chunk: JSON.parse(buffer),
-              });
-            } catch {
-              // skip malformed remainder
-            }
-          }
-        } finally {
-          if (controller.signal.aborted)
-            await reader.cancel(controller.signal.reason).catch(() => {});
-          reader.releaseLock();
-        }
-
-        sendToRenderer("cloud-agent-stream-end", { requestId });
-      } catch (error) {
-        if (controller.signal.aborted) {
-          sendToRenderer("cloud-agent-stream-end", { requestId });
-          return;
-        }
-        debugLogger.error("Cloud agent stream error:", error);
-        sendToRenderer("cloud-agent-stream-error", {
-          requestId,
-          ...toPolicyFailure(error),
-        });
-      } finally {
-        sender.removeListener("destroyed", cancelSenderRequests);
-        this._agentStreamRequests.complete(senderId, requestId, controller);
-        this._productRequests.delete(controller);
-      }
-    });
-
-    ipcMain.on("cloud-agent-stream-cancel", (event, requestId) => {
-      if (typeof requestId !== "string" || !requestId.trim()) return;
-      this._agentStreamRequests.cancel(event.sender.id, requestId);
-    });
 
     ipcMain.handle("agent-open-note", async (_event, noteId) => {
       try {
@@ -17990,43 +17590,6 @@ class IPCHandlers {
       }
     });
 
-    handleRemoteProduct("agent-web-search", async (event, query, numResults = 5) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
-
-        debugLogger.debug("Agent web search request", { query, numResults }, "cloud-api");
-
-        const response = await proxyFetch(`${apiUrl}/api/agent/web-search`, {
-          method: "POST",
-          headers: withPolicyHeaders({
-            "Content-Type": "application/json",
-            ...authHeader,
-          }),
-          body: JSON.stringify({ query, numResults }),
-        });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            return { success: false, error: "Session expired", code: "AUTH_EXPIRED" };
-          }
-          if (response.status === 503) {
-            return { success: false, error: "Request timed out", code: "SERVER_ERROR" };
-          }
-          const error = await readPolicyResponseError(response, `API error: ${response.status}`);
-          return toPolicyFailure(error);
-        }
-
-        const data = await response.json();
-        return { success: true, ...data };
-      } catch (error) {
-        debugLogger.error("Agent web search error:", error);
-        return toPolicyFailure(error);
-      }
-    });
 
     ipcMain.handle(
       "cloud-streaming-usage",
@@ -20454,33 +20017,6 @@ class IPCHandlers {
       return this.environmentManager.getTranslationKey?.() || "";
     });
 
-    // Provider-neutral availability over the shared calendar cache.
-    ipcMain.handle("calendar-get-availability", async (_event, request) => {
-      try {
-        return {
-          success: true,
-          availability: getCalendarAvailability({
-            request,
-            databaseManager: this.databaseManager,
-            calendarProviders: [
-              { provider: "google", manager: this.googleCalendarManager },
-              { provider: "microsoft", manager: this.microsoftCalendarManager },
-              { provider: "apple", manager: this.appleCalendarManager },
-            ],
-          }),
-        };
-      } catch (error) {
-        debugLogger.warn(
-          "Calendar availability request failed",
-          { error: error instanceof Error ? error.message : String(error) },
-          "calendar"
-        );
-        return {
-          success: false,
-          error: error instanceof Error ? error.message : "Failed to check calendar availability",
-        };
-      }
-    });
 
     const authorizeCalendar = async (event, requestId, authorize) => {
       requestId = requestId || crypto.randomUUID();

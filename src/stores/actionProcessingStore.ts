@@ -2,7 +2,11 @@ import { create } from "zustand";
 import { subscribeAccountBoundary } from "../lib/authRequestContext";
 import { NOTE_OUTPUT_MAX_TOKENS, NOTHING_TO_SUMMARIZE } from "../helpers/builtinActions";
 import { stripThinkingTags } from "../helpers/stripThinking";
-import { compileSummaryActionPrompt, compileTemplatePrompt } from "../helpers/templatePrompts";
+import {
+  compileAnswerActionPrompt,
+  compileSummaryActionPrompt,
+  compileTemplatePrompt,
+} from "../helpers/templatePrompts";
 import reasoningService from "../services/ReasoningService";
 import {
   getSettings,
@@ -118,8 +122,16 @@ export interface ActionErrorEvent {
   technicalDetails?: TechnicalErrorDetailsData;
 }
 
+/** An action's reply shown under its note, never written to the note. */
+export interface NoteActionAnswer {
+  action: ActionItem;
+  /** Null while the action is still running. */
+  text: string | null;
+}
+
 interface ActionProcessingStoreState {
   noteStates: Record<number, NoteActionState>;
+  answers: Record<number, NoteActionAnswer>;
   errorEvents: ActionErrorEvent[];
   appliedEvents: ActionAppliedEvent[];
 }
@@ -148,6 +160,18 @@ function clearNoteState(noteId: number) {
   useActionProcessingStore.setState({ noteStates: next });
 }
 
+function setAnswer(noteId: number, answer: NoteActionAnswer | null) {
+  const answers = { ...useActionProcessingStore.getState().answers };
+  if (answer) answers[noteId] = answer;
+  else delete answers[noteId];
+  useActionProcessingStore.setState({ answers });
+}
+
+/** Closes the answer panel under a note. */
+export function dismissActionAnswer(noteId: number): void {
+  setAnswer(noteId, null);
+}
+
 function pushErrorEvent(event: ActionErrorEvent) {
   const { errorEvents } = useActionProcessingStore.getState();
   useActionProcessingStore.setState({ errorEvents: [...errorEvents, event] });
@@ -160,6 +184,7 @@ function pushAppliedEvent(event: ActionAppliedEvent) {
 
 export const useActionProcessingStore = create<ActionProcessingStoreState>()(() => ({
   noteStates: {},
+  answers: {},
   errorEvents: [],
   appliedEvents: [],
 }));
@@ -639,27 +664,35 @@ export function runBackgroundAction(
     }
     return true;
   };
+  // Only Make notes shorter and longer edit the summary; every other action answers.
+  const answers = action.kind === "action" && action.output !== "summary";
   processingFlags.set(noteId, true);
+  if (answers) setAnswer(noteId, { action, text: null });
   setNoteState(noteId, { status: "processing", actionName: action.name, progress: null });
 
   (async () => {
     try {
       const writeGuard = await window.electronAPI.getNoteWriteGuard?.();
       if (!(await ensureOwnerCurrent())) return;
-      // Only summary actions reach the runner; chat actions run in the note chat.
-      const editsSummary = action.kind === "action";
+      const editsSummary = action.kind === "action" && !answers;
       // A summary action with no summary yet writes a first one, like a template.
       const rewritesSummary = editsSummary && !!options.fromSummary;
-      const instructions = editsSummary
-        ? compileSummaryActionPrompt(action, {
+      const instructions = answers
+        ? compileAnswerActionPrompt(action, {
             fromSummary: !!options.fromSummary,
             isMeetingNote: options.isMeetingNote,
             hasPlainTranscript: options.hasPlainTranscript,
           })
-        : compileTemplatePrompt(action, {
-            isMeetingNote: options.isMeetingNote,
-            hasPlainTranscript: options.hasPlainTranscript,
-          });
+        : editsSummary
+          ? compileSummaryActionPrompt(action, {
+              fromSummary: !!options.fromSummary,
+              isMeetingNote: options.isMeetingNote,
+              hasPlainTranscript: options.hasPlainTranscript,
+            })
+          : compileTemplatePrompt(action, {
+              isMeetingNote: options.isMeetingNote,
+              hasPlainTranscript: options.hasPlainTranscript,
+            });
       const providerOverrides = buildNoteFormattingOverrides(noteFormatting, isCloudMode);
       // Write in the language the material is in, read from its text; the
       // dictation language decides only when the text doesn't tell.
@@ -719,11 +752,19 @@ export function runBackgroundAction(
         throw emptyReplyError();
       }
       // Only greetings or filler: say so rather than save that as the summary.
-      if (isNothingToSummarizeReply(enhanced)) {
+      if (!answers && isNothingToSummarizeReply(enhanced)) {
         throw nothingToSummarizeError();
       }
 
       if (!(await ensureOwnerCurrent())) return;
+
+      if (answers) {
+        if (activeRuns.get(noteId) !== runId) return;
+        setAnswer(noteId, { action, text: normalizeTaskLines(enhanced) });
+        processingFlags.set(noteId, false);
+        clearNoteState(noteId);
+        return;
+      }
 
       let title: string | undefined;
       if (!editsSummary && options.allowTitleGeneration && getSettings().autoGenerateNoteTitle) {
@@ -794,7 +835,11 @@ export function runBackgroundAction(
 
       // Do not clobber a replacement run that already took over this note.
       if (activeRuns.get(noteId) === runId) {
-        setNoteState(noteId, { status: "success", actionName: action.name, progress: null });
+        setNoteState(noteId, {
+          status: "success",
+          actionName: action.name,
+          progress: null,
+        });
         const existingTimer = successTimers.get(noteId);
         if (existingTimer) clearTimeout(existingTimer);
         const timer = setTimeout(() => {
@@ -835,6 +880,12 @@ export function runBackgroundAction(
         technicalDetails,
       });
     } finally {
+      if (
+        useActionProcessingStore.getState().answers[noteId]?.text === null &&
+        activeRuns.get(noteId) === runId
+      ) {
+        setAnswer(noteId, null);
+      }
       unsubscribeAuth();
       unsubscribeOwner();
       releaseRequests();
@@ -861,6 +912,7 @@ export function cancelAction(noteId: number): void {
   }
   activeRuns.delete(noteId);
   processingFlags.set(noteId, false);
+  if (useActionProcessingStore.getState().answers[noteId]?.text === null) setAnswer(noteId, null);
   const timer = successTimers.get(noteId);
   if (timer) {
     clearTimeout(timer);

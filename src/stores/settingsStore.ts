@@ -84,7 +84,6 @@ import {
   getTranscriptionSelection,
   isLocalModelAllowedByPolicy,
   isPolicyActionAllowed,
-  isScreenContextAllowed,
   resolveEffectivePolicySelection,
   type PolicyDecisionSnapshot,
   type TranscriptionPolicyContext,
@@ -595,7 +594,6 @@ const BOOLEAN_SETTINGS = new Set([
   "toneStyleEnabled",
   "useDictationAgent",
   "keepLocalModelLoaded",
-  "voiceAgentScreenContext",
   "useDictationAgentVisionModel",
   "useDictationTranslation",
   "translationDisableThinking",
@@ -1362,9 +1360,6 @@ export interface SettingsState
   dictationAgentRemoteUrl: string;
   dictationAgentCustomApiKey: string;
 
-  // Voice-agent screen context: opt-in screenshot capture, plus an optional
-  // dedicated model used only when a screenshot is attached.
-  voiceAgentScreenContext: boolean;
   defaultSummaryTemplateId: string;
   toneStyleEnabled: boolean;
   toneStyles: ToneStyles;
@@ -1398,7 +1393,6 @@ export interface SettingsState
   setDictationAgentRemoteUrl: (url: string) => void;
   setDictationAgentCustomApiKey: (key: string) => void;
 
-  setVoiceAgentScreenContext: (value: boolean) => void;
   setToneStyleEnabled: (value: boolean) => void;
   setToneStyles: (styles: ToneStyles) => void;
   setDefaultSummaryTemplateId: (clientId: string) => void;
@@ -2391,7 +2385,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   dictationAgentRemoteUrl: readString("dictationAgentRemoteUrl", ""),
   dictationAgentCustomApiKey: readString("dictationAgentCustomApiKey", ""),
 
-  voiceAgentScreenContext: readBoolean("voiceAgentScreenContext", false),
   defaultSummaryTemplateId: readString("defaultSummaryTemplateId", GENERATE_NOTES_KEY),
   toneStyleEnabled: readBoolean("toneStyleEnabled", false),
   toneStyles: normalizeToneStyles(readString("toneStyles", "")),
@@ -2437,7 +2430,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     "dictationAgentCustom"
   ),
 
-  setVoiceAgentScreenContext: createBooleanSetter("voiceAgentScreenContext"),
   setDefaultSummaryTemplateId: createStringSetter("defaultSummaryTemplateId"),
   setToneStyleEnabled: createBooleanSetter("toneStyleEnabled"),
   setToneStyles: (styles) => {
@@ -3734,8 +3726,6 @@ export function selectPolicyEffectiveSettings(
   const effective = { ...state };
   const writable = effective as unknown as Record<string, unknown>;
   const blockedLocalScopes: PolicyBlockedLocalScope[] = [];
-
-  if (!isScreenContextAllowed(policyState)) writable.voiceAgentScreenContext = false;
 
   for (const keys of TRANSCRIPTION_CONTEXT_KEYS) {
     const rawSelection = getTranscriptionSelection(state, keys.context);

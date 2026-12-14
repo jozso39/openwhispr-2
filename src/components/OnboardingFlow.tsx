@@ -8,7 +8,6 @@ import OnboardingShell, { OnboardingStepHeader } from "./onboarding/OnboardingSh
 import CompactPermissionsStep from "./onboarding/CompactPermissionsStep";
 import LanguageSelectionStep from "./onboarding/LanguageSelectionStep";
 import ShortcutSetupStep from "./onboarding/ShortcutSetupStep";
-import AssistantHotkeyPreview from "./onboarding/AssistantHotkeyPreview";
 import DemoStep from "./onboarding/DemoStep";
 import CalendarConnectionsStep from "./onboarding/CalendarConnectionsStep";
 import SetupChoiceStep from "./onboarding/SetupChoiceStep";
@@ -22,7 +21,6 @@ import { useToast } from "./ui/useToast";
 import { useAuth } from "../hooks/useAuth";
 import { usePermissions } from "../hooks/usePermissions";
 import { useClipboard } from "../hooks/useClipboard";
-import { useScreenRecordingPermission } from "../hooks/useScreenRecordingPermission";
 import { useSystemAudioPermission } from "../hooks/useSystemAudioPermission";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useHotkeyRegistration } from "../hooks/useHotkeyRegistration";
@@ -33,7 +31,7 @@ import { useComputerProfile } from "../hooks/useComputerProfile";
 import { useRegistryVersion } from "../hooks/useRegistryVersion";
 import { usePolicySnapshot } from "../hooks/usePolicy";
 import { usePolicyStore } from "../stores/policyStore";
-import { isAgentAllowed, isScreenContextAllowed } from "../stores/policyRules";
+import { isAgentAllowed } from "../stores/policyRules";
 import { useSettingsStore } from "../stores/settingsStore";
 import { localSetupMinimumSpaceGb, type LocalSetupPlan } from "../config/localSetup";
 import type { LocalSetupHandOff } from "./onboarding/useLocalSetupDownloads";
@@ -44,33 +42,24 @@ import {
   serializeHotkeyList,
 } from "../utils/hotkeys";
 import {
-  DEFAULT_ASSISTANT_ONBOARDING_HOTKEY,
   formatHotkeyInstruction,
   getRecommendedDictationHotkeys,
-  resolveOnboardingAssistantHotkey,
   resolveOnboardingDictationHotkey,
 } from "./onboarding/hotkeyPresentation";
 import { getValidationMessage } from "../utils/hotkeyValidator";
-import { validateHotkeyForSlot } from "../utils/hotkeyValidation";
 import { getPlatform } from "../utils/platform";
-import {
-  ACCESSIBILITY_SKIPPED_KEY,
-  areRequiredPermissionsMet,
-  supportsOnboardingScreenContext,
-} from "../utils/permissions";
+import { ACCESSIBILITY_SKIPPED_KEY, areRequiredPermissionsMet } from "../utils/permissions";
 import { cloudPost } from "../services/cloudApi";
 import { signOut } from "../lib/auth";
 import logger from "../utils/logger";
 import {
   COMPACT_STEPS,
-  getAssistantHotkeyFooterAction,
   getNextOnboardingStep,
   getNotesFooterAction,
   getOnboardingProgress,
   canLeaveRequiredModels,
   getOnboardingRoute,
   getOnboardingWindowMode,
-  getStepAfterSkippingAssistantHotkey,
   isSetupDecisionStep,
   reconcileStepWithRoute,
   permissionsStepOffersBack,
@@ -83,7 +72,6 @@ import {
   type OnboardingByokDraft,
   type OnboardingResumeState,
   type OnboardingSetupMode,
-  type OnboardingStepId,
 } from "./onboarding/flow";
 import { useOnboardingSession } from "./onboarding/useOnboardingSession";
 import { usePermissionGuide } from "./onboarding/usePermissionGuide";
@@ -92,10 +80,6 @@ import {
   type GuidePermission,
 } from "./onboarding/permissionGuideController";
 import { discardPendingLocalSetup } from "./onboarding/pendingLocalModels";
-import {
-  resolveAssistantDemoEmailKey,
-  resolveAssistantDemoScenario,
-} from "./onboarding/assistantDemoScenario";
 import { ActivationModeSelector } from "./ui/ActivationModeSelector";
 import LinuxPttSetupInfo from "./ui/LinuxPttSetupInfo";
 import WaylandShortcutSetupInfo from "./ui/WaylandShortcutSetupInfo";
@@ -130,13 +114,11 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   const registryVersion = useRegistryVersion();
   const { isSignedIn } = useAuth();
   const agentAllowed = usePolicyStore(isAgentAllowed);
-  const screenContextAllowed = usePolicyStore(isScreenContextAllowed);
   const localOnly = usePolicyStore((state) => state.localOnly);
   const requireSignIn = usePolicyStore((state) => state.requireSignIn);
   const settings = useSettingsStore(
     useShallow((state) => ({
       dictationKey: state.dictationKey,
-      voiceAgentKey: state.voiceAgentKey,
       activationMode: state.activationMode,
       onboardingUseCases: state.onboardingUseCases,
       onboardingUseCaseNote: state.onboardingUseCaseNote,
@@ -144,15 +126,12 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       gcalAccounts: state.gcalAccounts,
       mcalAccounts: state.mcalAccounts,
       appleCalendarConnected: state.appleCalendarConnected,
-      voiceAgentScreenContext: state.voiceAgentScreenContext,
       setDictationKey: state.setDictationKey,
-      setVoiceAgentKey: state.setVoiceAgentKey,
       setActivationMode: state.setActivationMode,
       setOnboardingUseCases: state.setOnboardingUseCases,
       setOnboardingUseCaseNote: state.setOnboardingUseCaseNote,
       setSpokenLanguages: state.setSpokenLanguages,
       setPreferredLanguage: state.setPreferredLanguage,
-      setVoiceAgentScreenContext: state.setVoiceAgentScreenContext,
       setCloudReasoningForAllScopes: state.setCloudReasoningForAllScopes,
       setCloudTranscriptionForAllScopes: state.setCloudTranscriptionForAllScopes,
       updateCleanupSettings: state.updateCleanupSettings,
@@ -166,7 +145,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     setAuthPath,
     setSetupMode,
     setSelfHostedRequested,
-    setScreenContextRequested,
     setPermissionGuide,
     clearSession,
   } = useOnboardingSession();
@@ -193,7 +171,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     goTo("permissions");
   }, [skipAccountStep, setAuthPath, goTo]);
 
-  const { dictationHotkeyConfirmed, assistantHotkeyConfirmed } = session.resume;
+  const { dictationHotkeyConfirmed } = session.resume;
   const [dictationHotkey, setDictationHotkey] = useState(() =>
     resolveOnboardingDictationHotkey({
       platform,
@@ -202,16 +180,12 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       confirmed: dictationHotkeyConfirmed,
     })
   );
-  const [assistantHotkey, setAssistantHotkey] = useState(() =>
-    resolveOnboardingAssistantHotkey(parseHotkeyList(settings.voiceAgentKey)[0] ?? "")
-  );
   // Seeded from main rather than getDefaultHotkey(): main already knows when the
   // platform default can't bind (GNOME/X11 reject modifier-only combos) and
   // registered a fallback instead — recommending the unregistrable default would
   // make every confirm of it fail.
   const [recommendedDictationHotkey, setRecommendedDictationHotkey] = useState(getDefaultHotkey);
   const dictationDemoSuccess = session.resume.dictationDemoCompleted;
-  const assistantDemoSuccess = session.resume.assistantDemoCompleted;
   const [stageReady, setStageReady] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
   const { toast, dismiss } = useToast();
@@ -239,10 +213,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     (
       key: Extract<
         keyof OnboardingResumeState,
-        | "dictationHotkeyConfirmed"
-        | "assistantHotkeyConfirmed"
-        | "dictationDemoCompleted"
-        | "assistantDemoCompleted"
+        "dictationHotkeyConfirmed" | "dictationDemoCompleted"
       >,
       value: boolean
     ) => {
@@ -257,16 +228,8 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     (confirmed: boolean) => updateResumeFlag("dictationHotkeyConfirmed", confirmed),
     [updateResumeFlag]
   );
-  const setAssistantHotkeyConfirmed = useCallback(
-    (confirmed: boolean) => updateResumeFlag("assistantHotkeyConfirmed", confirmed),
-    [updateResumeFlag]
-  );
   const setDictationDemoSuccess = useCallback(
     (successful: boolean) => updateResumeFlag("dictationDemoCompleted", successful),
-    [updateResumeFlag]
-  );
-  const setAssistantDemoSuccess = useCallback(
-    (successful: boolean) => updateResumeFlag("assistantDemoCompleted", successful),
     [updateResumeFlag]
   );
   const updateAuthResumeState = useCallback(
@@ -286,13 +249,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     setPermissionAlert({ title: dialog.title, description: dialog.description })
   );
   const systemAudio = useSystemAudioPermission();
-  const {
-    granted: screenRecordingGranted,
-    needsRelaunch: screenRecordingNeedsRelaunch,
-    loaded: screenRecordingLoaded,
-    check: checkScreenRecording,
-    request: requestScreenRecordingAccess,
-  } = useScreenRecordingPermission();
   const {
     supportsPushToTalk,
     gnomeHoldReleaseKey,
@@ -350,40 +306,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     settings.gcalAccounts.length > 0 ||
     settings.mcalAccounts.length > 0 ||
     (platform === "darwin" && settings.appleCalendarConnected);
-  const screenContextEligible = agentAllowed && screenContextAllowed;
-
-  // The setting turns on only once the permission is actually granted, so an
-  // Enable click whose System Settings grant is abandoned can't leave screen
-  // context armed to activate silently on some later grant. The latch lives in
-  // the persisted session because macOS asks to quit and reopen the app after
-  // the grant; it is cleared as soon as it is consumed.
-  const screenContextRequested = session.screenContextRequested;
-
-  const applyScreenContext = useCallback(() => {
-    setScreenContextRequested(false);
-    settings.setVoiceAgentScreenContext(true);
-    // Keeps the dictation overlay out of its own screenshots.
-    void window.electronAPI?.setScreenContextEnabled?.(true);
-  }, [setScreenContextRequested, settings]);
-
-  const enableScreenContext = useCallback(async () => {
-    setScreenContextRequested(true);
-    const granted = await requestScreenRecordingAccess();
-    if (granted) applyScreenContext();
-    return granted;
-  }, [applyScreenContext, requestScreenRecordingAccess, setScreenContextRequested]);
-
-  // macOS grants Screen Recording in System Settings, outside the app; the
-  // permission hook re-checks on mount and window focus. When the grant lands,
-  // complete the opt-in the Enable click started. A system grant alone must
-  // not enable Screen Context without the user's explicit opt-in.
-  useEffect(() => {
-    if (!screenRecordingGranted || !screenContextEligible) return;
-    if (screenContextRequested) {
-      applyScreenContext();
-    }
-  }, [applyScreenContext, screenContextEligible, screenContextRequested, screenRecordingGranted]);
-
   const requiredModels = useRequiredLocalModels();
   // Latched for the session once the step is entered (or resumed at), so a
   // mid-download policy refresh or the disk check settling can't rebuild the
@@ -453,25 +375,9 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   );
   const compact = COMPACT_STEPS.has(currentStepId);
   const windowMode = getOnboardingWindowMode(currentStepId);
-  const commitsSetupDecision =
-    isSetupDecisionStep(currentStepId, route) ||
-    (currentStepId === "assistant-hotkey" &&
-      !assistantHotkeyConfirmed &&
-      route.includes("assistant-demo") &&
-      isSetupDecisionStep("assistant-demo", route));
+  const commitsSetupDecision = isSetupDecisionStep(currentStepId, route);
   const setupDecisionPending = workspaceResolutionPending && commitsSetupDecision;
   const notesFooterAction = getNotesFooterAction({ setupDecisionPending, hasConnectedCalendar });
-  const assistantHotkeyFooterAction = getAssistantHotkeyFooterAction({
-    setupDecisionPending,
-    assistantHotkeyConfirmed,
-  });
-  // Screen context only reaches the model once macOS has been relaunched after
-  // the grant; until then the demo must not promise the assistant can see the card.
-  const screenContextActive =
-    screenContextEligible &&
-    settings.voiceAgentScreenContext &&
-    screenRecordingGranted &&
-    !screenRecordingNeedsRelaunch;
   const permissions = usePermissions(
     (dialog) => setPermissionAlert({ title: dialog.title, description: dialog.description }),
     {
@@ -529,44 +435,20 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       },
       openSettings: openSettings(window.electronAPI.openSystemAudioSettings),
     });
-  if (screenContextEligible)
-    guideRows.push({
-      id: "screen-context",
-      request: async () => {
-        setScreenContextRequested(true);
-        return requestScreenRecordingAccess();
-      },
-      onGranted: applyScreenContext,
-      check: async () => {
-        const result = await window.electronAPI.checkScreenRecordingAccess();
-        await checkScreenRecording();
-        return result;
-      },
-      openSettings: openSettings(window.electronAPI.openScreenRecordingSettings),
-    });
-  const guideReady = platform === "darwin" && systemAudio.loaded && screenRecordingLoaded;
-  const supportsPermissionGuide =
-    currentStepId === "permissions" || currentStepId === "assistant-demo";
+  const guideReady = platform === "darwin" && systemAudio.loaded;
+  const supportsPermissionGuide = currentStepId === "permissions";
   const permissionGuide = usePermissionGuide({
     enabled: supportsPermissionGuide && guideReady,
     progress: session.permissionGuide,
     save: setPermissionGuide,
-    // Dismissing the guide withdraws the Screen Context opt-in; enabling
-    // another permission while it is still pending does not.
-    dismissed: () => setScreenContextRequested(false),
+    dismissed: () => {},
     rows: guideRows,
   });
-  const [enabledScreenContextInDemo, setEnabledScreenContextInDemo] = useState(false);
 
   useEffect(() => {
     if (!supportsPermissionGuide && session.permissionGuide) setPermissionGuide(null);
   }, [session.permissionGuide, setPermissionGuide, supportsPermissionGuide]);
 
-  useEffect(() => {
-    if (currentStepId !== "assistant-demo" && enabledScreenContextInDemo) {
-      setEnabledScreenContextInDemo(false);
-    }
-  }, [currentStepId, enabledScreenContextInDemo]);
   const updateCurrentByokDraft = useCallback(
     (state: OnboardingByokDraft) => {
       if (currentStepId !== "byok-dictation" && currentStepId !== "byok-assistant") return;
@@ -694,15 +576,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     (value: string) => getValidationMessage(value, platform),
     [platform]
   );
-  const validateAssistantHotkey = useCallback(
-    (value: string) =>
-      validateHotkeyForSlot(
-        value,
-        { "settingsPage.general.hotkey.title": withExtraDictationHotkeys(dictationHotkey) },
-        t
-      ),
-    [dictationHotkey, t, withExtraDictationHotkeys]
-  );
 
   const confirmDictationHotkey = useCallback(
     async (value: string) => {
@@ -717,16 +590,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       return registered ? null : (hotkeyErrorRef.current ?? t("onboarding.rehaul.hotkey.inUse"));
     },
     [activationMode, registerHotkey, setActivationMode, t, withExtraDictationHotkeys]
-  );
-
-  const confirmAssistantHotkey = useCallback(
-    async (value: string) => {
-      const result = await settings.setVoiceAgentKey(
-        serializeHotkeyList([value, ...parseHotkeyList(settings.voiceAgentKey).slice(1)])
-      );
-      return result.success ? null : result.message || t("onboarding.rehaul.hotkey.inUse");
-    },
-    [settings, t]
   );
 
   const syncUseCases = useCallback(() => {
@@ -930,39 +793,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
         return;
       }
       setDictationHotkeyConfirmed(true);
-    } else if (currentStepId === "assistant-hotkey") {
-      if (!assistantHotkeyConfirmed) {
-        if (settings.voiceAgentKey) {
-          const result = await settings.setVoiceAgentKey("");
-          if (!result.success) {
-            showFatalError(result.message || t("onboarding.rehaul.hotkey.inUse"));
-            return;
-          }
-        }
-        const nextAfterSkip = getStepAfterSkippingAssistantHotkey(route);
-        if (nextAfterSkip) {
-          goTo(nextAfterSkip);
-          return;
-        }
-        if (skipSetupChoiceForEnterprise) {
-          await finalizeOnboarding("managed");
-          return;
-        }
-        if (session.setupMode) await finalizeOnboarding(session.setupMode);
-        return;
-      }
-      if (parseHotkeyList(settings.voiceAgentKey)[0] !== assistantHotkey) {
-        const result = await settings.setVoiceAgentKey(
-          serializeHotkeyList([
-            assistantHotkey,
-            ...parseHotkeyList(settings.voiceAgentKey).slice(1),
-          ])
-        );
-        if (!result.success) {
-          showFatalError(result.message || t("onboarding.rehaul.hotkey.inUse"));
-          return;
-        }
-      }
     } else if (currentStepId === "byok-dictation") {
       // When policy disallows the assistant, its step is off-route and no
       // LLM gets configured. Turn cleanup off so dictations do not route to a
@@ -987,8 +817,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     if (session.setupMode) await finalizeOnboarding(session.setupMode);
   }, [
     applyReasoningSelectionToAllScopes,
-    assistantHotkey,
-    assistantHotkeyConfirmed,
     currentStepId,
     dictationHotkey,
     finalizeOnboarding,
@@ -1027,10 +855,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
         return dictationHotkeyConfirmed;
       case "dictation-demo":
         return dictationDemoSuccess;
-      case "assistant-hotkey":
-        return assistantHotkeyFooterAction === "continue";
-      case "assistant-demo":
-        return assistantDemoSuccess;
       case "notes":
         return notesFooterAction === "continue";
       case "byok-dictation":
@@ -1102,16 +926,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
             permissions={permissions}
             guide={{ ...permissionGuide, ready: guideReady }}
             systemAudio={systemAudio}
-            screenContext={
-              screenContextEligible
-                ? {
-                    enabled: settings.voiceAgentScreenContext,
-                    granted: screenRecordingGranted,
-                    needsRelaunch: screenRecordingNeedsRelaunch,
-                    request: enableScreenContext,
-                  }
-                : undefined
-            }
             onBack={
               permissionsStepOffersBack({
                 hasHistory: session.history.length > 0,
@@ -1164,212 +978,116 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
         );
 
       case "dictation-hotkey":
-      case "assistant-hotkey": {
-        const assistant = currentStepId === "assistant-hotkey";
         return (
-          <div className={`flex h-full min-h-0 w-full flex-col ${assistant ? "pt-1" : "pt-2"}`}>
+          <div className="flex h-full min-h-0 w-full flex-col pt-2">
             <OnboardingStepHeader
-              title={t(
-                assistant
-                  ? "onboarding.rehaul.assistantHotkey.title"
-                  : "onboarding.rehaul.dictationHotkey.title"
-              )}
-              // The assistant step's value-prop card needs the room a two-line header takes.
-              titleLines={
-                assistant
-                  ? undefined
-                  : [
-                      t("onboarding.rehaul.dictationHotkey.titleLineOne"),
-                      t("onboarding.rehaul.dictationHotkey.titleLineTwo"),
-                    ]
-              }
-              wideTitle={assistant}
-              wideDescription={assistant}
-              description={t(
-                assistant
-                  ? "onboarding.rehaul.assistantHotkey.description"
-                  : "onboarding.rehaul.dictationHotkey.description"
-              )}
+              title={t("onboarding.rehaul.dictationHotkey.title")}
+              titleLines={[
+                t("onboarding.rehaul.dictationHotkey.titleLineOne"),
+                t("onboarding.rehaul.dictationHotkey.titleLineTwo"),
+              ]}
+              description={t("onboarding.rehaul.dictationHotkey.description")}
             />
-            {assistant && <AssistantHotkeyPreview />}
             <ShortcutSetupStep
-              value={assistant ? assistantHotkey : dictationHotkey}
-              initiallyConfirmed={assistant ? assistantHotkeyConfirmed : dictationHotkeyConfirmed}
+              value={dictationHotkey}
+              initiallyConfirmed={dictationHotkeyConfirmed}
               onChange={(value) => {
-                if (assistant) {
-                  setAssistantHotkey(value);
-                  setAssistantHotkeyConfirmed(true);
-                } else {
-                  setDictationHotkey(value);
-                  setDictationHotkeyConfirmed(true);
-                }
+                setDictationHotkey(value);
+                setDictationHotkeyConfirmed(true);
               }}
               onClearSelection={() => {
-                if (assistant) {
-                  setAssistantHotkey("");
-                  setAssistantHotkeyConfirmed(false);
-                } else {
-                  setDictationHotkey("");
-                  setDictationHotkeyConfirmed(false);
-                }
+                setDictationHotkey("");
+                setDictationHotkeyConfirmed(false);
               }}
-              recommended={
-                assistant
-                  ? DEFAULT_ASSISTANT_ONBOARDING_HOTKEY
-                  : getRecommendedDictationHotkeys(platform, recommendedDictationHotkey)
-              }
+              recommended={getRecommendedDictationHotkeys(platform, recommendedDictationHotkey)}
               captureLabel={t("onboarding.rehaul.hotkey.capture")}
               recommendedLabel={t("common.recommended")}
               chooseAnotherLabel={t("onboarding.rehaul.hotkey.chooseAnother")}
-              validate={assistant ? validateAssistantHotkey : validateDictationHotkey}
-              onConfirm={assistant ? confirmAssistantHotkey : confirmDictationHotkey}
-              dense={assistant}
+              validate={validateDictationHotkey}
+              onConfirm={confirmDictationHotkey}
             />
-            {!assistant && (
-              <div className="mx-auto mt-8 w-full max-w-md rounded-2xl border border-[var(--onboarding-control-border)] bg-[var(--onboarding-surface)] px-4 py-3">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="min-w-0 text-start">
-                    <p className="text-sm font-medium leading-5 text-[var(--onboarding-text-primary)]">
-                      {t("onboarding.rehaul.dictationHotkey.activation")}
-                    </p>
-                    <p className="text-sm leading-5 text-[var(--onboarding-text-secondary)]">
-                      {t(
-                        activationMode === "push"
-                          ? "onboarding.activation.holdDescription"
-                          : "onboarding.activation.tapDescription"
-                      )}
-                    </p>
-                  </div>
-                  <ActivationModeSelector
-                    variant="onboarding"
-                    value={activationMode}
-                    onChange={setActivationMode}
-                    pushDisabledReason={pushToTalkUnavailableReason ?? undefined}
-                  />
+            <div className="mx-auto mt-8 w-full max-w-md rounded-2xl border border-[var(--onboarding-control-border)] bg-[var(--onboarding-surface)] px-4 py-3">
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0 text-start">
+                  <p className="text-sm font-medium leading-5 text-[var(--onboarding-text-primary)]">
+                    {t("onboarding.rehaul.dictationHotkey.activation")}
+                  </p>
+                  <p className="text-sm leading-5 text-[var(--onboarding-text-secondary)]">
+                    {t(
+                      activationMode === "push"
+                        ? "onboarding.activation.holdDescription"
+                        : "onboarding.activation.tapDescription"
+                    )}
+                  </p>
                 </div>
-                {activationMode === "push" && gnomeHoldReleaseKey && (
-                  <p className="mt-2 text-start text-xs leading-[1.4] text-[var(--onboarding-text-secondary)]">
-                    <BidiInterpolatedText
-                      text={t("settingsPage.general.hotkey.gnomeHoldReleaseHint", {
-                        key: BIDI_VALUE_TOKEN,
-                      })}
-                      value={formatHotkeyLabel(gnomeHoldReleaseKey)}
-                    />
-                  </p>
-                )}
-                {/* Denied input access gets the setup box below instead. */}
-                {pushToTalkUnavailableReason && !linuxInputAccessDenied && (
-                  <p className="mt-2 text-start text-xs leading-[1.4] text-[var(--onboarding-text-secondary)]">
-                    {pushToTalkUnavailableReason}
-                  </p>
-                )}
-                {platform === "linux" && waylandXWaylandOnly && (
-                  <WaylandShortcutSetupInfo command={compositorBindCommand} />
-                )}
-                {platform === "linux" &&
-                  !waylandXWaylandOnly &&
-                  (activationMode === "push" || linuxInputAccessDenied) && (
-                    <LinuxPttSetupInfo isAvailable={!linuxInputAccessDenied} />
-                  )}
-                {activationMode === "push" && gnomeHoldInputAccessDenied && (
-                  <LinuxPttSetupInfo isAvailable={false} releaseOrder />
-                )}
+                <ActivationModeSelector
+                  variant="onboarding"
+                  value={activationMode}
+                  onChange={setActivationMode}
+                  pushDisabledReason={pushToTalkUnavailableReason ?? undefined}
+                />
               </div>
-            )}
+              {activationMode === "push" && gnomeHoldReleaseKey && (
+                <p className="mt-2 text-start text-xs leading-[1.4] text-[var(--onboarding-text-secondary)]">
+                  <BidiInterpolatedText
+                    text={t("settingsPage.general.hotkey.gnomeHoldReleaseHint", {
+                      key: BIDI_VALUE_TOKEN,
+                    })}
+                    value={formatHotkeyLabel(gnomeHoldReleaseKey)}
+                  />
+                </p>
+              )}
+              {/* Denied input access gets the setup box below instead. */}
+              {pushToTalkUnavailableReason && !linuxInputAccessDenied && (
+                <p className="mt-2 text-start text-xs leading-[1.4] text-[var(--onboarding-text-secondary)]">
+                  {pushToTalkUnavailableReason}
+                </p>
+              )}
+              {platform === "linux" && waylandXWaylandOnly && (
+                <WaylandShortcutSetupInfo command={compositorBindCommand} />
+              )}
+              {platform === "linux" &&
+                !waylandXWaylandOnly &&
+                (activationMode === "push" || linuxInputAccessDenied) && (
+                  <LinuxPttSetupInfo isAvailable={!linuxInputAccessDenied} />
+                )}
+              {activationMode === "push" && gnomeHoldInputAccessDenied && (
+                <LinuxPttSetupInfo isAvailable={false} releaseOrder />
+              )}
+            </div>
           </div>
         );
-      }
 
-      case "dictation-demo":
-      case "assistant-demo": {
-        const assistant = currentStepId === "assistant-demo";
-        const emailKey = resolveAssistantDemoEmailKey(hasConnectedCalendar);
-        const scenario = resolveAssistantDemoScenario({
-          calendarConnected: hasConnectedCalendar,
-          screenContextActive,
-        });
-        const needsScreenContextRelaunch =
-          platform === "darwin" &&
-          settings.voiceAgentScreenContext &&
-          screenRecordingGranted &&
-          screenRecordingNeedsRelaunch;
-        const showScreenContextPrompt =
-          assistant &&
-          screenContextEligible &&
-          supportsOnboardingScreenContext(platform) &&
-          screenRecordingLoaded &&
-          (!screenContextActive || enabledScreenContextInDemo);
-        const hotkeyInstruction = formatHotkeyInstruction(
-          assistant ? assistantHotkey : dictationHotkey
-        );
+      case "dictation-demo": {
+        const hotkeyInstruction = formatHotkeyInstruction(dictationHotkey);
         const description = t(
-          assistant
-            ? `onboarding.rehaul.assistantDemo.scenarios.${scenario}.description`
-            : activationMode === "push"
-              ? "onboarding.activation.holdHotkey"
-              : "onboarding.rehaul.dictationDemo.description",
+          activationMode === "push"
+            ? "onboarding.activation.holdHotkey"
+            : "onboarding.rehaul.dictationDemo.description",
           // Formatted for reading: the raw accelerator would show internal
           // syntax like "GLOBE" or "CommandOrControl+Shift+Space".
           { hotkey: hotkeyInstruction }
         );
         return (
-          <div className={`h-full w-full ${assistant ? "pt-1" : "pt-2"}`}>
+          <div className="h-full w-full pt-2">
             <OnboardingStepHeader
-              title={t(
-                assistant
-                  ? "onboarding.rehaul.assistantDemo.title"
-                  : "onboarding.rehaul.dictationDemo.title"
-              )}
-              // The assistant demo's card is tall, so its title runs one line.
-              titleLines={
-                assistant
-                  ? undefined
-                  : [
-                      t("onboarding.rehaul.dictationDemo.titleLineOne"),
-                      t("onboarding.rehaul.dictationDemo.titleLineTwo"),
-                    ]
-              }
-              wideTitle={assistant}
-              wideDescription={assistant}
+              title={t("onboarding.rehaul.dictationDemo.title")}
+              titleLines={[
+                t("onboarding.rehaul.dictationDemo.titleLineOne"),
+                t("onboarding.rehaul.dictationDemo.titleLineTwo"),
+              ]}
               description={<DemoHotkeyDescription text={description} hotkey={hotkeyInstruction} />}
             />
             <DemoStep
-              kind={assistant ? "assistant" : "dictation"}
-              emailKey={emailKey}
-              initialSuccessful={assistant ? assistantDemoSuccess : dictationDemoSuccess}
-              firstMessage={t(
-                assistant
-                  ? `onboarding.rehaul.assistantDemo.${emailKey}.body`
-                  : "onboarding.rehaul.dictationDemo.founder"
-              )}
-              secondMessage={t(
-                assistant
-                  ? `onboarding.rehaul.assistantDemo.scenarios.${scenario}.prompt`
-                  : "onboarding.rehaul.dictationDemo.prompt"
-              )}
-              screenContextPrompt={
-                showScreenContextPrompt
-                  ? {
-                      active: screenContextActive,
-                      needsRelaunch: needsScreenContextRelaunch,
-                      onEnable: async () => {
-                        setEnabledScreenContextInDemo(true);
-                        if (guideReady && !permissionGuide.error) {
-                          await permissionGuide.start("screen-context");
-                        } else {
-                          await enableScreenContext();
-                        }
-                      },
-                      onRestart: () => window.electronAPI?.relaunchApp?.(),
-                    }
-                  : undefined
-              }
+              initialSuccessful={dictationDemoSuccess}
+              firstMessage={t("onboarding.rehaul.dictationDemo.founder")}
+              secondMessage={t("onboarding.rehaul.dictationDemo.prompt")}
               placeholder={t("onboarding.rehaul.dictationDemo.placeholder")}
               listeningLabel={t("onboarding.rehaul.demo.listening")}
               processingLabel={t("onboarding.rehaul.demo.processing")}
               stopLabel={t("onboarding.rehaul.demo.stop")}
               retryLabel={t("common.retry")}
-              onSuccessChange={assistant ? setAssistantDemoSuccess : setDictationDemoSuccess}
+              onSuccessChange={setDictationDemoSuccess}
             />
           </div>
         );
@@ -1493,8 +1211,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
 
   const hasShellNavigation = !compact;
   const dictationHotkeyStep = currentStepId === "dictation-hotkey";
-  const assistantHotkeyStep = currentStepId === "assistant-hotkey";
-  const demoStep = currentStepId === "dictation-demo" || currentStepId === "assistant-demo";
+  const demoStep = currentStepId === "dictation-demo";
   const notesStep = currentStepId === "notes";
   const inlineGatedStep = dictationHotkeyStep || demoStep;
   const choiceStep = currentStepId === "setup-choice";
@@ -1502,25 +1219,21 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     currentStepId === "byok-dictation" ||
     currentStepId === "byok-assistant" ||
     currentStepId === "local-setup";
-  // Choice/provider pages own their forward action. Dictation hotkey and demos
-  // withhold Continue until complete; Notes and Assistant hotkey are optional, so
-  // they start with Skip and switch to Continue once configured.
+  // Choice/provider pages own their forward action. Dictation hotkey and the demo
+  // withhold Continue until complete; Notes is optional, so it starts with Skip
+  // and switches to Continue once configured.
   const showsContinue =
     hasShellNavigation &&
     !choiceStep &&
     !inlineProviderStep &&
     (!inlineGatedStep || canContinue || setupDecisionPending) &&
-    (!notesStep || notesFooterAction !== "skip") &&
-    (!assistantHotkeyStep || assistantHotkeyFooterAction !== "skip");
-  // Practice remains skippable if it cannot complete. Calendar connections and the
-  // Assistant shortcut are optional, so both start with Skip and replace it with
-  // Continue once configured. While the setup decision is pending, a disabled
+    (!notesStep || notesFooterAction !== "skip");
+  // Practice remains skippable if it cannot complete. Calendar connections are
+  // optional, so they start with Skip and replace it with Continue once configured. While the setup decision is pending, a disabled
   // Continue stands in for Skip.
   const showsSkip =
     !setupDecisionPending &&
-    ((demoStep && !canContinue) ||
-      (notesStep && notesFooterAction === "skip") ||
-      (assistantHotkeyStep && assistantHotkeyFooterAction === "skip"));
+    ((demoStep && !canContinue) || (notesStep && notesFooterAction === "skip"));
 
   return (
     <>

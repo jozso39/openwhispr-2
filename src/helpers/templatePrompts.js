@@ -8,8 +8,8 @@
 
 import {
   BASE_SYSTEM_PROMPT,
-  CHAT_ACTION_ON_MATERIAL_PREAMBLE,
-  CHAT_ACTION_ON_SUMMARY_PREAMBLE,
+  ANSWER_ACTION_ON_MATERIAL_PROMPT,
+  ANSWER_ACTION_ON_SUMMARY_PROMPT,
   MEETING_INPUT_PREAMBLE,
   MEETING_SYSTEM_PROMPT,
   NOTE_INPUT_PREAMBLE,
@@ -111,11 +111,20 @@ export function compileSummaryActionPrompt(
   );
 }
 
-export function compileChatActionPrompt(action, { fromSummary }) {
-  // Chat supplies source fidelity in getAgentSystemPrompt; this is only the user request.
+/**
+ * An action that answers beside the note (Follow-up email, Create to-dos, custom
+ * actions): it reads the summary when there is one, the material otherwise, and
+ * its reply is shown to the user, never written to the note.
+ */
+export function compileAnswerActionPrompt(
+  action,
+  { fromSummary, isMeetingNote = false, hasPlainTranscript = false }
+) {
+  if (fromSummary)
+    return SOURCE_FIDELITY_RULE + "\n\n" + ANSWER_ACTION_ON_SUMMARY_PROMPT + action.prompt;
+  const preamble = inputPreamble({ isMeetingNote, hasPlainTranscript });
   return (
-    (fromSummary ? CHAT_ACTION_ON_SUMMARY_PREAMBLE : CHAT_ACTION_ON_MATERIAL_PREAMBLE) +
-    action.prompt
+    SOURCE_FIDELITY_RULE + "\n\n" + preamble + ANSWER_ACTION_ON_MATERIAL_PROMPT + action.prompt
   );
 }
 

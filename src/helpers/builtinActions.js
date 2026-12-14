@@ -445,18 +445,16 @@ export const SUMMARY_ACTION_FROM_MATERIAL_PROMPT = `The note has no AI summary y
 
 Instructions: `;
 
-// A chat action is sent as the user's turn in the note chat, whose system prompt
-// already carries the whole note. It works from the AI summary when there is one.
-// The note chat can offer connector tools; a one-click action answers in the chat
-// and never edits the note (its turn isn't offered update_note).
-const CHAT_ACTION_ANSWER_RULE =
-  "Write your answer here in the chat as text. Don't use a tool to draft, send or post it, unless the instructions explicitly ask you to send, post or file something. Leave the note, its AI summary and its title unchanged: when the instructions ask for an edit, write the edited text here instead. Answer in the language the note is written in, not the language of these instructions.";
-export const CHAT_ACTION_ON_SUMMARY_PREAMBLE = `Work from the AI summary of the note I'm viewing (it's in your context), and use its transcript only if the instructions below ask for it. ${CHAT_ACTION_ANSWER_RULE} Follow these instructions:
+// Every other action answers beside the note: its reply shows in a panel under
+// the note with a Copy button and never changes the note, its summary or title.
+const ANSWER_ACTION_RULE =
+  "Follow the instructions below and reply with the result only, in Markdown, with no preamble and no code fences. The reply is shown to the user beside the note, ready to copy; it never replaces the note or its summary, so when the instructions ask for an edit, write the edited text. Use only what the input supports.";
+export const ANSWER_ACTION_ON_SUMMARY_PROMPT = `You work from an AI summary of a note. The input starts with the summary under "## Current Summary". The user's own notes under "## My Notes" and a "## Meeting Context" block may follow; they are reference material for accuracy. ${ANSWER_ACTION_RULE}
 
-`;
-export const CHAT_ACTION_ON_MATERIAL_PREAMBLE = `The note I'm viewing has no AI summary yet, so work from its transcript and notes (they're in your context). ${CHAT_ACTION_ANSWER_RULE} Follow these instructions:
+Instructions: `;
+export const ANSWER_ACTION_ON_MATERIAL_PROMPT = `The note has no AI summary yet, so work from its material. ${ANSWER_ACTION_RULE}
 
-`;
+Instructions: `;
 
 /**
  * Output budget for a formatted note.

@@ -1,5 +1,4 @@
 const { parseEventTime } = require("./calendarAvailability");
-const { isContactEmailAddress } = require("./emailAddress");
 
 const { NON_PERSON_CALENDAR_ADDRESS } = require("./eventAttendees");
 

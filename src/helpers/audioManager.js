@@ -178,7 +178,6 @@ import { selectionEditToneSentence } from "../config/prompts/toneStyle";
 import { syncService } from "../services/SyncService.js";
 import { evaluateFinishedRecording, withSalvageWarning } from "./recordingValidation";
 import { isEmptyRecording } from "./recordingGuard";
-import { shouldRetryWithoutScreenContext } from "../utils/screenContextFallback";
 import { startRecordingSpool, takeInterruptedRecordings } from "./recordingSpool";
 import {
   analyzeDictionaryPromptFragment,
@@ -219,7 +218,6 @@ import {
 } from "../utils/snippets";
 import { sanitizeElevenLabsKeyterms } from "../utils/elevenLabsKeyterms.js";
 import { SCRIBE_SILENCE_MARKER } from "../utils/scribeSilence.js";
-import { normalizeAgentSelectionContext } from "../utils/agentSelectionContext";
 import { getAgentName } from "../utils/agentName";
 import { shouldDisplayDictationPreview } from "../utils/transcriptionPreview";
 import {
@@ -1049,12 +1047,10 @@ class AudioManager {
     this.translationRequested = false;
     this.translationApplied = false;
     this.pendingSelectionEdit = null;
-    this.pendingAssistantConversation = null;
     this.pendingCleanupFailure = null;
     this._shownCleanupSetupKey = null;
     this._processingCancellationGeneration = 0;
     this._activeProcessingPipeline = null;
-    this.screenContextPromise = null;
     this.toneStylePromise = null;
     this.lastToneAppCategory = null;
     this.toneStyleStartDeadline = 0;
@@ -1340,12 +1336,7 @@ class AudioManager {
   setVoiceAgentRequested(requested) {
     this.voiceAgentRequested = requested;
     this.pendingSelectionEdit = null;
-    this.pendingAssistantConversation = null;
     this.pendingCleanupFailure = null;
-    // No recording must ever see a stale capture (e.g. left over from a
-    // cancelled voice-agent recording, even after the setting was turned
-    // off). A live voice-agent start re-captures right after this call.
-    this.screenContextPromise = null;
     this.toneStylePromise = null;
     // Same for a prefetched selection: bounded to one recording, so a read taken
     // in an earlier app can never be edited in place by this command.
@@ -1366,13 +1357,7 @@ class AudioManager {
     return settings.preferredLanguage;
   }
 
-  // Kicked off at voice-agent recording start (so the screenshot reflects the
-  // invocation moment) and consumed after transcription by the reasoning route.
-  beginScreenContextCapture() {
-    this.screenContextPromise = window.electronAPI?.captureScreenContext?.() ?? null;
-  }
-
-  // Kicked off at voice-agent recording start, alongside the screenshot, so the
+  // Kicked off at voice-agent recording start, so the
   // read resolves while the user is still speaking.
   beginSelectionCapture() {
     this.selectionCapturePromise = window.electronAPI?.captureSelectedText?.() ?? null;
@@ -1386,24 +1371,6 @@ class AudioManager {
     const pending = this.selectionCapturePromise;
     this.selectionCapturePromise = null;
     return pending ?? window.electronAPI?.captureSelectedText?.();
-  }
-
-  async consumeScreenContext() {
-    const pending = this.screenContextPromise;
-    this.screenContextPromise = null;
-    if (!pending) return null;
-    try {
-      // Capture resolves in well under a second; the race only protects the
-      // paste path if the IPC ever hangs.
-      const image = await Promise.race([
-        pending,
-        new Promise((resolve) => setTimeout(() => resolve(null), 3000)),
-      ]);
-      if (!image) logger.logReasoning("SCREEN_CONTEXT_UNAVAILABLE", {});
-      return image;
-    } catch {
-      return null;
-    }
   }
 
   // Kicked off at dictation start while Tone & Style is on, so the target app
@@ -1443,16 +1410,6 @@ class AudioManager {
       code: "AGENT_REASONING_FAILED",
       title: "Agent Unavailable",
       messageKey: "hooks.audioRecording.errorDescriptions.agentReasoningFailed",
-    });
-  }
-
-  // The command still ran, so this is a downgrade notice rather than a failure.
-  _notifyScreenContextSkipped() {
-    this.onError?.({
-      code: "SCREEN_CONTEXT_SKIPPED",
-      title: "Screen Context Skipped",
-      messageKey: "hooks.audioRecording.errorDescriptions.screenContextSkipped",
-      variant: "default",
     });
   }
 
@@ -3699,82 +3656,32 @@ class AudioManager {
         stack: error.stack,
       });
 
-      // Only retry a rejected screenshot. A timeout or lost response may
-      // mean the command already ran. Swap in the pre-built prompt
-      // that never had the screen-context suffix. Rebuilding from scratch
-      // would drop the selection-edit instructions and completion marker.
-      // rawScreenContext/selectionEditReachable are routing-only keys (see
-      // processAgentCommand) — keep the retry config clean of them too.
-      if (config?.screenContext) {
-        throwIfRecordingCancelled(wasCancelled);
-        if (!shouldRetryWithoutScreenContext(error)) throw error;
-        const {
-          screenContext,
-          rawScreenContext,
-          selectionEditReachable,
-          textOnlySystemPrompt,
-          ...textOnlyConfig
-        } = config;
-        const result = await ReasoningService.processText(text, model, agentName, {
-          ...textOnlyConfig,
-          busyWaitMs: DICTATION_MODEL_BUSY_WAIT_MS,
-          systemPrompt: textOnlySystemPrompt ?? dictationAgentPrompt(getSettings(), agentName),
-        });
-        this._notifyScreenContextSkipped();
-        return result;
-      }
-
       throw error;
     }
-  }
-
-  // Assistant-first banking: the command is answered in the agent window with
-  // the chat's tools and memory once transcription completes; nothing types
-  // at the cursor. The transcript flows back as the result text so history
-  // and previews stay truthful.
-  _bankAssistantDirective(transcript, config, selectedContext) {
-    if (!this.isProcessing) return;
-    this.pendingAssistantConversation = {
-      transcript,
-      // resolveReasoningRoute mirrors an attached screenContext into
-      // rawScreenContext (same object), so the raw carry is the single source
-      // to read — it also survives when this attach gate dropped the image
-      // (the assistant re-decides for its own request).
-      screenContext: config?.rawScreenContext ?? null,
-      ...(selectedContext ? { selectedContext } : {}),
-    };
   }
 
   // Consume the directives banked during reasoning so that exactly one
   // transcription result — batch or streaming — carries them.
   _takePendingResultExtras() {
     const extras = {
-      ...(this.pendingAssistantConversation
-        ? { assistantConversation: this.pendingAssistantConversation }
-        : {}),
       ...(this.pendingSelectionEdit ? { selectionEdit: this.pendingSelectionEdit } : {}),
       ...(this.pendingCleanupFailure ? { cleanupFailure: this.pendingCleanupFailure } : {}),
     };
-    this.pendingAssistantConversation = null;
     this.pendingSelectionEdit = null;
     this.pendingCleanupFailure = null;
     return extras;
   }
 
-  // Assistant-first commands make no LLM call here — the agent window resolves
-  // the Voice Assistant scope itself — so the org policy guard must run at bank time.
-  _bankPanelAgentCommand(text, _agentName, config, { selectedText } = {}) {
-    this.assertAgentAllowedByPolicy();
-    // Text selected in another app goes with the command as its selected
-    // context, the way the agent window carries one.
-    this._bankAssistantDirective(
-      text,
-      config,
-      selectedText === undefined
-        ? undefined
-        : { text: selectedText, sourceMessageId: "", source: "external" }
-    );
-    return text;
+  // A voice command that can't edit a selection in place. With nothing selected
+  // it is plain dictation; a selection it can't edit is left alone, since pasting
+  // the spoken words would replace it.
+  _voiceCommandWithoutEdit(text, { selectedText, messageKey } = {}) {
+    if (selectedText === undefined) return text;
+    const error = new Error("Voice edit only edits selected text");
+    error.code = "SELECTION_EDIT_NOT_AN_EDIT";
+    error.messageKey = messageKey || "hooks.audioRecording.selectionEditing.onlyEdits";
+    error.selectionEditFatal = true;
+    throw error;
   }
 
   async processAgentCommand(text, model, agentName, config, wasCancelled = neverCancelled) {
@@ -3800,11 +3707,12 @@ class AudioManager {
     if (!config?.selectionEditReachable) {
       // No in-place editor: the assistant never types, so only a readable
       // selection rides along; every other capture sends the plain command.
-      return this._bankPanelAgentCommand(text, agentName, config, {
+      return this._voiceCommandWithoutEdit(text, {
         selectedText:
           captureDisposition === "selection" && typeof capture?.text === "string"
             ? capture.text
             : undefined,
+        messageKey: "hooks.audioRecording.selectionEditing.unavailable",
       });
     }
 
@@ -3822,7 +3730,7 @@ class AudioManager {
     }
 
     if (captureDisposition === "standalone") {
-      return this._bankPanelAgentCommand(text, agentName, config);
+      return this._voiceCommandWithoutEdit(text);
     }
 
     if (capture?.status !== "selected") {
@@ -3934,11 +3842,9 @@ class AudioManager {
       throw error;
     }
 
-    // The editor judged the command a question about the selection: answer it
-    // in the agent window with the selection as context, leaving it untouched.
-    return this._bankPanelAgentCommand(text, agentName, config, {
-      selectedText: capture.text,
-    });
+    // The editor judged the command a question about the selection: there is
+    // no assistant to answer it, so the selection stays untouched.
+    return this._voiceCommandWithoutEdit(text, { selectedText: capture.text });
   }
 
   async isReasoningAvailable() {
@@ -4286,7 +4192,7 @@ class AudioManager {
     if (useReasoning) {
       let route;
       try {
-        const screenContext = this.voiceAgentRequested ? await this.consumeScreenContext() : null;
+        const screenContext = null;
         if (wasCancelled()) return normalizedText;
         route = resolveReasoningRoute(
           normalizedText,
@@ -4633,7 +4539,7 @@ class AudioManager {
     if (processedText) {
       const reasoningStart = performance.now();
       const agentName = getAgentName();
-      const screenContext = this.voiceAgentRequested ? await this.consumeScreenContext() : null;
+      const screenContext = null;
       throwIfRecordingCancelled(wasCancelled, rawText);
       const route = resolveReasoningRoute(
         processedText,
@@ -5638,7 +5544,7 @@ class AudioManager {
   async _completeActivationCapture(id, result) {
     if (!id) return;
     const words =
-      result?.success && !result.assistantConversation && !result.selectionEdit
+      result?.success && !result.selectionEdit
         ? countSpokenWords(result.rawText)
         : 0;
     try {
@@ -5649,13 +5555,12 @@ class AudioManager {
   }
 
   // The dashboard's first-200-words fact, by the activation capture's rule:
-  // the original words before cleanup, never an assistant command or a
-  // selection edit. Neither awaited nor allowed to throw, so it can't hold up
-  // or break the paste.
+  // the original words before cleanup, never a selection edit. Neither awaited
+  // nor allowed to throw, so it can't hold up or break the paste.
   _recordDictationCompleted(result) {
     try {
       const words =
-        result?.success && !result.assistantConversation && !result.selectionEdit
+        result?.success && !result.selectionEdit
           ? countSpokenWords(result.rawText)
           : 0;
       if (words === 0 || !result.clientTranscriptionId) return;
@@ -7208,9 +7113,7 @@ class AudioManager {
     this._activeTranscriptionAbortController?.abort();
     this._activeTranscriptionAbortController = null;
     this.pendingSelectionEdit = null;
-    this.pendingAssistantConversation = null;
     this.pendingCleanupFailure = null;
-    this.screenContextPromise = null;
     this.toneStylePromise = null;
     this.selectionCapturePromise = null;
   }
@@ -7792,7 +7695,7 @@ class AudioManager {
     if (finalText && !usedBatchFallback) {
       const reasoningStart = performance.now();
       const agentName = getAgentName();
-      const screenContext = this.voiceAgentRequested ? await this.consumeScreenContext() : null;
+      const screenContext = null;
       if (wasCancelled()) return keepFencedTranscript();
       const route = resolveReasoningRoute(
         finalText,
@@ -8134,7 +8037,6 @@ class AudioManager {
       const completion = {
         success: true,
         rawText: batchFallbackResult?.rawText ?? rawStreamingText,
-        assistantConversation: this.pendingAssistantConversation,
         selectionEdit: this.pendingSelectionEdit,
       };
       await this._completeActivationCapture(delivery.activationCapture, completion);

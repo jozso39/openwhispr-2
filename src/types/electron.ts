@@ -17,50 +17,10 @@ import type {
   ManagedEnterpriseRequestContext,
 } from "./enterpriseIdentity";
 import type {
-  CalendarAvailabilityRequest,
-  CalendarAvailabilityResult,
   CalendarEvent,
   LinkableCalendarEvent,
   MicrosoftCalendarAccount,
 } from "./calendar";
-import type {
-  ConnectorActionRecord,
-  ConnectorCancelConnectResult,
-  ConnectorCancelReason,
-  ConnectorCommitResult,
-  ConnectorConnectProgress,
-  ConnectorConnectResult,
-  ConnectorDirectResult,
-  ConnectorDisconnectResult,
-  ConnectorEdits,
-  ConnectorPrepareResult,
-  ConnectorQueryResult,
-  ConnectorStatus,
-  ContactMatch,
-  NoteAttendee,
-  NoteAttendeesRequest,
-} from "./connectors";
-import type {
-  CloudSkillEntry,
-  CloudSkillMeta,
-  SkillCloudExport,
-  SkillCommitResult,
-  SkillCreateInput,
-  SkillDetail,
-  SkillForModel,
-  SkillInvalidRequest,
-  SkillProposal,
-  SkillProposalCheck,
-  SkillRef,
-  SkillSaveResult,
-  SkillSummary,
-  SkillSyncRow,
-  SkillSyncUnavailable,
-  SkillUpdate,
-  SkillUploadItem,
-  SkillUploadPreview,
-  SkillWriteError,
-} from "./skills";
 import type {
   CloudSharedEntry,
   SharedDictionaryHideRecord,
@@ -1962,33 +1922,6 @@ declare global {
       ) => void;
       onPermissionGuideState?: (callback: (state: PermissionGuideState) => void) => () => void;
       onPermissionGuideAction?: (callback: (action: PermissionGuideAction) => void) => () => void;
-      agentWindowReady?: () => void;
-      /** Bounds for a layout, and keyboard focus for typing in it. */
-      agentWindowSetLayout?: (request: {
-        layout: AgentWindowLayout;
-        focus: boolean;
-        /** standalone only: the card's measured height. */
-        contentHeight?: number;
-        /** pill only: the wider pill that reads "Waiting for answer". */
-        wide?: boolean;
-      }) => Promise<boolean>;
-      agentWindowHide?: () => Promise<boolean>;
-      agentWindowSetDragging?: (dragging: boolean) => void;
-      /** A new request: its Slack posts go to the conversation the latest press was over. */
-      agentWindowRequestStarted?: () => void;
-      /** False refuses a recording while dictation is using the microphone. */
-      agentWindowSetVoiceState?: (state: AgentVoiceState, attempt: string) => Promise<boolean>;
-      openAgentWindow?: () => Promise<boolean>;
-      submitAgentCommand?: (command: AgentWindowCommand) => Promise<boolean>;
-      /** `external`: the press came from another app, whose selection may be captured. */
-      onAgentWindowHotkey?: (callback: (payload: { external: boolean }) => void) => () => void;
-      onAgentWindowOpen?: (
-        callback: (payload: { layout: AgentWindowLayout }) => void
-      ) => () => void;
-      onAgentWindowCommand?: (callback: (command: AgentWindowCommand) => void) => () => void;
-      onAgentWindowDismiss?: (callback: () => void) => () => void;
-      /** The dictation window's view of the agent's microphone: no dictation starts while it records. */
-      onAgentRecordingChanged?: (callback: (recording: boolean) => void) => () => void;
       /** A global Esc for the window that registered it, while it records. */
       registerCancelHotkey?: (key: string) => Promise<unknown>;
       unregisterCancelHotkey?: () => Promise<{ success: boolean }>;
@@ -2305,49 +2238,6 @@ declare global {
       onSnippetsUpdated?: (
         callback: (snippets: Array<{ trigger: string; replacement: string }>) => void
       ) => () => void;
-      skillsList?: () => Promise<{ skills: SkillSummary[] }>;
-      skillsGet?: (name: string) => Promise<SkillDetail | null>;
-      /** A text file inside the skill, or null for anything else. */
-      skillsReadFile?: (name: string, path: string) => Promise<{ text: string } | null>;
-      skillsSetEnabled?: (
-        name: string,
-        enabled: boolean
-      ) => Promise<{ ok: true } | SkillInvalidRequest>;
-      skillsUninstall?: (
-        name: string
-      ) => Promise<{ ok: true } | { ok: false; error: SkillWriteError } | SkillInvalidRequest>;
-      skillsReveal?: (name: string) => Promise<{ ok: boolean }>;
-      skillsPreviewUpload?: (
-        items: SkillUploadItem[]
-      ) => Promise<{ items: SkillUploadPreview[] } | SkillInvalidRequest>;
-      skillsCommitUpload?: (request: {
-        tokens: string[];
-        replace: string[];
-      }) => Promise<SkillCommitResult | SkillInvalidRequest>;
-      /** Frees previewed uploads that will not be installed. */
-      skillsDiscardUploads?: (tokens: string[]) => Promise<{ ok: true } | SkillInvalidRequest>;
-      skillsCreate?: (input: SkillCreateInput) => Promise<SkillSaveResult>;
-      skillsAddRecommended?: (
-        id: string,
-        copy: { title: string; description: string }
-      ) => Promise<SkillSaveResult>;
-      /** The built-in creator, or a skill that is on and valid; null for anything else. */
-      skillsReadForModel?: (
-        ref: SkillRef & { file?: string; withFiles?: boolean }
-      ) => Promise<SkillForModel | null>;
-      skillsCheckProposal?: (
-        request:
-          { kind: "create"; proposal: SkillProposal } | { kind: "update"; update: SkillUpdate }
-      ) => Promise<SkillProposalCheck | SkillInvalidRequest>;
-      skillsSaveProposal?: (proposal: SkillProposal) => Promise<SkillSaveResult>;
-      skillsApplyUpdate?: (update: SkillUpdate) => Promise<SkillSaveResult>;
-      skillsMarkUsed?: (name: string) => Promise<void>;
-      /** Puts back the copy a save or update kept, then forgets it. */
-      skillsUndo?: (
-        name: string,
-        versionId: string
-      ) => Promise<{ ok: true } | { ok: false; error: SkillWriteError } | SkillInvalidRequest>;
-      onSkillsChanged?: (callback: () => void) => () => void;
       agentSkillsStatus?: (options?: {
         refresh?: boolean;
       }) => Promise<AgentSkillsStatusResult | null>;
@@ -2443,14 +2333,6 @@ declare global {
         spaceId?: number | null,
         folderId?: number | null,
         spaceIds?: number[] | null
-      ) => Promise<NoteItem[]>;
-      // spaceIds: the spaces the assistant may read; an empty list reads nothing.
-      semanticSearchNotes: (
-        query: string,
-        limit?: number,
-        spaceId?: number | null,
-        folderId?: number | null,
-        spaceIds?: readonly number[] | null
       ) => Promise<NoteItem[]>;
       updateNoteCloudId: (id: number, cloudId: string) => Promise<NoteItem>;
       updateNoteShareState: (
@@ -3575,14 +3457,7 @@ declare global {
       openRecordingDevicesSettings?: () => Promise<{ success: boolean; error?: string }>;
       openAccessibilitySettings?: () => Promise<{ success: boolean; error?: string }>;
       openSystemAudioSettings?: () => Promise<{ success: boolean; error?: string }>;
-      openScreenRecordingSettings?: () => Promise<{ success: boolean; error?: string }>;
       openLoginItemsSettings?: () => Promise<{ success: boolean; error?: string }>;
-      checkScreenRecordingAccess?: () => Promise<ScreenRecordingAccessResult>;
-      requestScreenRecordingAccess?: () => Promise<ScreenRecordingAccessResult>;
-      captureScreenContext?: (options?: {
-        preuploadCloud?: boolean;
-      }) => Promise<ScreenContextImage | null>;
-      setScreenContextEnabled?: (enabled: boolean) => Promise<{ success: boolean }>;
       toggleMediaPlayback?: () => Promise<boolean>;
       pauseMediaPlayback?: (sessionId: string) => Promise<boolean>;
       resumeMediaPlayback?: (sessionId: string, restore: boolean) => Promise<boolean>;
@@ -4020,17 +3895,6 @@ declare global {
           updated_at: string;
         }>
       >;
-      claimAgentConversation?: (
-        id: number,
-        ownerId: string
-      ) => Promise<{
-        owned: boolean;
-        conversation: AgentConversationWithMessages | null;
-      }>;
-      releaseAgentConversation?: (id: number, ownerId: string) => Promise<void>;
-      onAgentConversationReleased?: (
-        callback: (event: { conversationId: number }) => void
-      ) => () => void;
       protectConversation?: (
         id: number,
         notes: ReadonlyArray<Pick<NoteItem, "id" | "space_id">>,
@@ -4075,11 +3939,6 @@ declare global {
         id: number,
         cloudId: string
       ) => Promise<{ success: boolean }>;
-      semanticSearchConversations?: (
-        query: string,
-        limit?: number,
-        spaceIds?: number[]
-      ) => Promise<ConversationPreview[]>;
 
       // Deepgram Streaming
       deepgramStreamingWarmup?: (options?: { sampleRate?: number; language?: string }) => Promise<{
@@ -4190,59 +4049,10 @@ declare global {
       onCortiError?: (callback: (error: string) => void) => () => void;
       onCortiSessionEnd?: (callback: (data: { text?: string }) => void) => () => void;
 
-      // Agent cloud streaming (event-based)
-      startAgentStream?: (
-        requestId: string,
-        messages: Array<{ role: string; content: string | Array<unknown> }>,
-        opts?: {
-          systemPrompt?: string;
-          tools?: Array<{ name: string; description: string; parameters: Record<string, unknown> }>;
-          screenContext?: { data: string; mediaType: string };
-        }
-      ) => void;
-      cancelAgentStream?: (requestId: string) => void;
-      onAgentStreamChunk?: (
-        callback: (payload: {
-          requestId: string;
-          chunk: {
-            type: "content" | "tool_call" | "done" | "error";
-            text?: string;
-            id?: string;
-            name?: string;
-            arguments?: string;
-            finishReason?: string;
-            message?: string;
-          };
-        }) => void
-      ) => () => void;
-      onAgentStreamError?: (
-        callback: (payload: PolicyFailureMetadata & { requestId: string; error: string }) => void
-      ) => () => void;
-      onAgentStreamEnd?: (callback: (payload: { requestId: string }) => void) => () => void;
 
-      productHelp: (
-        id: string,
-        input: { topic: string; page?: string }
-      ) => Promise<import("../services/help/productHelp").HelpResult>;
-      cancelProductHelp: (id: string) => void;
-      productHelpBasics: () => Promise<import("../services/help/productHelp").HelpBasics>;
 
       // Agent cloud tools
       agentOpenNote?: (noteId: number) => Promise<{ success: boolean; error?: string }>;
-      agentWebSearch?: (
-        query: string,
-        numResults?: number
-      ) => Promise<
-        {
-          success: boolean;
-          results?: Array<{
-            title: string;
-            url: string;
-            text: string;
-            publishedDate?: string;
-          }>;
-        } & PolicyFailureMetadata
-      >;
 
       // Google Calendar
       gcalStartOAuth?: (
@@ -4268,65 +4078,6 @@ declare global {
         windowMinutes?: number,
         options?: { includeAllDay?: boolean }
       ) => Promise<{ success: boolean; events: any[] }>;
-      connectorStatus?: () => Promise<ConnectorStatus[]>;
-      connectorPrepare?: (
-        connectorId: string,
-        action: string,
-        args: Record<string, unknown>
-      ) => Promise<ConnectorPrepareResult>;
-      /** Reads provider data for the model (an issue search); never writes. */
-      connectorQuery?: (
-        connectorId: string,
-        action: string,
-        args: Record<string, unknown>
-      ) => Promise<ConnectorQueryResult>;
-      connectorCommit?: (actionId: string, edits: ConnectorEdits) => Promise<ConnectorCommitResult>;
-      /** Cancels a pending approval, or a direct run (by its runId) still waiting on policy. */
-      connectorCancel?: (
-        actionId: string,
-        reason: ConnectorCancelReason
-      ) => Promise<{ cancelled: boolean }>;
-      connectorRunDirect?: (
-        connectorId: string,
-        action: string,
-        args: Record<string, unknown>,
-        runId?: string
-      ) => Promise<ConnectorDirectResult>;
-      connectorRecentActions?: (
-        connectorId: string,
-        limit?: number
-      ) => Promise<ConnectorActionRecord[]>;
-      connectorFindContacts?: (
-        query: string
-      ) => Promise<{ contacts: ContactMatch[]; hasMore?: boolean; unavailableReason?: string }>;
-      /**
-       * A note's participants, plus its calendar event's organizer, minus the
-       * user and rooms (main applies find_contact's exclusions).
-       */
-      connectorNoteAttendees?: (
-        request: NoteAttendeesRequest
-      ) => Promise<{ attendees: NoteAttendee[]; unavailableReason?: string }>;
-      /** `loginDomain`: Salesforce's sandbox or My Domain sign-in host, when not the default. */
-      connectorConnect?: (
-        connectorId: string,
-        options?: { loginDomain?: string }
-      ) => Promise<ConnectorConnectResult>;
-      /**
-       * Stops this connector's connect in progress, whichever account started it
-       * (including one still waiting on policy); the connect ends as oauth_cancelled.
-       */
-      connectorCancelConnect?: (connectorId: string) => Promise<ConnectorCancelConnectResult>;
-      connectorDisconnect?: (connectorId: string) => Promise<ConnectorDisconnectResult>;
-      onConnectorStatusChanged?: (callback: (statuses: ConnectorStatus[]) => void) => () => void;
-      onConnectorConnectProgress?: (
-        callback: (progress: ConnectorConnectProgress) => void
-      ) => () => void;
-      calendarGetAvailability?: (
-        request: CalendarAvailabilityRequest
-      ) => Promise<
-        | { success: true; availability: CalendarAvailabilityResult }
-        | { success: false; error: string }
-      >;
       gcalGetEvent?: (eventId: string) => Promise<{
         success: boolean;
         event: CalendarEvent | null;
@@ -5264,31 +5015,6 @@ declare global {
       ) => Promise<{ success: boolean } | StaleSyncWrite>;
       broadcastSnippetsUpdated?: () => Promise<{ success: boolean }>;
 
-      getPendingSkills?: () => Promise<SkillSyncRow[]>;
-      getPendingSkillDeletes?: () => Promise<SkillSyncRow[]>;
-      exportSkillForCloud?: (name: string) => Promise<SkillCloudExport>;
-      getSkillForCloudMerge?: (
-        cloudEntry: CloudSkillMeta
-      ) => Promise<SkillSyncRow | null | SkillSyncUnavailable>;
-      /** False when the entry was skipped for good; a failed write answers why. */
-      applySkillFromCloud?: (
-        cloudEntry: CloudSkillEntry,
-        expectedLocal: SkillSyncRow | null
-      ) => Promise<boolean | { ok: false; error: SkillWriteError }>;
-      markSkillSynced?: (
-        name: string,
-        cloudId: string,
-        serverUpdatedAt: string | undefined,
-        expectedHash: string,
-        expectedEnabled: boolean
-      ) => Promise<{ success: boolean; changes: number } | null>;
-      hardDeleteSkill?: (name: string) => Promise<{ success: boolean } | null>;
-      queueSkillCloudDelete?: (
-        name: string,
-        cloudId: string
-      ) => Promise<{ success: boolean } | null>;
-      clearSkillCloudId?: (name: string) => Promise<{ success: boolean } | null>;
-      broadcastSkillsUpdated?: () => Promise<void>;
     };
 
     api?: {
