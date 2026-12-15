@@ -42,9 +42,6 @@ export function buildReasoningScopePatches(settings, mode) {
   return {
     dictationCleanup,
     noteFormatting: { mode, ...routing },
-    dictationAgent: { mode, ...routing },
-    chatIntelligence: { mode, ...routing },
-    dictationTranslation: { mode, ...routing },
   };
 }
 

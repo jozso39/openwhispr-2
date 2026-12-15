@@ -7306,7 +7306,7 @@ class AudioManager {
         "Streaming total processing",
         {
           totalProcessingMs: Math.round(tBeforePaste - t0),
-          hasReasoning: stSettings.useCleanupModel || stSettings.useDictationAgent,
+          hasReasoning: stSettings.useCleanupModel,
         },
         "streaming"
       );

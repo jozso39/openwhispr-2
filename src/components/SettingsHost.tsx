@@ -4,8 +4,6 @@ import {
   createSettingsNavigationStore,
   type SettingsNavigationStore,
 } from "../stores/settingsNavigationStore";
-import { usePolicyStore } from "../stores/policyStore";
-import { isAgentAllowed } from "../stores/policyRules";
 import { DialogDismissalsContext } from "./ui/useDismissGuard";
 import { getCachedPlatform } from "../utils/platform";
 import { UPGRADE_PROMPT_TARGET } from "../helpers/settingsTargets.js";
@@ -25,26 +23,18 @@ export function SettingsHost({
   const [dialogDismissals] = useState(() => new Set<() => void>());
   // React retains the instance; all navigation values/actions live in Zustand.
   const [navigation] = useState(() =>
-    createSettingsNavigationStore(
-      initialSection,
-      () => isAgentAllowed(usePolicyStore.getState()),
-      () => {
-        for (const dismiss of [...dialogDismissals]) dismiss();
-      }
-    )
+    createSettingsNavigationStore(initialSection, () => {
+      for (const dismiss of [...dialogDismissals]) dismiss();
+    })
   );
   const showSettings = useStore(navigation, (state) => state.section !== null);
   const openSettings = useStore(navigation, (state) => state.openSettings);
   const setSettingsOpen = useStore(navigation, (state) => state.setSettingsOpen);
 
   useEffect(() => {
-    const reconcile = navigation.getState().reconcilePolicy;
-    const unsubscribe = usePolicyStore.subscribe(reconcile);
-    reconcile();
     // Initial preferences were read during pure construction. Writes belong
     // after commit; subsequent navigation actions persist their own changes.
     navigation.getState().persistCurrentTab();
-    return unsubscribe;
   }, [navigation]);
 
   // The store/action identity is stable. Host-only open/close updates must not

@@ -37,8 +37,8 @@ export interface SettingsNavInput {
 // The old AI Models sidebar had four items (transcription, meetings,
 // intelligence, agentMode) — they now collapse into two: speechToText + llms.
 // Legacy deep-links land on the matching sub-tab via LEGACY_SUB_TAB.
-// "dictationAgent" (the Home GPU banner) and "noteFormatting" (a note action's
-// error toast) are live deep-links, not legacy aliases. "workspace" was the
+// "noteFormatting" (a note action's error toast) is a live deep-link, not a
+// legacy alias; the Voice Assistant links that remain open Cleanup. "workspace" was the
 // single workspace page before it split into General, People and Developer.
 export const SECTION_ALIASES: Record<string, SettingsSectionType> = {
   aiModels: "llms",
@@ -65,12 +65,12 @@ export const LEGACY_SUB_TAB: Record<string, string> = {
   transcription: "dictation",
   uploadTranscription: "upload",
   noteRecording: "noteRecording",
-  dictationAgent: "dictationAgent",
+  dictationAgent: "dictationCleanup",
   meetings: "noteFormatting",
   noteFormatting: "noteFormatting",
   intelligence: "dictationCleanup",
-  agentMode: "dictationAgent",
-  agentConfig: "dictationAgent",
+  agentMode: "dictationCleanup",
+  agentConfig: "dictationCleanup",
   aiModels: "dictationCleanup",
   prompts: "dictationCleanup",
 };

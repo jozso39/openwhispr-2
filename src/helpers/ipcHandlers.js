@@ -3009,7 +3009,6 @@ class IPCHandlers {
       this.windowManager.permissionGuide.startDrag(event, target)
     );
 
-
     // WindowManager owns every teardown path for a demo (id-matched end,
     // onboarding-set-active(false), control panel closed); without this hook a
     // renderer crash mid-demo would leave the session set and broadcast every
@@ -3582,16 +3581,13 @@ class IPCHandlers {
     // in the dictation renderer. Only confirmed renderer state may change the
     // main-process recording gate. Preparing reserves it before the renderer
     // opens the mic; an older attempt cannot release a newer reservation.
-    ipcMain.handle(
-      "dictation-lifecycle-state-changed",
-      (event, state, attempt) => {
-        const dictationWindow = this.windowManager.mainWindow;
-        if (!isFromWindow(event, dictationWindow) || typeof attempt !== "string" || !attempt) {
-          return false;
-        }
-        return this.windowManager.setDictationLifecycleState(state, attempt);
+    ipcMain.handle("dictation-lifecycle-state-changed", (event, state, attempt) => {
+      const dictationWindow = this.windowManager.mainWindow;
+      if (!isFromWindow(event, dictationWindow) || typeof attempt !== "string" || !attempt) {
+        return false;
       }
-    );
+      return this.windowManager.setDictationLifecycleState(state, attempt);
+    });
 
     // Dictionary handlers
     ipcMain.on("auto-learn-changed", (_event, enabled) => {
@@ -8595,13 +8591,6 @@ class IPCHandlers {
           clearVars.push("CLEANUP_PROVIDER", "LOCAL_CLEANUP_MODEL");
         }
 
-        if (localServer.dictationAgent) {
-          setVars.DICTATION_AGENT_PROVIDER = "local";
-          setVars.LOCAL_DICTATION_AGENT_MODEL = localServer.dictationAgent;
-        } else {
-          clearVars.push("DICTATION_AGENT_PROVIDER", "LOCAL_DICTATION_AGENT_MODEL");
-        }
-
         // Stop the shared llama-server only when no scope still needs the model
         // it holds, so the active scopes keep their server when another leaves.
         if (shouldStopLocalServer(localServer, modelManager.currentServerModelId)) {
@@ -9081,12 +9070,6 @@ class IPCHandlers {
       }
       return result;
     });
-
-
-
-
-
-
 
     ipcMain.handle("open-calendar-privacy-settings", () => openSystemSettings("calendars"));
 
@@ -17542,8 +17525,6 @@ class IPCHandlers {
       this._cloudReasonRequests.cancelSender(event.sender.id);
     });
 
-
-
     ipcMain.handle("agent-open-note", async (_event, noteId) => {
       try {
         const note = this.databaseManager.getNote(noteId);
@@ -17557,7 +17538,6 @@ class IPCHandlers {
         return { success: false, error: error.message };
       }
     });
-
 
     ipcMain.handle(
       "cloud-streaming-usage",

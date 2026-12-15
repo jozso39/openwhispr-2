@@ -138,10 +138,7 @@ class ReasoningService extends BaseReasoningService {
       provider: managed.provider as P,
       config: {
         ...config,
-        inferenceScope:
-          inferenceScope === "dictationAgentVision" && managed.provider === "anthropic"
-            ? "dictationAgent"
-            : inferenceScope,
+        inferenceScope,
         provider: managed.provider,
         lanUrl: undefined,
         baseUrl: undefined,

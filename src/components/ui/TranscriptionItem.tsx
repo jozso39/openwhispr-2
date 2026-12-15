@@ -158,11 +158,7 @@ export default function TranscriptionItem({
         ? describeProviderError(asCloudNetworkError(new Error(item.error_message)), t).description
         : item.error_message;
 
-  const retryLabel = t(
-    item.route_kind === "translation"
-      ? "controlPanel.history.retryTranslationMode"
-      : "controlPanel.history.retryTranscription"
-  );
+  const retryLabel = t("controlPanel.history.retryTranscription");
 
   // Copy stays visible as the one-tap action; everything else lives in the menu.
   const candidateActions: (MenuAction | false)[] = [
@@ -212,9 +208,7 @@ export default function TranscriptionItem({
           ? "bg-red-solid/5"
           : isDiscarded
             ? "bg-surface-secondary/20 opacity-80"
-            : "hover:bg-surface-secondary/20",
-        // Translation rows get a 2px primary accent; ps-[14px] keeps text aligned with the other rows.
-        item.route_kind === "translation" && "border-s-2 border-s-brand-solid/70 ps-[14px]"
+            : "hover:bg-surface-secondary/20"
       )}
     >
       <div className="flex items-center justify-between gap-3">
@@ -296,7 +290,7 @@ export default function TranscriptionItem({
               {isConfigError && hasKeptText && (
                 <p className="mt-1 text-xs text-secondary">
                   <button
-                    onClick={() => onOpenSettings?.("dictationAgent")}
+                    onClick={() => onOpenSettings?.("intelligence")}
                     className="cursor-pointer text-brand-solid hover:underline"
                   >
                     {t("controlPanel.history.failedCtaAiSettings")}

@@ -21,7 +21,6 @@ export interface ResolvePromptOptions {
   language?: string;
   cleanupScript?: ChineseScriptTarget;
   customDictionary?: string[];
-  targetLanguageLabel?: string;
   /** Request-local template; an empty string selects the shipped default. */
   promptTemplate?: string;
 }
@@ -97,13 +96,6 @@ export function wrapCleanupTranscript(text: string): string {
   return `<transcript>\n${text}\n</transcript>\n\nOutput only the cleaned transcript.`;
 }
 
-// Appended to the dictation-agent prompt only when a screenshot is attached.
-export function appendScreenContextSuffix(prompt: string, uiLanguage?: string): string {
-  // The assistant prompts it joins stay on the UI language's set.
-  const { promptLocale } = resolvePromptLanguage({ language: null, uiLanguage });
-  return prompt + promptText("screenContextSuffix", promptLocale);
-}
-
 // Auto-detect with a Chinese script preference: the script for Chinese passages
 // only, never a single output language, so mixed speech isn't translated. English
 // in every locale. A verbatim copy of openwhispr-api's cleanupScriptInstruction
@@ -148,19 +140,14 @@ function applySubstitutions(
   promptLocale: PromptLocale
 ): string {
   const name = opts.agentName?.trim() || "Assistant";
-  let prompt = template.replace(/\{\{agentName\}\}/g, name);
-
-  if (opts.targetLanguageLabel) {
-    prompt = prompt.replace(/\{\{targetLanguage\}\}/g, opts.targetLanguageLabel);
-  }
-
+  const prompt = template.replace(/\{\{agentName\}\}/g, name);
   return appendLanguageAndDictionary(prompt, opts, promptLocale);
 }
 
 // The language line, then the dictionary lines, as every resolved prompt gets
 // them. Tuned cleanup models get the same lines after their own base line.
 // `promptLocale` is the set the dictionary line is worded in; left out, the
-// language the caller names picks it (translation names none: the UI's set).
+// language the caller names picks it.
 export function appendLanguageAndDictionary(
   prompt: string,
   opts: Pick<

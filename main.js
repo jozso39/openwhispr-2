@@ -1829,8 +1829,6 @@ async function startApp() {
   const prewarmModel = resolvePrewarmModel({
     cleanupProvider,
     cleanupModel: cleanupLocalModel,
-    dictationAgentProvider: process.env.DICTATION_AGENT_PROVIDER,
-    dictationAgentModel: process.env.LOCAL_DICTATION_AGENT_MODEL,
   });
   if (prewarmModel) {
     const modelManager = require("./src/helpers/modelManagerBridge").default;

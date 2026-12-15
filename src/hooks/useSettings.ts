@@ -62,7 +62,6 @@ export interface TranscriptionSettings {
 export interface CleanupSettings {
   autoGenerateNoteTitle: boolean;
   useCleanupModel: boolean;
-  useDictationAgent: boolean;
   cleanupModel: string;
   cleanupProvider: string;
   cleanupCloudBaseUrl?: string;
@@ -129,16 +128,6 @@ export interface PrivacySettings {
 
 export interface ThemeSettings {
   theme: "light" | "dark" | "auto";
-}
-
-export interface ChatAgentSettings {
-  chatAgentModel: string;
-  chatAgentProvider: string;
-  chatAgentCloudMode: string;
-  chatAgentMode: InferenceMode;
-  chatAgentCloudBaseUrl: string;
-  chatAgentRemoteUrl: string;
-  chatAgentCustomApiKey: string;
 }
 
 interface AutoLearnCorrectionsValue {
@@ -256,12 +245,8 @@ function useSettingsLifecycle(): AutoLearnCorrectionsValue {
     ) {
       return undefined;
     }
-    const sourceLanguage =
-      state.useDictationTranslation && state.translationTargetLanguage?.trim()
-        ? state.translationSourceLanguage
-        : state.preferredLanguage;
     const { language, cleanupScript } = getCleanupLanguageContext(
-      sourceLanguage,
+      state.preferredLanguage,
       state.chineseScriptPreference
     );
     const dictionaryWords = getLlmDictionaryWords(state, { includeTriggers: true });

@@ -16,11 +16,7 @@ import type {
   ManagedEnterpriseConfig,
   ManagedEnterpriseRequestContext,
 } from "./enterpriseIdentity";
-import type {
-  CalendarEvent,
-  LinkableCalendarEvent,
-  MicrosoftCalendarAccount,
-} from "./calendar";
+import type { CalendarEvent, LinkableCalendarEvent, MicrosoftCalendarAccount } from "./calendar";
 import type {
   CloudSharedEntry,
   SharedDictionaryHideRecord,
@@ -98,16 +94,8 @@ export interface LocalServerPrefs {
   useCleanupModel: boolean;
   cleanupMode: InferenceMode;
   cleanupModel: string;
-  useDictationAgent: boolean;
-  dictationAgentMode: InferenceMode;
-  dictationAgentModel: string;
   noteFormattingMode: InferenceMode;
   noteFormattingModel: string;
-  chatAgentMode: InferenceMode;
-  chatAgentModel: string;
-  useDictationTranslation: boolean;
-  translationMode: InferenceMode;
-  translationModel: string;
 }
 
 export type SelfHostedType = "openai-compatible" | "lan";
@@ -4021,8 +4009,6 @@ declare global {
       onCortiError?: (callback: (error: string) => void) => () => void;
       onCortiSessionEnd?: (callback: (data: { text?: string }) => void) => () => void;
 
-
-
       // Agent cloud tools
       agentOpenNote?: (noteId: number) => Promise<{ success: boolean; error?: string }>;
 
@@ -4986,7 +4972,6 @@ declare global {
         expectedAuthGeneration: number
       ) => Promise<{ success: boolean } | StaleSyncWrite>;
       broadcastSnippetsUpdated?: () => Promise<{ success: boolean }>;
-
     };
 
     api?: {

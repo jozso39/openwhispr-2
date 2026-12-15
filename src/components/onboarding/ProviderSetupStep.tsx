@@ -304,7 +304,7 @@ export function ByokProviderStep({
   const credentialFor = (selfHostedMode: boolean, providerId: string, baseUrl: string) => {
     if (!selfHostedMode) return providerCredential(providerId, store).value;
     if (!isSameEndpoint(baseUrl, seed.keyedBaseUrl)) return "";
-    return assistant ? store.chatAgentCustomApiKey : store.customTranscriptionApiKey;
+    return assistant ? store.cleanupCustomApiKey : store.customTranscriptionApiKey;
   };
   const [selfHosted, setSelfHosted] = useState(seed.selfHosted);
   const [selectedProvider, setSelectedProvider] = useState(seed.provider);
@@ -368,7 +368,7 @@ export function ByokProviderStep({
   const strandedKey =
     selfHosted && !savedKey
       ? assistant
-        ? store.chatAgentCustomApiKey
+        ? store.cleanupCustomApiKey
         : store.customTranscriptionApiKey
       : "";
   const savedCortiClientId = selectedProvider === "corti" ? store.cortiClientId : "";
@@ -475,11 +475,11 @@ export function ByokProviderStep({
     if (selfHosted) {
       const committedBaseUrl = withHttpsScheme(draftBaseUrl);
       if (assistant) {
-        store.setChatAgentRemoteUrl(committedBaseUrl);
-        store.setChatAgentCustomApiKey(draftApiKey);
-        store.setChatAgentModel(draftCustomModel);
-        store.setChatAgentMode("self-hosted");
-        store.setChatAgentProvider("custom");
+        store.setCleanupRemoteUrl(committedBaseUrl);
+        store.setCleanupCustomApiKey(draftApiKey);
+        store.setCleanupModel(draftCustomModel);
+        store.setCleanupMode("self-hosted");
+        store.setCleanupProvider("custom");
       } else if (draftApiKey.trim()) {
         store.setCloudTranscriptionBaseUrl(committedBaseUrl);
         store.setCustomTranscriptionApiKey(draftApiKey);
@@ -496,9 +496,9 @@ export function ByokProviderStep({
       }
     } else if (assistant) {
       knownCredential.set(draftApiKey);
-      store.setChatAgentMode("providers");
-      store.switchReasoningProvider("chatIntelligence", selectedProvider, selectedModel);
-      store.setChatAgentModel(selectedModel);
+      store.setCleanupMode("providers");
+      store.switchReasoningProvider("dictationCleanup", selectedProvider, selectedModel);
+      store.setCleanupModel(selectedModel);
     } else if (isCortiTranscription) {
       store.setCortiClientId(draftCortiClientId);
       store.setCortiClientSecret(draftCortiClientSecret);

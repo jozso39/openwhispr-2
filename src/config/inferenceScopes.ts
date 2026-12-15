@@ -53,40 +53,6 @@ export const INFERENCE_SCOPES = {
       reasoningEffort: "cleanupReasoningEffort",
     },
   },
-  dictationAgent: {
-    cloudPurpose: "assistant",
-    storeKeys: {
-      mode: "dictationAgentMode",
-      provider: "dictationAgentProvider",
-      model: "dictationAgentModel",
-      cloudMode: "dictationAgentCloudMode",
-      cloudBaseUrl: "dictationAgentCloudBaseUrl",
-      remoteUrl: "dictationAgentRemoteUrl",
-      customApiKey: "dictationAgentCustomApiKey",
-      disableThinking: "dictationAgentDisableThinking",
-      reasoningEffort: "dictationAgentReasoningEffort",
-    },
-    modelNeeds: ["tools"],
-  },
-  // Optional override used only when a voice-agent request carries a screen
-  // context screenshot. Unset fields resolve to the dictationAgent scope, and
-  // the UI offers only cloud/BYOK modes, so remoteUrl is deliberately absent.
-  dictationAgentVision: {
-    cloudPurpose: "assistant",
-    storeKeys: {
-      mode: "dictationAgentVisionMode",
-      provider: "dictationAgentVisionProvider",
-      model: "dictationAgentVisionModel",
-      cloudMode: "dictationAgentVisionCloudMode",
-      cloudBaseUrl: "dictationAgentVisionCloudBaseUrl",
-      customApiKey: "dictationAgentVisionCustomApiKey",
-      disableThinking: "dictationAgentVisionDisableThinking",
-      reasoningEffort: "dictationAgentVisionReasoningEffort",
-    },
-    fallbackScope: "dictationAgent",
-    optional: true,
-    modelNeeds: ["tools", "image"],
-  },
   noteFormatting: {
     cloudPurpose: "noteFormatting",
     storeKeys: {
@@ -101,38 +67,6 @@ export const INFERENCE_SCOPES = {
       reasoningEffort: "noteFormattingReasoningEffort",
     },
     fallbackScope: "dictationCleanup",
-  },
-  // Runs typed chat conversations (Control Panel, note and container chat).
-  // The agent window's requests, like selection edits, run on
-  // dictationAgent(Vision) — see resolveChatStreamingInference.
-  chatIntelligence: {
-    cloudPurpose: "assistant",
-    storeKeys: {
-      mode: "chatAgentMode",
-      provider: "chatAgentProvider",
-      model: "chatAgentModel",
-      cloudMode: "chatAgentCloudMode",
-      cloudBaseUrl: "chatAgentCloudBaseUrl",
-      remoteUrl: "chatAgentRemoteUrl",
-      customApiKey: "chatAgentCustomApiKey",
-      disableThinking: "chatAgentDisableThinking",
-      reasoningEffort: "chatAgentReasoningEffort",
-    },
-    modelNeeds: ["tools"],
-  },
-  dictationTranslation: {
-    cloudPurpose: "translation",
-    storeKeys: {
-      mode: "translationMode",
-      provider: "translationProvider",
-      model: "translationModel",
-      cloudMode: "translationCloudMode",
-      cloudBaseUrl: "translationCloudBaseUrl",
-      remoteUrl: "translationRemoteUrl",
-      customApiKey: "translationCustomApiKey",
-      disableThinking: "translationDisableThinking",
-      reasoningEffort: "translationReasoningEffort",
-    },
   },
 } as const satisfies Record<string, InferenceScopeDefinition>;
 

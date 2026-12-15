@@ -29,10 +29,7 @@ import {
 } from "./pendingLocalModels";
 
 const DICTATION_CLEANUP_SCOPES: InferenceScope[] = ["dictationCleanup"];
-const GENERAL_CLEANUP_SCOPES: InferenceScope[] = ["noteFormatting", "dictationTranslation"];
-// dictationAgentVision stays untouched: it is inactive until the user picks its
-// own model, and inherits dictationAgent meanwhile.
-const ASSISTANT_SCOPES: InferenceScope[] = ["dictationAgent", "chatIntelligence"];
+const GENERAL_CLEANUP_SCOPES: InferenceScope[] = ["noteFormatting"];
 
 function cleanupRowScopes(modelId: string | undefined): InferenceScope[] {
   return isTunedCleanupOnlyModel(modelId)
@@ -40,10 +37,11 @@ function cleanupRowScopes(modelId: string | undefined): InferenceScope[] {
     : [...DICTATION_CLEANUP_SCOPES, ...GENERAL_CLEANUP_SCOPES];
 }
 
+// The "assistant" row (shown as Notes) carries the general model that writes AI
+// summaries, which a cleanup-only model can't. With a general cleanup model the
+// cleanup row covers notes already, and this row writes nothing.
 function assistantRowScopes(cleanupModelId: string | undefined): InferenceScope[] {
-  return isTunedCleanupOnlyModel(cleanupModelId)
-    ? [...ASSISTANT_SCOPES, ...GENERAL_CLEANUP_SCOPES]
-    : ASSISTANT_SCOPES;
+  return isTunedCleanupOnlyModel(cleanupModelId) ? GENERAL_CLEANUP_SCOPES : [];
 }
 
 function isOn(row: LocalSetupRow | undefined, switchedOn: boolean): row is LocalSetupRow {
@@ -102,18 +100,11 @@ export function applyLocalSetupSettings(plan: LocalSetupPlan, switches: LocalSet
   } else {
     writeScopes(cleanupScopes, null);
     s.setUseCleanupModel(false);
-    s.setUseDictationTranslation(false);
   }
 
   const assistant = row("assistant");
   const assistantScopes = assistantRowScopes(cleanup?.modelId ?? "openwhispr-text-edit-");
-  if (isOn(assistant, switches.assistant)) {
-    writeScopes(assistantScopes, assistant.modelId);
-    s.setUseDictationAgent(true);
-  } else {
-    writeScopes(assistantScopes, null);
-    s.setUseDictationAgent(false);
-  }
+  writeScopes(assistantScopes, isOn(assistant, switches.assistant) ? assistant.modelId : null);
 }
 
 type OptionalRowId = Exclude<LocalSetupRowId, "dictation">;
@@ -155,11 +146,7 @@ function pendingScopesForRow(id: OptionalRowId, modelId?: string): InferenceScop
  */
 export function pendingLocalSetupRowWanted(id: OptionalRowId): boolean {
   const state = useSettingsStore.getState();
-  const wantedScopes =
-    id === "cleanup"
-      ? cleanupRowScopes(readPendingLocalModels().cleanup?.modelId)
-      : ASSISTANT_SCOPES;
-  return wantedScopes.some((scope) => {
+  return pendingScopesForRow(id).some((scope) => {
     const config = selectResolvedLLMConfig(state, scope);
     return config.mode === "local" && !config.model;
   });
@@ -182,6 +169,5 @@ export function activatePendingLocalSetupModel(modelId: string): void {
     writeScopes(untouched, modelId);
     if (!untouched.includes(scopes[0])) continue;
     if (id === "cleanup") state.setUseCleanupModel(true);
-    else state.setUseDictationAgent(true);
   }
 }

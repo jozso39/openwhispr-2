@@ -98,7 +98,6 @@ import type {
   ApiKeySettings,
   PrivacySettings,
   ThemeSettings,
-  ChatAgentSettings,
 } from "../hooks/useSettings";
 import {
   getDictionaryHintTiers,
@@ -592,11 +591,7 @@ const BOOLEAN_SETTINGS = new Set([
   "autoGenerateNoteTitle",
   "useCleanupModel",
   "toneStyleEnabled",
-  "useDictationAgent",
   "keepLocalModelLoaded",
-  "useDictationAgentVisionModel",
-  "useDictationTranslation",
-  "translationDisableThinking",
   "preferBuiltInMic",
   "cloudBackupEnabled",
   "insightsSyncEnabled",
@@ -621,10 +616,7 @@ const BOOLEAN_SETTINGS = new Set([
   "noteFilesEnabled",
   "showTranscriptionPreview",
   "cleanupDisableThinking",
-  "dictationAgentDisableThinking",
-  "dictationAgentVisionDisableThinking",
   "noteFormattingDisableThinking",
-  "chatAgentDisableThinking",
   "notificationsEnabled",
   "notifyMeetingDetection",
   "notifyCalendarReminders",
@@ -639,7 +631,6 @@ const ARRAY_SETTINGS = new Set([
   "snippets",
   "onboardingUseCases",
   "spokenLanguages",
-  "translationTargets",
 ]);
 
 const NUMERIC_SETTINGS = new Set([
@@ -960,19 +951,10 @@ function migrateCustomPrompts() {
         if (!localStorage.getItem("customPrompt.cleanup")) {
           localStorage.setItem("customPrompt.cleanup", parsed);
         }
-        if (!localStorage.getItem("customPrompt.dictationAgent")) {
-          localStorage.setItem("customPrompt.dictationAgent", parsed);
-        }
       }
     } catch {}
     localStorage.removeItem("customUnifiedPrompt");
   }
-
-  const legacyChat = localStorage.getItem("agentSystemPrompt");
-  if (legacyChat && legacyChat.length > 0 && !localStorage.getItem("customPrompt.chatAgent")) {
-    localStorage.setItem("customPrompt.chatAgent", legacyChat);
-  }
-  if (legacyChat !== null) localStorage.removeItem("agentSystemPrompt");
 
   localStorage.setItem("_promptsMigrated", "1");
 }
@@ -1022,11 +1004,6 @@ const LLM_SCOPE_KEY_PAIRS: ReadonlyArray<[string, string]> = [
   ["meetingCloudReasoningMode", "noteFormattingCloudMode"],
   ["meetingCloudReasoningBaseUrl", "noteFormattingCloudBaseUrl"],
   ["meetingRemoteReasoningUrl", "noteFormattingRemoteUrl"],
-  ["agentInferenceMode", "chatAgentMode"],
-  ["agentProvider", "chatAgentProvider"],
-  ["agentModel", "chatAgentModel"],
-  ["cloudAgentMode", "chatAgentCloudMode"],
-  ["remoteAgentUrl", "chatAgentRemoteUrl"],
 ];
 
 function migrateLLMScopeKeys() {
@@ -1050,45 +1027,6 @@ migrateLLMScopeKeys();
 // After the last migration that writes a mode, so a new install keeps none of the
 // OpenWhispr Cloud modes they derive from an empty profile.
 if (startsLocalFirst) applyLocalFirstDefaults(localStorage);
-
-// The Voice Assistant scope shipped unseeded — empty provider and model, mode
-// defaulting to cloud — while the assistant panel answered on the Chat scope.
-// The assistant now answers on the Voice Assistant scope, so a profile that never
-// configured it (no onboarding fan-out or Settings edit wrote its mode,
-// provider or model) copies the Chat scope over once; otherwise a signed-in
-// profile whose Chat runs local or BYOK would have its spoken commands move to
-// the cloud default silently. The scope's custom key is a secret, so
-// initializeSettings copies it once the secure store has loaded.
-const SEEDED_SCOPE_FIELDS = [
-  "mode",
-  "provider",
-  "model",
-  "cloudMode",
-  "cloudBaseUrl",
-  "remoteUrl",
-] as const;
-
-function seedDictationAgentScopeFromChat() {
-  if (!isBrowser) return;
-  if (localStorage.getItem("_dictationAgentSeeded") !== null) return;
-
-  const chat = INFERENCE_SCOPES.chatIntelligence.storeKeys;
-  const agent = INFERENCE_SCOPES.dictationAgent.storeKeys;
-  const configured = [agent.mode, agent.provider, agent.model].some(
-    (key) => localStorage.getItem(key) !== null
-  );
-  if (configured) {
-    localStorage.setItem("_dictationAgentSeeded", "1");
-    return;
-  }
-  for (const field of SEEDED_SCOPE_FIELDS) {
-    const value = localStorage.getItem(chat[field] as string);
-    if (value !== null) localStorage.setItem(agent[field] as string, value);
-  }
-  localStorage.setItem("_dictationAgentSeeded", "key-pending");
-}
-
-seedDictationAgentScopeFromChat();
 
 // Builds before 1.10.0 ran migrateMeetingFollowFlags() before
 // migrateProviderSettings() had created `transcriptionMode` / `reasoningMode`,
@@ -1242,8 +1180,7 @@ export interface SettingsState
     MicrophoneSettings,
     ApiKeySettings,
     PrivacySettings,
-    ThemeSettings,
-    ChatAgentSettings {
+    ThemeSettings {
   agentName: string;
   /** Derived only: preserve a denied blank instead of inheriting a different saved model. */
   policyBlockedLocalScopes?: readonly (TranscriptionPolicyContext | InferenceScope)[];
@@ -1338,71 +1275,21 @@ export interface SettingsState
   noteFormattingRemoteUrl: string;
   noteFormattingCustomApiKey: string;
 
-  translationMode: InferenceMode;
-  translationProvider: string;
-  translationModel: string;
-  translationCloudMode: string;
-  translationCloudBaseUrl: string;
-  translationRemoteUrl: string;
-  translationCustomApiKey: string;
-  translationDisableThinking: boolean;
-  translationReasoningEffort: string;
-  useDictationTranslation: boolean;
-  translationSourceLanguage: string;
-  translationTargetLanguage: string;
-  translationTargets: string[];
-
-  dictationAgentMode: InferenceMode;
-  dictationAgentProvider: string;
-  dictationAgentModel: string;
-  dictationAgentCloudMode: string;
-  dictationAgentCloudBaseUrl: string;
-  dictationAgentRemoteUrl: string;
-  dictationAgentCustomApiKey: string;
-
   defaultSummaryTemplateId: string;
   toneStyleEnabled: boolean;
   toneStyles: ToneStyles;
-  useDictationAgentVisionModel: boolean;
-  dictationAgentVisionMode: InferenceMode;
-  dictationAgentVisionProvider: string;
-  dictationAgentVisionModel: string;
-  dictationAgentVisionCloudMode: string;
-  dictationAgentVisionCloudBaseUrl: string;
-  dictationAgentVisionCustomApiKey: string;
 
   cleanupDisableThinking: boolean;
-  dictationAgentDisableThinking: boolean;
-  dictationAgentVisionDisableThinking: boolean;
   noteFormattingDisableThinking: boolean;
-  chatAgentDisableThinking: boolean;
   cleanupReasoningEffort: string;
-  dictationAgentReasoningEffort: string;
-  dictationAgentVisionReasoningEffort: string;
   noteFormattingReasoningEffort: string;
-  chatAgentReasoningEffort: string;
 
   customPrompts: Record<PromptKind, string>;
   setCustomPrompt: (kind: PromptKind, value: string) => void;
 
-  setDictationAgentMode: (mode: InferenceMode) => void;
-  setDictationAgentProvider: (value: string) => void;
-  setDictationAgentModel: (value: string) => void;
-  setDictationAgentCloudMode: (value: string) => void;
-  setDictationAgentCloudBaseUrl: (value: string) => void;
-  setDictationAgentRemoteUrl: (url: string) => void;
-  setDictationAgentCustomApiKey: (key: string) => void;
-
   setToneStyleEnabled: (value: boolean) => void;
   setToneStyles: (styles: ToneStyles) => void;
   setDefaultSummaryTemplateId: (clientId: string) => void;
-  setUseDictationAgentVisionModel: (value: boolean) => void;
-  setDictationAgentVisionProvider: (value: string) => void;
-  setDictationAgentVisionModel: (value: string) => void;
-  setDictationAgentVisionCloudMode: (value: string) => void;
-  setDictationAgentVisionCloudBaseUrl: (value: string) => void;
-  setDictationAgentVisionCustomApiKey: (key: string) => void;
-  setDictationAgentVisionDisableThinking: (value: boolean) => void;
 
   setTranscriptionMode: (mode: InferenceMode) => void;
   setRemoteTranscriptionType: (type: SelfHostedType) => void;
@@ -1448,23 +1335,8 @@ export interface SettingsState
   setNoteFormattingRemoteUrl: (url: string) => void;
   setNoteFormattingCustomApiKey: (key: string) => void;
 
-  setTranslationMode: (mode: InferenceMode) => void;
-  setTranslationProvider: (value: string) => void;
-  setTranslationModel: (value: string) => void;
-  setTranslationCloudMode: (value: string) => void;
-  setTranslationCloudBaseUrl: (value: string) => void;
-  setTranslationRemoteUrl: (value: string) => void;
-  setTranslationCustomApiKey: (value: string) => void;
-  setTranslationDisableThinking: (value: boolean) => void;
-  setUseDictationTranslation: (value: boolean) => void;
-  setTranslationSourceLanguage: (value: string) => void;
-  setTranslationTargetLanguage: (value: string) => void;
-  setTranslationTargets: (targets: string[]) => void;
-
   setCleanupDisableThinking: (value: boolean) => void;
-  setDictationAgentDisableThinking: (value: boolean) => void;
   setNoteFormattingDisableThinking: (value: boolean) => void;
-  setChatAgentDisableThinking: (value: boolean) => void;
 
   setUseLocalWhisper: (value: boolean) => void;
   setWhisperModel: (value: string) => void;
@@ -1505,7 +1377,6 @@ export interface SettingsState
   setAssemblyAiStreaming: (value: boolean) => void;
   setAutoGenerateNoteTitle: (value: boolean) => void;
   setUseCleanupModel: (value: boolean) => void;
-  setUseDictationAgent: (value: boolean) => void;
   setCleanupModel: (value: string) => void;
   setCleanupProvider: (value: string) => void;
   setUiLanguage: (language: string) => void;
@@ -1633,14 +1504,6 @@ export interface SettingsState
   setNoteFilesPath: (value: string) => void;
   setIsSignedIn: (value: boolean) => void;
 
-  setChatAgentModel: (value: string) => void;
-  setChatAgentProvider: (value: string) => void;
-  setChatAgentCloudMode: (value: string) => void;
-  setChatAgentMode: (mode: InferenceMode) => void;
-  setChatAgentCloudBaseUrl: (value: string) => void;
-  setChatAgentRemoteUrl: (url: string) => void;
-  setChatAgentCustomApiKey: (key: string) => void;
-
   updateTranscriptionSettings: (settings: Partial<TranscriptionSettings>) => void;
   setCloudTranscriptionForAllScopes: (settings: Partial<TranscriptionSettings>) => void;
   updateCleanupSettings: (settings: Partial<CleanupSettings>) => void;
@@ -1648,7 +1511,6 @@ export interface SettingsState
     settings: Partial<CleanupSettings & Pick<ApiKeySettings, "cleanupCustomApiKey">>
   ) => void;
   updateApiKeys: (keys: Partial<ApiKeySettings>) => void;
-  updateChatAgentSettings: (settings: Partial<ChatAgentSettings>) => void;
 }
 
 function createStringSetter(key: string) {
@@ -1754,10 +1616,6 @@ const SECRET_IPC_SAVERS = {
   selfHostedSttHeaders: "saveSelfHostedSttHeaders",
   cleanupCustom: "saveCleanupCustomKey",
   noteFormattingCustom: "saveNoteFormattingCustomKey",
-  translationCustom: "saveTranslationCustomKey",
-  dictationAgentCustom: "saveDictationAgentCustomKey",
-  dictationAgentVisionCustom: "saveDictationAgentVisionCustomKey",
-  chatAgentCustom: "saveChatAgentCustomKey",
   bedrockAccessKeyId: "saveBedrockAccessKeyId",
   bedrockSecretAccessKey: "saveBedrockSecretAccessKey",
   bedrockSessionToken: "saveBedrockSessionToken",
@@ -1832,10 +1690,6 @@ const STALE_SECRET_LOCALSTORAGE_KEYS = [
   "customReasoningApiKey",
   "cleanupCustomApiKey",
   "noteFormattingCustomApiKey",
-  "translationCustomApiKey",
-  "dictationAgentCustomApiKey",
-  "dictationAgentVisionCustomApiKey",
-  "chatAgentCustomApiKey",
   "bedrockAccessKeyId",
   "bedrockSecretAccessKey",
   "bedrockSessionToken",
@@ -1941,7 +1795,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
 
   autoGenerateNoteTitle: readBoolean("autoGenerateNoteTitle", true),
   useCleanupModel: readBoolean("useCleanupModel", true),
-  useDictationAgent: readBoolean("useDictationAgent", true),
   cleanupModel: readString("cleanupModel", ""),
   cleanupProvider: readString("cleanupProvider", "openai"),
 
@@ -2175,37 +2028,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   noteFormattingRemoteUrl: readString("noteFormattingRemoteUrl", ""),
   noteFormattingCustomApiKey: readString("noteFormattingCustomApiKey", ""),
 
-  translationMode: (() => {
-    const v = readString("translationMode", "openwhispr");
-    if (
-      v === "openwhispr" ||
-      v === "providers" ||
-      v === "local" ||
-      v === "self-hosted" ||
-      v === "enterprise"
-    )
-      return v;
-    return "openwhispr" as InferenceMode;
-  })(),
-  translationProvider: readString("translationProvider", ""),
-  translationModel: readString("translationModel", ""),
-  translationCloudMode: readString("translationCloudMode", "openwhispr"),
-  translationCloudBaseUrl: readString("translationCloudBaseUrl", ""),
-  translationRemoteUrl: readString("translationRemoteUrl", ""),
-  translationCustomApiKey: readString("translationCustomApiKey", ""),
-  translationDisableThinking: readBoolean("translationDisableThinking", true),
-  translationReasoningEffort: readString("translationReasoningEffort", ""),
-  useDictationTranslation: readBoolean("useDictationTranslation", false),
-  translationSourceLanguage: readString("translationSourceLanguage", "auto"),
-  translationTargetLanguage: readString("translationTargetLanguage", ""),
-  translationTargets: (() => {
-    // Seed from the saved array; otherwise from the single active target if set.
-    const stored = isBrowser ? localStorage.getItem("translationTargets") : null;
-    if (stored !== null) return readStringArray("translationTargets", []);
-    const active = readString("translationTargetLanguage", "");
-    return active ? [active] : [];
-  })(),
-
   setTranscriptionMode: createStringSetter("transcriptionMode") as (mode: InferenceMode) => void,
   setRemoteTranscriptionType: createStringSetter("remoteTranscriptionType") as (
     type: SelfHostedType
@@ -2275,85 +2097,14 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     "noteFormattingCustom"
   ),
 
-  setTranslationMode: createStringSetter("translationMode") as (mode: InferenceMode) => void,
-  setTranslationProvider: createStringSetter("translationProvider"),
-  setTranslationModel: createStringSetter("translationModel"),
-  setTranslationCloudMode: createStringSetter("translationCloudMode"),
-  setTranslationCloudBaseUrl: createStringSetter("translationCloudBaseUrl"),
-  setTranslationRemoteUrl: createStringSetter("translationRemoteUrl"),
-  setTranslationCustomApiKey: createSecretSetter("translationCustomApiKey", "translationCustom"),
-  setTranslationDisableThinking: createBooleanSetter("translationDisableThinking"),
-  setUseDictationTranslation: createBooleanSetter("useDictationTranslation"),
-  setTranslationSourceLanguage: createStringSetter("translationSourceLanguage"),
-  setTranslationTargetLanguage: createStringSetter("translationTargetLanguage"),
-  setTranslationTargets: (targets: string[]) => {
-    const normalized = Array.from(
-      new Set(targets.filter((v) => typeof v === "string" && v.trim() && v !== "auto"))
-    );
-    if (isBrowser) localStorage.setItem("translationTargets", JSON.stringify(normalized));
-    set({ translationTargets: normalized });
-  },
-
-  chatAgentModel: readString("chatAgentModel", "openai/gpt-oss-120b"),
-  chatAgentProvider: readString("chatAgentProvider", "groq"),
-  chatAgentCloudMode: readString("chatAgentCloudMode", "openwhispr"),
-  chatAgentMode: (() => {
-    const v = readString("chatAgentMode", "openwhispr");
-    if (
-      v === "openwhispr" ||
-      v === "providers" ||
-      v === "local" ||
-      v === "self-hosted" ||
-      v === "enterprise"
-    )
-      return v;
-    return "openwhispr" as InferenceMode;
-  })(),
-  chatAgentRemoteUrl: readString("chatAgentRemoteUrl", ""),
-  chatAgentCloudBaseUrl: readString("chatAgentCloudBaseUrl", ""),
-  chatAgentCustomApiKey: readString("chatAgentCustomApiKey", ""),
-
-  dictationAgentMode: (() => {
-    const v = readString("dictationAgentMode", "openwhispr");
-    if (
-      v === "openwhispr" ||
-      v === "providers" ||
-      v === "local" ||
-      v === "self-hosted" ||
-      v === "enterprise"
-    )
-      return v;
-    return "openwhispr" as InferenceMode;
-  })(),
-  dictationAgentProvider: readString("dictationAgentProvider", ""),
-  dictationAgentModel: readString("dictationAgentModel", ""),
-  dictationAgentCloudMode: readString("dictationAgentCloudMode", "openwhispr"),
-  dictationAgentCloudBaseUrl: readString("dictationAgentCloudBaseUrl", ""),
-  dictationAgentRemoteUrl: readString("dictationAgentRemoteUrl", ""),
-  dictationAgentCustomApiKey: readString("dictationAgentCustomApiKey", ""),
-
   defaultSummaryTemplateId: readString("defaultSummaryTemplateId", GENERATE_NOTES_KEY),
   toneStyleEnabled: readBoolean("toneStyleEnabled", false),
   toneStyles: normalizeToneStyles(readString("toneStyles", "")),
-  useDictationAgentVisionModel: readBoolean("useDictationAgentVisionModel", false),
-  // Cloud already vision-routes screenshot commands, so the override is BYOK-only.
-  dictationAgentVisionMode: "providers" as InferenceMode,
-  dictationAgentVisionProvider: readString("dictationAgentVisionProvider", ""),
-  dictationAgentVisionModel: readString("dictationAgentVisionModel", ""),
-  dictationAgentVisionCloudMode: readString("dictationAgentVisionCloudMode", "openwhispr"),
-  dictationAgentVisionCloudBaseUrl: readString("dictationAgentVisionCloudBaseUrl", ""),
-  dictationAgentVisionCustomApiKey: readString("dictationAgentVisionCustomApiKey", ""),
 
   cleanupDisableThinking: readBoolean("cleanupDisableThinking", true),
-  dictationAgentDisableThinking: readBoolean("dictationAgentDisableThinking", true),
-  dictationAgentVisionDisableThinking: readBoolean("dictationAgentVisionDisableThinking", true),
   noteFormattingDisableThinking: readBoolean("noteFormattingDisableThinking", true),
-  chatAgentDisableThinking: readBoolean("chatAgentDisableThinking", true),
   cleanupReasoningEffort: readString("cleanupReasoningEffort", ""),
-  dictationAgentReasoningEffort: readString("dictationAgentReasoningEffort", ""),
-  dictationAgentVisionReasoningEffort: readString("dictationAgentVisionReasoningEffort", ""),
   noteFormattingReasoningEffort: readString("noteFormattingReasoningEffort", ""),
-  chatAgentReasoningEffort: readString("chatAgentReasoningEffort", ""),
 
   customPrompts: PROMPT_KIND_LIST.reduce(
     (acc, kind) => ({ ...acc, [kind]: readString(`customPrompt.${kind}`, "") }),
@@ -2366,40 +2117,15 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     }));
   },
 
-  setDictationAgentMode: createStringSetter("dictationAgentMode") as (mode: InferenceMode) => void,
-  setDictationAgentProvider: createStringSetter("dictationAgentProvider"),
-  setDictationAgentModel: createStringSetter("dictationAgentModel"),
-  setDictationAgentCloudMode: createStringSetter("dictationAgentCloudMode"),
-  setDictationAgentCloudBaseUrl: createStringSetter("dictationAgentCloudBaseUrl"),
-  setDictationAgentRemoteUrl: createStringSetter("dictationAgentRemoteUrl"),
-  setDictationAgentCustomApiKey: createSecretSetter(
-    "dictationAgentCustomApiKey",
-    "dictationAgentCustom"
-  ),
-
   setDefaultSummaryTemplateId: createStringSetter("defaultSummaryTemplateId"),
   setToneStyleEnabled: createBooleanSetter("toneStyleEnabled"),
   setToneStyles: (styles) => {
     if (isBrowser) localStorage.setItem("toneStyles", JSON.stringify(styles));
     useSettingsStore.setState({ toneStyles: styles });
   },
-  setUseDictationAgentVisionModel: createBooleanSetter("useDictationAgentVisionModel"),
-  setDictationAgentVisionProvider: createStringSetter("dictationAgentVisionProvider"),
-  setDictationAgentVisionModel: createStringSetter("dictationAgentVisionModel"),
-  setDictationAgentVisionCloudMode: createStringSetter("dictationAgentVisionCloudMode"),
-  setDictationAgentVisionCloudBaseUrl: createStringSetter("dictationAgentVisionCloudBaseUrl"),
-  setDictationAgentVisionCustomApiKey: createSecretSetter(
-    "dictationAgentVisionCustomApiKey",
-    "dictationAgentVisionCustom"
-  ),
 
   setCleanupDisableThinking: createBooleanSetter("cleanupDisableThinking"),
-  setDictationAgentDisableThinking: createBooleanSetter("dictationAgentDisableThinking"),
-  setDictationAgentVisionDisableThinking: createBooleanSetter(
-    "dictationAgentVisionDisableThinking"
-  ),
   setNoteFormattingDisableThinking: createBooleanSetter("noteFormattingDisableThinking"),
-  setChatAgentDisableThinking: createBooleanSetter("chatAgentDisableThinking"),
 
   setUseLocalWhisper: createBooleanSetter("useLocalWhisper"),
   setWhisperModel: createStringSetter("whisperModel"),
@@ -2503,7 +2229,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   setAssemblyAiStreaming: createBooleanSetter("assemblyAiStreaming"),
   setAutoGenerateNoteTitle: createBooleanSetter("autoGenerateNoteTitle"),
   setUseCleanupModel: createBooleanSetter("useCleanupModel"),
-  setUseDictationAgent: createBooleanSetter("useDictationAgent"),
   setCleanupProvider: createStringSetter("cleanupProvider"),
   setCleanupModel: createStringSetter("cleanupModel"),
 
@@ -2986,14 +2711,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     set({ isSignedIn: value });
   },
 
-  setChatAgentModel: createStringSetter("chatAgentModel"),
-  setChatAgentProvider: createStringSetter("chatAgentProvider"),
-  setChatAgentCloudMode: createStringSetter("chatAgentCloudMode"),
-  setChatAgentMode: createStringSetter("chatAgentMode") as (mode: InferenceMode) => void,
-  setChatAgentCloudBaseUrl: createStringSetter("chatAgentCloudBaseUrl"),
-  setChatAgentRemoteUrl: createStringSetter("chatAgentRemoteUrl"),
-  setChatAgentCustomApiKey: createSecretSetter("chatAgentCustomApiKey", "chatAgentCustom"),
-
   updateTranscriptionSettings: (settings: Partial<TranscriptionSettings>) => {
     const s = useSettingsStore.getState();
     if (settings.useLocalWhisper !== undefined) s.setUseLocalWhisper(settings.useLocalWhisper);
@@ -3114,8 +2831,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   updateCleanupSettings: (settings: Partial<CleanupSettings>) => {
     const s = useSettingsStore.getState();
     if (settings.useCleanupModel !== undefined) s.setUseCleanupModel(settings.useCleanupModel);
-    if (settings.useDictationAgent !== undefined)
-      s.setUseDictationAgent(settings.useDictationAgent);
     if (settings.cleanupModel !== undefined) s.setCleanupModel(settings.cleanupModel);
     if (settings.cleanupProvider !== undefined) s.setCleanupProvider(settings.cleanupProvider);
     if (settings.cleanupCloudBaseUrl !== undefined)
@@ -3183,15 +2898,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       s.setCustomTranscriptionApiKey(keys.customTranscriptionApiKey);
     if (keys.cleanupCustomApiKey !== undefined) s.setCleanupCustomApiKey(keys.cleanupCustomApiKey);
   },
-
-  updateChatAgentSettings: (settings: Partial<ChatAgentSettings>) => {
-    const s = useSettingsStore.getState();
-    if (settings.chatAgentModel !== undefined) s.setChatAgentModel(settings.chatAgentModel);
-    if (settings.chatAgentProvider !== undefined)
-      s.setChatAgentProvider(settings.chatAgentProvider);
-    if (settings.chatAgentCloudMode !== undefined)
-      s.setChatAgentCloudMode(settings.chatAgentCloudMode);
-  },
 }));
 
 // Choosing personal setup moves optional managed scopes to the member's own route.
@@ -3237,24 +2943,6 @@ export const selectCalendarConnected = (state: SettingsState) =>
 
 export const selectEffectiveCleanupProvider = (state: SettingsState) =>
   selectIsCloudCleanupMode(state) ? "openwhispr" : state.cleanupProvider;
-
-export const selectIsCloudChatAgentMode = (state: SettingsState) =>
-  state.isSignedIn &&
-  state.chatAgentMode === "openwhispr" &&
-  state.chatAgentCloudMode === "openwhispr" &&
-  getManagedScopeResolution("chatIntelligence", state.enterpriseSetupMode).kind === "manual";
-
-export const selectIsCloudDictationAgentMode = (state: SettingsState) =>
-  state.isSignedIn &&
-  state.dictationAgentMode === "openwhispr" &&
-  state.dictationAgentCloudMode === "openwhispr" &&
-  getManagedScopeResolution("dictationAgent", state.enterpriseSetupMode).kind === "manual";
-
-export const selectIsCloudTranslationMode = (state: SettingsState) =>
-  state.isSignedIn &&
-  state.translationMode === "openwhispr" &&
-  state.translationCloudMode === "openwhispr" &&
-  getManagedScopeResolution("dictationTranslation", state.enterpriseSetupMode).kind === "manual";
 
 export const selectIsCloudNoteFormattingMode = (state: SettingsState) => {
   const cfg = selectResolvedNoteFormatting(state);
@@ -3476,10 +3164,6 @@ export const selectResolvedLLMConfig = (
 const SECRET_SCOPE_KEY_SETTERS = {
   cleanupCustomApiKey: "setCleanupCustomApiKey",
   noteFormattingCustomApiKey: "setNoteFormattingCustomApiKey",
-  translationCustomApiKey: "setTranslationCustomApiKey",
-  dictationAgentCustomApiKey: "setDictationAgentCustomApiKey",
-  dictationAgentVisionCustomApiKey: "setDictationAgentVisionCustomApiKey",
-  chatAgentCustomApiKey: "setChatAgentCustomApiKey",
 } as const;
 
 export function setResolvedLLMConfig(
@@ -3509,10 +3193,6 @@ export function setResolvedLLMConfig(
   if (Object.keys(updates).length > 0) useSettingsStore.setState(updates);
 }
 
-export function isCloudChatAgentMode() {
-  return selectIsCloudChatAgentMode(getSettings());
-}
-
 // What resolveLocalServerNeeds (main process) decides the shared llama-server
 // from. The policy-effective resolved configs carry fallback inheritance,
 // enterprise overrides and policy clamps, so they match what requests run on.
@@ -3522,24 +3202,13 @@ export function selectLocalServerPrefs(
 ): LocalServerPrefs {
   const state = selectPolicyEffectiveSettings(rawState, policyState);
   const cleanup = selectResolvedLLMConfig(state, "dictationCleanup");
-  const dictationAgent = selectResolvedLLMConfig(state, "dictationAgent");
   const noteFormatting = selectResolvedLLMConfig(state, "noteFormatting");
-  const chat = selectResolvedLLMConfig(state, "chatIntelligence");
-  const translation = selectResolvedLLMConfig(state, "dictationTranslation");
   return {
     useCleanupModel: state.useCleanupModel,
     cleanupMode: cleanup.mode,
     cleanupModel: cleanup.model,
-    useDictationAgent: state.useDictationAgent,
-    dictationAgentMode: dictationAgent.mode,
-    dictationAgentModel: dictationAgent.model,
     noteFormattingMode: noteFormatting.mode,
     noteFormattingModel: noteFormatting.model,
-    chatAgentMode: chat.mode,
-    chatAgentModel: chat.model,
-    useDictationTranslation: state.useDictationTranslation,
-    translationMode: translation.mode,
-    translationModel: translation.model,
   };
 }
 
@@ -4238,14 +3907,6 @@ export function isCloudCleanupMode() {
   return selectIsCloudCleanupMode(getSettings());
 }
 
-export function isCloudDictationAgentMode() {
-  return selectIsCloudDictationAgentMode(getSettings());
-}
-
-export function isCloudTranslationMode() {
-  return selectIsCloudTranslationMode(getSettings());
-}
-
 // --- Initialization ---
 
 // One-time migration: scope custom keys lived in plaintext localStorage before
@@ -4462,10 +4123,6 @@ export async function initializeSettings(): Promise<void> {
         customTx,
         customRx,
         noteFormattingCustom,
-        translationCustom,
-        dictationAgentCustom,
-        dictationAgentVisionCustom,
-        chatAgentCustom,
         bedrockAccessKeyId,
         bedrockSecretAccessKey,
         bedrockSessionToken,
@@ -4493,10 +4150,6 @@ export async function initializeSettings(): Promise<void> {
         window.electronAPI.getCustomTranscriptionKey?.(),
         window.electronAPI.getCleanupCustomKey?.(),
         window.electronAPI.getNoteFormattingCustomKey?.(),
-        window.electronAPI.getTranslationCustomKey?.(),
-        window.electronAPI.getDictationAgentCustomKey?.(),
-        window.electronAPI.getDictationAgentVisionCustomKey?.(),
-        window.electronAPI.getChatAgentCustomKey?.(),
         window.electronAPI.getBedrockAccessKeyId?.(),
         window.electronAPI.getBedrockSecretAccessKey?.(),
         window.electronAPI.getBedrockSessionToken?.(),
@@ -4529,17 +4182,7 @@ export async function initializeSettings(): Promise<void> {
         cleanupCustomApiKey: customRx || "",
         bedrockAccessKeyId: bedrockAccessKeyId || "",
         ...(await migrateScopeCustomKeys(
-          [
-            ["noteFormattingCustomApiKey", noteFormattingCustom, "saveNoteFormattingCustomKey"],
-            ["translationCustomApiKey", translationCustom, "saveTranslationCustomKey"],
-            ["dictationAgentCustomApiKey", dictationAgentCustom, "saveDictationAgentCustomKey"],
-            [
-              "dictationAgentVisionCustomApiKey",
-              dictationAgentVisionCustom,
-              "saveDictationAgentVisionCustomKey",
-            ],
-            ["chatAgentCustomApiKey", chatAgentCustom, "saveChatAgentCustomKey"],
-          ],
+          [["noteFormattingCustomApiKey", noteFormattingCustom, "saveNoteFormattingCustomKey"]],
           ownsSecret,
           ownsLocalSecret,
           (key) => secretVersions[key] ?? 0,
@@ -4570,29 +4213,6 @@ export async function initializeSettings(): Promise<void> {
           Object.entries(hydratedSecrets).filter(([key]) => canApplyHydratedSecret(key))
         )
       );
-
-      if (localStorage.getItem("_dictationAgentSeeded") === "key-pending") {
-        const { chatAgentCustomApiKey, dictationAgentCustomApiKey, setDictationAgentCustomApiKey } =
-          useSettingsStore.getState();
-        const chatHydrated =
-          !unmigratedKeys.has("chatAgentCustomApiKey") &&
-          canApplyHydratedSecret("chatAgentCustomApiKey");
-        if (chatHydrated) {
-          if (
-            chatAgentCustomApiKey &&
-            !dictationAgentCustomApiKey &&
-            ownsSecret("dictationAgentCustomApiKey")
-          ) {
-            setDictationAgentCustomApiKey(chatAgentCustomApiKey);
-            const seedRequest = secretSaveRequests["dictationAgentCustomApiKey"];
-            if (!seedRequest || (await seedRequest).persisted) {
-              localStorage.setItem("_dictationAgentSeeded", "1");
-            }
-          } else {
-            localStorage.setItem("_dictationAgentSeeded", "1");
-          }
-        }
-      }
 
       if (!localStorage.getItem("enterpriseSetupMode")) {
         // One-time migration. "Managed by default" is meant to equip employees who never chose a

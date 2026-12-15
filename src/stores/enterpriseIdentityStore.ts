@@ -514,15 +514,7 @@ function ensureLifecycleListeners(): void {
   });
 }
 
-// The vision override is the dictation agent's image lane; it has no managed
-// scope of its own (enterprise envelopes predate it), so managed resolution
-// follows the agent scope instead of failing as an unknown scope.
-const MANAGED_SCOPE_ALIASES: Partial<Record<ManagedEnterpriseScope, ManagedEnterpriseScope>> = {
-  dictationAgentVision: "dictationAgent",
-};
-
-export function setManagedAnthropicModel(requestedScope: InferenceScope, model: string): void {
-  const scope = requestedScope === "dictationAgentVision" ? "dictationAgent" : requestedScope;
+export function setManagedAnthropicModel(scope: InferenceScope, model: string): void {
   const state = useEnterpriseIdentityStore.getState();
   const resolution = getManagedScopeResolution(scope, "managed");
   const key = anthropicModelsKey(state.accountId, state.workspaceId);
@@ -574,7 +566,7 @@ function resolveScope(
   scopeHold: false | "unavailable" | "loading",
   operation: "batch" | "realtime" = "batch"
 ): ManagedEnterpriseScopeResolution {
-  const scope = MANAGED_SCOPE_ALIASES[requestedScope] ?? requestedScope;
+  const scope = requestedScope;
   if (!config && scopeHold) {
     return scopeHold === "loading"
       ? {
@@ -667,7 +659,7 @@ function scopeFailsClosed(
   setupMode: EnterpriseSetupMode,
   operation: AudioOperation = "batch"
 ): false | "unavailable" | "loading" {
-  const scope = MANAGED_SCOPE_ALIASES[requestedScope] ?? requestedScope;
+  const scope = requestedScope;
   // A required batch-only workspace never claimed meetings, so its hold leaves realtime alone.
   const covers = (operations: AudioOperations | undefined): boolean =>
     scope !== "transcription" || !Array.isArray(operations) || operations.includes(operation);
@@ -766,29 +758,15 @@ type RoutingIdentity = Pick<
 
 export const PERSONAL_INFERENCE_ROUTE = "personal";
 
-/** The text scopes routes are tracked for. The vision override follows the agent scope. */
-const INFERENCE_ROUTE_SCOPES = [
-  "dictationCleanup",
-  "dictationAgent",
-  "dictationTranslation",
-  "noteFormatting",
-  "chatIntelligence",
-] as const;
+/** The text scopes routes are tracked for. */
+const INFERENCE_ROUTE_SCOPES = ["dictationCleanup", "noteFormatting"] as const;
 type InferenceRouteScope = (typeof INFERENCE_ROUTE_SCOPES)[number];
 
-/** What a dictation can send for text inference: cleanup, a command or selection edit, translation. */
-export const DICTATION_INFERENCE_SCOPES: readonly InferenceScope[] = [
-  "dictationCleanup",
-  "dictationAgent",
-  "dictationTranslation",
-];
-
-function routeScope(scope: InferenceScope): InferenceRouteScope {
-  return (scope === "dictationAgentVision" ? "dictationAgent" : scope) as InferenceRouteScope;
-}
+/** What a dictation can send for text inference: cleanup. */
+export const DICTATION_INFERENCE_SCOPES: readonly InferenceScope[] = ["dictationCleanup"];
 
 function routeScopes(scopes: InferenceScope | readonly InferenceScope[]): InferenceRouteScope[] {
-  return [...new Set((typeof scopes === "string" ? [scopes] : scopes).map(routeScope))];
+  return [...new Set(typeof scopes === "string" ? [scopes] : scopes)];
 }
 
 // The settings store owns the member's setup mode and imports this module, so
@@ -862,7 +840,7 @@ export function inferenceRoutingKey(
   state: RoutingIdentity = useEnterpriseIdentityStore.getState(),
   setupMode: EnterpriseSetupMode = readRoutingSetupMode()
 ): string {
-  return routesToManagedProvider(state, routeScope(scope), setupMode)
+  return routesToManagedProvider(state, scope, setupMode)
     ? `managed:${state.accountId}:${state.workspaceId}`
     : PERSONAL_INFERENCE_ROUTE;
 }

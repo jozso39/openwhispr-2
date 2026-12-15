@@ -8,7 +8,6 @@ export {
   resolvePrompt,
   getDefaultPromptText,
   appendDictionarySuffix,
-  appendScreenContextSuffix,
   wrapCleanupTranscript,
 } from "./prompts/index";
 export { resolvePromptLanguage, type PromptLanguageInput } from "./prompts/index";

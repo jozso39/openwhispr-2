@@ -3,8 +3,6 @@ import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { usePolicySnapshot } from "../hooks/usePolicy";
 import { useGpuBannerAvailability } from "../hooks/useGpuBannerAvailability";
-import { usePolicyStore } from "../stores/policyStore";
-import { isAgentAllowed } from "../stores/policyRules";
 import { selectPolicyEffectiveSettings, useSettingsStore } from "../stores/settingsStore";
 import type { SettingsNavigationStore } from "../stores/settingsNavigationStore";
 import { getCachedPlatform } from "../utils/platform";
@@ -28,7 +26,6 @@ export function GpuAccelerationBanner({
   const dismissed = useStore(navigation, (state) => state.gpuBannerDismissed);
   const dismiss = useStore(navigation, (state) => state.dismissGpuBanner);
   const policySnapshot = usePolicySnapshot();
-  const agentAllowedByPolicy = usePolicyStore(isAgentAllowed);
   const settings = useSettingsStore(
     useShallow((settings) => {
       const effective = selectPolicyEffectiveSettings(settings, policySnapshot);
@@ -37,15 +34,12 @@ export function GpuAccelerationBanner({
         localTranscriptionProvider: effective.localTranscriptionProvider,
         useCleanupModel: effective.useCleanupModel,
         cleanupMode: effective.cleanupMode,
-        useDictationAgent: effective.useDictationAgent,
-        dictationAgentMode: effective.dictationAgentMode,
       };
     })
   );
   // Native availability belongs to its visible offer, not the modal host.
   const banner = useGpuBannerAvailability({
     settings,
-    agentAllowedByPolicy,
     dismissed,
     settingsOpen,
     platform,
@@ -70,13 +64,7 @@ export function GpuAccelerationBanner({
                 size="sm"
                 className="h-7 text-xs"
                 onClick={() =>
-                  openSettings(
-                    banner.transcription
-                      ? "transcription"
-                      : banner.intelligence === "dictationAgent"
-                        ? "dictationAgent"
-                        : "intelligence"
-                  )
+                  openSettings(banner.transcription ? "transcription" : "intelligence")
                 }
               >
                 {t("controlPanel.gpu.enableButton")}

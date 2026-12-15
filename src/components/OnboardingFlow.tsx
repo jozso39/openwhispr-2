@@ -678,28 +678,26 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   const applyReasoningSelectionToAllScopes = useCallback(
     (mode: "byok") => {
       // getState(), not the render-time snapshot: the BYOK step writes
-      // chatAgentProvider/chatAgentModel via switchReasoningProvider and calls
+      // cleanupProvider/cleanupModel via switchReasoningProvider and calls
       // onProceed() in the same tick, so `settings` here still holds the
-      // values from before the pick. Reading it stale configured the other three
-      // scopes to the defaults (groq / openai/gpt-oss-120b) with no key.
+      // values from before the pick.
       const {
-        chatAgentProvider,
-        chatAgentModel,
-        chatAgentCloudBaseUrl,
-        chatAgentRemoteUrl,
-        chatAgentCustomApiKey,
+        cleanupProvider,
+        cleanupModel,
+        cleanupCloudBaseUrl,
+        cleanupRemoteUrl,
+        cleanupCustomApiKey,
       } = useSettingsStore.getState();
       settings.setCloudReasoningForAllScopes({
         cleanupCloudMode: mode,
-        cleanupProvider: chatAgentProvider,
-        cleanupModel: chatAgentModel,
-        cleanupCloudBaseUrl: chatAgentCloudBaseUrl,
-        cleanupRemoteUrl: chatAgentRemoteUrl,
+        cleanupProvider,
+        cleanupModel,
+        cleanupCloudBaseUrl,
+        cleanupRemoteUrl,
         // Only a self-hosted or custom endpoint has one; an empty write would
-        // just churn five secure-store entries.
-        ...(chatAgentCustomApiKey ? { cleanupCustomApiKey: chatAgentCustomApiKey } : {}),
+        // just churn secure-store entries.
+        ...(cleanupCustomApiKey ? { cleanupCustomApiKey } : {}),
         useCleanupModel: true,
-        useDictationAgent: true,
       });
     },
     [settings]

@@ -24,7 +24,6 @@ import {
   useEnterpriseIdentityStore,
 } from "../stores/enterpriseIdentityStore";
 import {
-  isAgentAllowed,
   isLocalModelAllowedByPolicy,
   isModeAllowedByPolicy,
   localModelRowRefusal,
@@ -35,9 +34,6 @@ type SettingsSnapshot = ReturnType<typeof useSettingsStore.getState>;
 
 function isScopeEnabled(state: SettingsSnapshot, scope: InferenceScope): boolean {
   if (scope === "dictationCleanup") return state.useCleanupModel;
-  if (scope === "dictationAgent") return state.useDictationAgent;
-  if (scope === "dictationAgentVision") return state.useDictationAgentVisionModel;
-  if (scope === "dictationTranslation") return state.useDictationTranslation;
   return true;
 }
 
@@ -49,10 +45,7 @@ function captureSelectionLease(scope: InferenceScope) {
   };
   const allowed = () =>
     getManagedScopeResolution(scope, useSettingsStore.getState().enterpriseSetupMode).kind ===
-      "manual" &&
-    isModeAllowedByPolicy(usePolicyStore.getState(), "llm", "local") &&
-    (!["dictationAgent", "dictationAgentVision", "chatIntelligence"].includes(scope) ||
-      isAgentAllowed(usePolicyStore.getState()));
+      "manual" && isModeAllowedByPolicy(usePolicyStore.getState(), "llm", "local");
   const initial = snapshot();
   const initialState = useSettingsStore.getState();
   const startedEnabled = isScopeEnabled(initialState, scope);

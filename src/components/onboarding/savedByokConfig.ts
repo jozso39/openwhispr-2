@@ -13,10 +13,10 @@ export type SavedByokSnapshot = Pick<
   | "cloudTranscriptionBaseUrl"
   | "remoteTranscriptionUrl"
   | "remoteTranscriptionModel"
-  | "chatAgentMode"
-  | "chatAgentProvider"
-  | "chatAgentModel"
-  | "chatAgentRemoteUrl"
+  | "cleanupMode"
+  | "cleanupProvider"
+  | "cleanupModel"
+  | "cleanupRemoteUrl"
 >;
 
 export interface SavedByokConfig {
@@ -66,14 +66,14 @@ function resolveSavedDictation(s: SavedByokSnapshot): SavedByokConfig | null {
 // A Custom provider under "providers" is left out: this step can only save a
 // self-hosted endpoint, which would move it to a different URL setting.
 function resolveSavedAssistant(s: SavedByokSnapshot): SavedByokConfig | null {
-  if (s.chatAgentMode === "self-hosted") {
-    // The assistant has one self-hosted route and it carries chatAgentCustomApiKey,
+  if (s.cleanupMode === "self-hosted") {
+    // The AI model step has one self-hosted route and it carries cleanupCustomApiKey,
     // so unlike dictation there is no key-less endpoint to tell apart.
-    const baseUrl = s.chatAgentRemoteUrl.trim();
-    return baseUrl ? endpointConfig(baseUrl, s.chatAgentModel, true) : null;
+    const baseUrl = s.cleanupRemoteUrl.trim();
+    return baseUrl ? endpointConfig(baseUrl, s.cleanupModel, true) : null;
   }
-  if (s.chatAgentMode === "providers" && s.chatAgentProvider && s.chatAgentProvider !== "custom") {
-    return hostedConfig(s.chatAgentProvider, s.chatAgentModel);
+  if (s.cleanupMode === "providers" && s.cleanupProvider && s.cleanupProvider !== "custom") {
+    return hostedConfig(s.cleanupProvider, s.cleanupModel);
   }
   return null;
 }

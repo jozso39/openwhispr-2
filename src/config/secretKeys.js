@@ -117,6 +117,8 @@ const BYOK_API_KEYS = [
     save: "saveNoteFormattingCustomKey",
     storeKey: "noteFormattingCustomApiKey",
   },
+  // The translation, voice-assistant and chat scopes are gone. Their keys stay in the
+  // manifest so a key a user saved is still kept on disk and never dropped from .env.
   {
     base: "translation-custom",
     env: "TRANSLATION_CUSTOM_API_KEY",

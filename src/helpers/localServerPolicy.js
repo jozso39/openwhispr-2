@@ -8,7 +8,6 @@
 // locally. A scope that is switched off never runs, so it needs no server.
 // Modes and models must be the resolved, policy-effective ones (see
 // selectLocalServerPrefs), since those are what the request path runs on.
-// dictationAgentVision is absent because it can never be local.
 const localModelOf = (enabled, mode, model) =>
   enabled && mode === "local" ? model?.trim() || "" : "";
 
@@ -16,42 +15,20 @@ export function resolveLocalServerNeeds({
   useCleanupModel,
   cleanupMode,
   cleanupModel,
-  useDictationAgent,
-  dictationAgentMode,
-  dictationAgentModel,
   noteFormattingMode,
   noteFormattingModel,
-  chatAgentMode,
-  chatAgentModel,
-  useDictationTranslation,
-  translationMode,
-  translationModel,
 }) {
   const cleanup = localModelOf(useCleanupModel, cleanupMode, cleanupModel);
-  const dictationAgent = localModelOf(useDictationAgent, dictationAgentMode, dictationAgentModel);
-  const models = [
-    cleanup,
-    dictationAgent,
-    localModelOf(true, noteFormattingMode, noteFormattingModel),
-    localModelOf(true, chatAgentMode, chatAgentModel),
-    localModelOf(useDictationTranslation, translationMode, translationModel),
-  ].filter((model, index, all) => model && all.indexOf(model) === index);
+  const models = [cleanup, localModelOf(true, noteFormattingMode, noteFormattingModel)].filter(
+    (model, index, all) => model && all.indexOf(model) === index
+  );
 
-  return { cleanup, dictationAgent, models };
+  return { cleanup, models };
 }
 
-// The one model launch pre-warms. The server holds a single model, so warming
-// both scopes' models would load one only to replace it with the other. Cleanup
-// runs on every dictation; the Voice Assistant only when summoned.
-export function resolvePrewarmModel({
-  cleanupProvider,
-  cleanupModel,
-  dictationAgentProvider,
-  dictationAgentModel,
-}) {
-  if (cleanupProvider === "local" && cleanupModel) return cleanupModel;
-  if (dictationAgentProvider === "local" && dictationAgentModel) return dictationAgentModel;
-  return "";
+// The one model launch pre-warms: cleanup's, since it runs on every dictation.
+export function resolvePrewarmModel({ cleanupProvider, cleanupModel }) {
+  return cleanupProvider === "local" && cleanupModel ? cleanupModel : "";
 }
 
 // The server holds one model, so it can also go when no scope needs the model
