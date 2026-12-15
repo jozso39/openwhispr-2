@@ -82,10 +82,6 @@ export function useOnboardingSession() {
     setSession((current) => ({ ...current, selfHostedRequested }));
   }, []);
 
-  const setScreenContextRequested = useCallback((screenContextRequested: boolean) => {
-    setSession((current) => ({ ...current, screenContextRequested }));
-  }, []);
-
   const setPermissionGuide = useCallback((permissionGuide: PermissionGuideId | null) => {
     setSession((current) => ({ ...current, permissionGuide }));
   }, []);
@@ -103,7 +99,6 @@ export function useOnboardingSession() {
     setAuthPath,
     setSetupMode,
     setSelfHostedRequested,
-    setScreenContextRequested,
     setPermissionGuide,
     clearSession,
   };

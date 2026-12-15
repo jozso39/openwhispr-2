@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, CircleCheck, Laptop } from "../icons";
+import { ArrowLeft, CircleCheck } from "../icons";
 import { useTranslation } from "react-i18next";
 import { Button } from "../ui/button";
 // Imported (not referenced by path) so Vite fingerprints them and they resolve
@@ -14,10 +14,7 @@ import type { SystemAudioAccessResult } from "../../types/electron";
 import type { PermissionGuideId } from "../../types/permissionGuide";
 import { canManageSystemAudioInApp } from "../../utils/systemAudioAccess";
 import { getPlatform } from "../../utils/platform";
-import {
-  areRequiredPermissionsMet,
-  supportsOnboardingScreenContext,
-} from "../../utils/permissions";
+import { areRequiredPermissionsMet } from "../../utils/permissions";
 import { needsLinuxPasteToolGuidance } from "../../utils/linuxPasteTools";
 import MicPermissionWarning from "../ui/MicPermissionWarning";
 import PasteToolsInfo from "../ui/PasteToolsInfo";
@@ -31,12 +28,6 @@ interface CompactPermissionsStepProps {
   };
   permissions: UsePermissionsReturn;
   systemAudio: Pick<SystemAudioAccessResult, "granted" | "mode" | "supportsOnboardingGrant"> & {
-    request: () => Promise<boolean>;
-  };
-  screenContext?: {
-    enabled: boolean;
-    granted: boolean;
-    needsRelaunch: boolean;
     request: () => Promise<boolean>;
   };
   /** Omitted when there is no step to return to. */
@@ -128,7 +119,6 @@ export default function CompactPermissionsStep({
   guide,
   permissions,
   systemAudio,
-  screenContext,
   onBack,
   onContinue,
 }: CompactPermissionsStepProps) {
@@ -143,7 +133,6 @@ export default function CompactPermissionsStep({
   // showing those rows there is either a no-op button or a dead disabled one.
   const showAccessibility = platform === "darwin";
   const showSystemAudio = platform === "darwin";
-  const showScreenContext = supportsOnboardingScreenContext(platform);
   const showLinuxPasteGuidance =
     platform === "linux" &&
     permissions.pasteToolsInfo !== null &&
@@ -209,34 +198,7 @@ export default function CompactPermissionsStep({
               />
             </>
           )}
-          {showScreenContext && screenContext && (
-            <>
-              <div className="h-px bg-[var(--onboarding-surface-tertiary)]" />
-              <PermissionRow
-                title={t("dictationAgent.screenContext.title")}
-                description={t("onboarding.rehaul.permissions.screenContextDescription")}
-                badge={t("onboarding.permissions.optional")}
-                granted={screenContext.enabled && screenContext.granted}
-                busy={busyPermission === "screen-context"}
-                icon={
-                  <span
-                    aria-hidden="true"
-                    className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--onboarding-accent)] text-[var(--onboarding-accent-foreground)]"
-                  >
-                    <Laptop className="size-5" strokeWidth={2.2} />
-                  </span>
-                }
-                onRequest={() => request("screen-context", screenContext.request)}
-              />
-            </>
-          )}
         </div>
-
-        {platform === "darwin" && screenContext?.enabled && screenContext.needsRelaunch && (
-          <p className="mt-2 text-start text-xs leading-4 text-amber">
-            {t("dictationAgent.screenContext.relaunchHint")}
-          </p>
-        )}
 
         {!permissions.micPermissionGranted && permissions.micPermissionError && (
           <div className="mt-3 text-start">

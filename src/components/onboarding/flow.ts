@@ -79,13 +79,6 @@ export interface OnboardingSession {
   authPath: OnboardingAuthPath;
   setupMode: OnboardingSetupMode;
   selfHostedRequested: boolean;
-  /**
-   * The permissions step's screen-context Enable was clicked and the grant has
-   * not landed yet. Persisted so the opt-in completes across the quit-and-reopen
-   * macOS asks for after granting Screen Recording; cleared once consumed and
-   * dropped with the session at finalization.
-   */
-  screenContextRequested: boolean;
   permissionGuide: PermissionGuideId | null;
   resume: OnboardingResumeState;
 }
@@ -215,7 +208,6 @@ export function createOnboardingSession(): OnboardingSession {
     authPath: null,
     setupMode: null,
     selfHostedRequested: false,
-    screenContextRequested: false,
     permissionGuide: null,
     resume: createOnboardingResumeState(),
   };
@@ -524,12 +516,6 @@ export function parseOnboardingSession(value: string | null): OnboardingSession 
     ) {
       return null;
     }
-    if (
-      parsed.screenContextRequested !== undefined &&
-      typeof parsed.screenContextRequested !== "boolean"
-    ) {
-      return null;
-    }
 
     return {
       version: ONBOARDING_FLOW_VERSION,
@@ -538,7 +524,6 @@ export function parseOnboardingSession(value: string | null): OnboardingSession 
       authPath,
       setupMode,
       selfHostedRequested: parsed.selfHostedRequested ?? false,
-      screenContextRequested: parsed.screenContextRequested ?? false,
       permissionGuide: isPermissionGuideId(parsed.permissionGuide) ? parsed.permissionGuide : null,
       resume: parseOnboardingResumeState(parsed.resume, parsed.currentStepId),
     };

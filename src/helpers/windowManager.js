@@ -213,16 +213,6 @@ class WindowManager {
     MenuManager.setupMainMenu(() => this.openSettings());
   }
 
-  _updateMainContentProtection() {
-    if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
-    this.mainWindow.setContentProtection(Boolean(this._screenContextProtection));
-  }
-
-  setScreenContextProtection(enabled) {
-    this._screenContextProtection = Boolean(enabled);
-    this._updateMainContentProtection();
-  }
-
   // blur() leaves X focus on the Linux pill, and GNOME hands focus back to the
   // previous app only when the focused override-redirect window unmaps. A hidden
   // pill holds no focus, and remapping it would undo whatever hid it.
