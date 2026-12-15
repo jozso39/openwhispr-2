@@ -22,11 +22,7 @@ test("compound shortcuts produce ordered keycaps and readable instructions", asy
 });
 
 test("macOS recommends Right Option first, followed by Globe/Fn and Ctrl + R", async () => {
-  const {
-    DEFAULT_ASSISTANT_ONBOARDING_HOTKEY,
-    formatRecommendedHotkey,
-    getRecommendedDictationHotkeys,
-  } = await load();
+  const { formatRecommendedHotkey, getRecommendedDictationHotkeys } = await load();
 
   assert.deepEqual(
     getRecommendedDictationHotkeys("darwin", "Command+K").map(formatRecommendedHotkey),
@@ -41,8 +37,6 @@ test("macOS recommends Right Option first, followed by Globe/Fn and Ctrl + R", a
   // Main falls back to F8 when the Windows key listener is missing (#2005), and
   // Right Ctrl needs that listener too.
   assert.deepEqual(getRecommendedDictationHotkeys("win32", "F8"), ["F8"]);
-  assert.equal(DEFAULT_ASSISTANT_ONBOARDING_HOTKEY, "CommandOrControl+Shift+Space");
-  assert.equal(formatRecommendedHotkey(DEFAULT_ASSISTANT_ONBOARDING_HOTKEY), "Cmd + Shift + Space");
 });
 
 test("the dictation step never opens on a chord that would overwrite the user's own", async () => {
@@ -68,19 +62,6 @@ test("the dictation step never opens on a chord that would overwrite the user's 
   assert.equal(onMac("Control+Shift+D", false), "Control+Shift+D");
   assert.equal(onMac("Control+Shift+D", true), "Control+Shift+D");
   assert.equal(onMac("GLOBE", true), "GLOBE");
-});
-
-test("the assistant step keeps a saved chord and otherwise offers the opt-in default", async () => {
-  const { DEFAULT_ASSISTANT_ONBOARDING_HOTKEY, resolveOnboardingAssistantHotkey } = await load();
-
-  // voiceAgentKey is opt-in with no platform default, so anything saved is the
-  // user's own pick and nothing may substitute for it.
-  assert.equal(resolveOnboardingAssistantHotkey("Alt+Space"), "Alt+Space");
-  assert.equal(
-    resolveOnboardingAssistantHotkey(DEFAULT_ASSISTANT_ONBOARDING_HOTKEY),
-    DEFAULT_ASSISTANT_ONBOARDING_HOTKEY
-  );
-  assert.equal(resolveOnboardingAssistantHotkey(""), DEFAULT_ASSISTANT_ONBOARDING_HOTKEY);
 });
 
 test("only macOS substitutes an onboarding default for the platform one", async () => {

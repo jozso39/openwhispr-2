@@ -1577,9 +1577,6 @@ export interface SettingsState
 
   setDictationKey: (key: string) => void;
   setMeetingKey: (key: string) => void;
-  setVoiceAgentKey: (key: string) => Promise<HotkeyRegistrationResult>;
-  translationKey: string;
-  setTranslationKey: (key: string) => Promise<HotkeyRegistrationResult>;
   setMeetingHotkeyLayoutMode: (mode: "side-panel" | "full-width") => void;
   setOnboardingUseCases: (useCases: string[]) => void;
   setOnboardingUseCaseNote: (note: string) => void;
@@ -1717,54 +1714,6 @@ function createNumberSetter(key: string) {
   return (value: number) => {
     if (isBrowser) localStorage.setItem(key, String(value));
     useSettingsStore.setState({ [key]: value });
-  };
-}
-
-// Setter for hotkeys that must be registered with the main process before
-// being persisted. Rolls back to the previous key if registration fails.
-// Resolves to false on failure so optimistic UIs (HotkeyListInput) can revert.
-function createRegisteredHotkeySetter(
-  key: "voiceAgentKey" | "translationKey",
-  label: string,
-  getRegisterFn: () => ((hotkey: string) => Promise<HotkeyRegistrationResult>) | undefined,
-  fallbackSave?: (hotkey: string) => void
-) {
-  return async (hotkey: string): Promise<HotkeyRegistrationResult> => {
-    if (!isBrowser) {
-      useSettingsStore.setState({ [key]: hotkey });
-      return { success: true };
-    }
-
-    const registerFn = getRegisterFn();
-    if (!registerFn) {
-      localStorage.setItem(key, hotkey);
-      useSettingsStore.setState({ [key]: hotkey });
-      fallbackSave?.(hotkey);
-      return { success: true };
-    }
-
-    const previousKey = useSettingsStore.getState()[key];
-
-    try {
-      const result = await registerFn(hotkey);
-      if (!result?.success) {
-        localStorage.setItem(key, previousKey);
-        useSettingsStore.setState({ [key]: previousKey });
-        logger.warn(`Failed to update ${label}`, { hotkey, message: result?.message }, "settings");
-        return { success: false, message: result?.message };
-      }
-
-      localStorage.setItem(key, hotkey);
-      useSettingsStore.setState({ [key]: hotkey });
-      return { success: true };
-    } catch (error) {
-      logger.warn(
-        `Failed to update ${label}`,
-        { hotkey, error: error instanceof Error ? error.message : String(error) },
-        "settings"
-      );
-      return { success: false };
-    }
   };
 }
 
@@ -2046,8 +1995,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   dictationKey: readString("dictationKey", ""),
   activeDictationKey: null,
   meetingKey: readString("meetingKey", ""),
-  voiceAgentKey: readString("voiceAgentKey", ""),
-  translationKey: readString("translationKey", ""),
   onboardingUseCases: readStringArray("onboardingUseCases", []),
   onboardingUseCaseNote: readString("onboardingUseCaseNote", ""),
   spokenLanguages: readStringArray("spokenLanguages", []),
@@ -2795,16 +2742,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     if (isBrowser) localStorage.setItem("meetingKey", key);
     set({ meetingKey: key });
   },
-  setVoiceAgentKey: createRegisteredHotkeySetter(
-    "voiceAgentKey",
-    "voice agent hotkey",
-    () => window.electronAPI?.updateVoiceAgentHotkey
-  ),
-  setTranslationKey: createRegisteredHotkeySetter(
-    "translationKey",
-    "translation hotkey",
-    () => window.electronAPI?.updateTranslationHotkey
-  ),
 
   setMeetingHotkeyLayoutMode: (mode: "side-panel" | "full-width") => {
     if (isBrowser) localStorage.setItem("meetingHotkeyLayoutMode", mode);
@@ -4722,34 +4659,6 @@ export async function initializeSettings(): Promise<void> {
     } catch (err) {
       logger.warn(
         "Failed to sync dictation key on startup",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
-    // Sync voice agent hotkey from main process
-    try {
-      const envKey = await window.electronAPI.getVoiceAgentKey?.();
-      if (envKey && envKey !== state.voiceAgentKey) {
-        createStringSetter("voiceAgentKey")(envKey);
-      }
-    } catch (err) {
-      logger.warn(
-        "Failed to sync voice agent hotkey on startup",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
-    // Sync translation hotkey from main process
-    try {
-      const envKey = await window.electronAPI.getTranslationKey?.();
-      if (envKey && envKey !== state.translationKey) {
-        createStringSetter("translationKey")(envKey);
-      }
-    } catch (err) {
-      logger.warn(
-        "Failed to sync translation hotkey on startup",
         { error: (err as Error).message },
         "settings"
       );

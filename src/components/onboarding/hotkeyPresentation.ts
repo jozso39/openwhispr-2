@@ -106,7 +106,6 @@ export const formatRecommendedHotkey = (value: string) =>
   isGlobeLikeHotkey(value) ? "Globe/Fn" : formatHotkeyInstruction(value);
 
 export const MACOS_DEFAULT_ONBOARDING_HOTKEY = "RightOption";
-export const DEFAULT_ASSISTANT_ONBOARDING_HOTKEY = "CommandOrControl+Shift+Space";
 
 /**
  * The chord the dictation step opens on.
@@ -136,14 +135,6 @@ export const resolveOnboardingDictationHotkey = ({
   if (savedHotkey && (confirmed || savedHotkey !== platformDefault)) return savedHotkey;
   return MACOS_DEFAULT_ONBOARDING_HOTKEY;
 };
-
-/**
- * The chord the assistant step opens on. `voiceAgentKey` is opt-in with no
- * platform default and nothing auto-registers it, so anything saved is the user's
- * own pick and there is no substitution to make.
- */
-export const resolveOnboardingAssistantHotkey = (savedHotkey: string): string =>
-  savedHotkey || DEFAULT_ASSISTANT_ONBOARDING_HOTKEY;
 
 /**
  * One-key picks lead where the platform has a spare key: right Option on macOS,
