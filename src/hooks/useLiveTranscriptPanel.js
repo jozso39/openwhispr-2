@@ -18,13 +18,7 @@ const LIVE_TRANSCRIPT_FINAL_HIDE_MS = 4000;
  * new transcript line from pushing the panel up before its BrowserWindow
  * catches up.
  */
-export function useLiveTranscriptPanel({
-  resizeToContent,
-  onWillOpen,
-  isRecording,
-  isProcessing,
-  isAssistantVoice,
-}) {
+export function useLiveTranscriptPanel({ resizeToContent, onWillOpen, isRecording, isProcessing }) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [text, setText] = useState("");
@@ -410,22 +404,19 @@ export function useLiveTranscriptPanel({
       manuallyCollapsed: true,
       isRecording,
       isProcessing,
-      isAssistantVoice,
     });
-  }, [isAssistantVoice, isProcessing, isRecording]);
+  }, [isProcessing, isRecording]);
 
   const previousNormalRecordingRef = useRef(false);
   useLayoutEffect(() => {
-    const normalRecording = isRecording && !isAssistantVoice;
-    if (normalRecording && !previousNormalRecordingRef.current) {
+    if (isRecording && !previousNormalRecordingRef.current) {
       clearFinalHide();
       finalHoldRef.current = false;
     }
-  }, [clearFinalHide, isAssistantVoice, isRecording]);
+  }, [clearFinalHide, isRecording]);
 
   useEffect(() => {
-    const normalRecording = isRecording && !isAssistantVoice;
-    if (normalRecording && !previousNormalRecordingRef.current) {
+    if (isRecording && !previousNormalRecordingRef.current) {
       suppressedRef.current = false;
       setManuallyCollapsed(false);
       const contentWasReady = openRef.current && contentReadyRef.current;
@@ -434,17 +425,13 @@ export function useLiveTranscriptPanel({
       contentReadyRef.current = contentWasReady;
       setPhase("listening");
     }
-    previousNormalRecordingRef.current = normalRecording;
-
-    if (isRecording && isAssistantVoice && mounted) {
-      close({ clear: true });
-    }
-  }, [isAssistantVoice, isRecording, mounted, close, resetText]);
+    previousNormalRecordingRef.current = isRecording;
+  }, [isRecording, resetText]);
 
   useEffect(() => {
-    if (!isAssistantVoice && (isRecording || isProcessing)) return;
+    if (isRecording || isProcessing) return;
     setManuallyCollapsed(false);
-  }, [isAssistantVoice, isProcessing, isRecording]);
+  }, [isProcessing, isRecording]);
 
   useEffect(
     () => () => {

@@ -10887,10 +10887,7 @@ class IPCHandlers {
       let retriesOnCloud = false;
       try {
         let result;
-        const preferredLanguage =
-          recording.route_kind === "translation"
-            ? settings?.translationSourceLanguage
-            : settings?.preferredLanguage;
+        const preferredLanguage = settings?.preferredLanguage;
         const language =
           preferredLanguage && preferredLanguage !== "auto"
             ? preferredLanguage.split("-")[0]

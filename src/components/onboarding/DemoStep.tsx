@@ -128,8 +128,6 @@ function DemoVoicePill({
   const activity = resolveVoiceActivityPresentation({
     isRecording: listening,
     isProcessing: busy,
-    isAssistantVoice: false,
-    assistantThinking: false,
   });
   // The presentation helpers are untyped JS; their active state is one of ours.
   const state = (entrance.activeState ?? activity.activeState ?? "idle") as VoicePillState;

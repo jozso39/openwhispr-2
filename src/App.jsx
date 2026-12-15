@@ -176,7 +176,6 @@ export default function App() {
   const {
     isRecording,
     isProcessing,
-    isAssistantVoice,
     isPreparing,
     isStopping,
     micCaptureStatus,
@@ -192,7 +191,6 @@ export default function App() {
     onWillOpen: onPanelOpened,
     isRecording,
     isProcessing,
-    isAssistantVoice,
   });
 
   useLayoutEffect(() => {
@@ -222,7 +220,6 @@ export default function App() {
     // isPreparing out of the thinking state leaves the press on the pulsing
     // "processing" mic-state pill instead of lighting the glow at hotkey time.
     isProcessing: isProcessing || isStopping,
-    isAssistantVoice,
   });
   const listeningEntrancePhase = useListeningEntrancePhase(isRecording);
   const listeningEntrance = resolveListeningEntrancePresentation({
@@ -425,7 +422,6 @@ export default function App() {
       manuallyCollapsed: liveTranscript.manuallyCollapsed,
       isRecording,
       isProcessing,
-      isAssistantVoice,
     }) && !panelMounted;
   const voicePillInteraction = resolveVoicePillInteraction({
     liveTranscriptMounted: liveTranscript.mounted,
@@ -458,7 +454,6 @@ export default function App() {
         hasDragged,
         liveTranscriptMounted: liveTranscript.mounted,
         isProcessing: micState === "processing",
-        isAgentThinking: voiceActivity.isAgentThinking,
       })
     ) {
       setIsCommandMenuOpen(false);
@@ -664,7 +659,7 @@ export default function App() {
           measurementText={liveTranscript.mounted ? liveTranscript.measurementText : ""}
           notice={liveTranscript.mounted ? liveTranscript.notice : ""}
           phase={liveTranscript.phase}
-          processing={liveTranscript.mounted && isProcessing && !isAssistantVoice}
+          processing={liveTranscript.mounted && isProcessing}
           controlsVisible={liveTranscript.mounted && liveTranscriptEntrance.controlsVisible}
           contentVisible={liveTranscript.mounted && liveTranscriptEntrance.contentVisible}
           onCollapse={() => liveTranscript.close({ suppress: true })}

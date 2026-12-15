@@ -184,7 +184,6 @@ test("a mounted Live Transcript can stop after the floating pill was previously 
       hasDragged: true,
       liveTranscriptMounted: true,
       isProcessing: false,
-      isAgentThinking: false,
     }),
     true
   );
@@ -193,7 +192,6 @@ test("a mounted Live Transcript can stop after the floating pill was previously 
       hasDragged: true,
       liveTranscriptMounted: false,
       isProcessing: false,
-      isAgentThinking: false,
     }),
     false
   );
@@ -308,55 +306,14 @@ test("stopping during the entrance cancels the staged recording presentation", a
   );
 });
 
-test("Agent listening keeps the existing expanded recording pill", async () => {
-  const { resolveVoiceActivityPresentation } = await load();
-  assert.deepEqual(
-    resolveVoiceActivityPresentation({
-      isRecording: true,
-      isProcessing: false,
-      isAssistantVoice: true,
-      assistantThinking: false,
-    }),
-    { activeState: "recording", compactPill: true, isAgentThinking: false }
-  );
-});
-
-test("Agent transcription contracts to the rotating thinking circle", async () => {
-  const { resolveVoiceActivityPresentation } = await load();
-  assert.deepEqual(
-    resolveVoiceActivityPresentation({
-      isRecording: false,
-      isProcessing: true,
-      isAssistantVoice: true,
-      assistantThinking: false,
-    }),
-    { activeState: "thinking", compactPill: false, isAgentThinking: true }
-  );
-});
-
-test("model thinking stays in the rotating circle after transcription ends", async () => {
-  const { resolveVoiceActivityPresentation } = await load();
-  assert.deepEqual(
-    resolveVoiceActivityPresentation({
-      isRecording: false,
-      isProcessing: false,
-      isAssistantVoice: false,
-      assistantThinking: true,
-    }),
-    { activeState: "thinking", compactPill: false, isAgentThinking: true }
-  );
-});
-
 test("regular dictation transcription contracts to the rotating thinking circle", async () => {
   const { resolveVoiceActivityPresentation } = await load();
   assert.deepEqual(
     resolveVoiceActivityPresentation({
       isRecording: false,
       isProcessing: true,
-      isAssistantVoice: false,
-      assistantThinking: false,
     }),
-    { activeState: "thinking", compactPill: false, isAgentThinking: false }
+    { activeState: "thinking", compactPill: false }
   );
 });
 
@@ -368,7 +325,6 @@ test("Live Transcript reopen belongs only to an active normal dictation", async 
       manuallyCollapsed: true,
       isRecording: true,
       isProcessing: false,
-      isAssistantVoice: false,
     }),
     true
   );
@@ -377,7 +333,6 @@ test("Live Transcript reopen belongs only to an active normal dictation", async 
       manuallyCollapsed: true,
       isRecording: false,
       isProcessing: true,
-      isAssistantVoice: false,
     }),
     true
   );
@@ -386,16 +341,6 @@ test("Live Transcript reopen belongs only to an active normal dictation", async 
       manuallyCollapsed: true,
       isRecording: false,
       isProcessing: false,
-      isAssistantVoice: false,
-    }),
-    false
-  );
-  assert.equal(
-    shouldOfferLiveTranscriptReopen({
-      manuallyCollapsed: true,
-      isRecording: true,
-      isProcessing: false,
-      isAssistantVoice: true,
     }),
     false
   );

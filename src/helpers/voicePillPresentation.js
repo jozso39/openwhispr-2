@@ -173,41 +173,25 @@ export function resolveListeningEntrancePresentation({ isRecording, phase }) {
  * Resolve only the active voice presentation. Idle/hover styling remains owned
  * by App because it also depends on pointer and microphone availability state.
  */
-export function resolveVoiceActivityPresentation({
-  isRecording,
-  isProcessing,
-  isAssistantVoice,
-  assistantThinking,
-}) {
+export function resolveVoiceActivityPresentation({ isRecording, isProcessing }) {
   if (isRecording) {
-    return { activeState: "recording", compactPill: true, isAgentThinking: false };
-  }
-
-  if (assistantThinking || (isAssistantVoice && isProcessing)) {
-    return { activeState: "thinking", compactPill: false, isAgentThinking: true };
+    return { activeState: "recording", compactPill: true };
   }
 
   if (isProcessing) {
-    return { activeState: "thinking", compactPill: false, isAgentThinking: false };
+    return { activeState: "thinking", compactPill: false };
   }
 
-  return { activeState: null, compactPill: false, isAgentThinking: false };
+  return { activeState: null, compactPill: false };
 }
 
 /**
  * A collapsed Live Transcript can be reopened only while its owning dictation
- * is still recording or finalizing. Completed and Agent sessions must return
- * the pill to its normal identity instead of inheriting a stale chevron.
+ * is still recording or finalizing. A completed session must return the pill
+ * to its normal identity instead of inheriting a stale chevron.
  */
-export function shouldOfferLiveTranscriptReopen({
-  manuallyCollapsed,
-  isRecording,
-  isProcessing,
-  isAssistantVoice,
-}) {
-  return Boolean(
-    manuallyCollapsed && !isAssistantVoice && (Boolean(isRecording) || Boolean(isProcessing))
-  );
+export function shouldOfferLiveTranscriptReopen({ manuallyCollapsed, isRecording, isProcessing }) {
+  return Boolean(manuallyCollapsed && (Boolean(isRecording) || Boolean(isProcessing)));
 }
 
 /**
@@ -230,13 +214,8 @@ export function resolveVoicePillInteraction({
   };
 }
 
-export function shouldActivateVoicePill({
-  hasDragged,
-  liveTranscriptMounted,
-  isProcessing,
-  isAgentThinking,
-}) {
-  return Boolean((!hasDragged || liveTranscriptMounted) && !isProcessing && !isAgentThinking);
+export function shouldActivateVoicePill({ hasDragged, liveTranscriptMounted, isProcessing }) {
+  return Boolean((!hasDragged || liveTranscriptMounted) && !isProcessing);
 }
 
 export function isVoicePillActivationKey(key) {

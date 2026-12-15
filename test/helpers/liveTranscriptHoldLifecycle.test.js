@@ -63,7 +63,6 @@ async function mountLiveTranscript(t, initialProps = {}) {
     onWillOpen: () => {},
     isRecording: false,
     isProcessing: false,
-    isAssistantVoice: false,
     ...initialProps,
   };
   let panel;

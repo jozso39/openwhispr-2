@@ -112,11 +112,6 @@ import {
 } from "../stores/noteStore";
 import { fetchProviders as fetchStreamingProviders } from "../stores/streamingProvidersStore";
 import {
-  executeTranslationChain,
-  hasTextContent,
-  shouldRunTranslateStep,
-} from "../helpers/translationChain";
-import {
   applyChineseScript,
   applyChineseScriptAfterCleanup,
   getCleanupLanguageContext,
@@ -859,7 +854,6 @@ export default function ControlPanel({
           cohereModel: s.cohereModel,
           whisperModel: s.whisperModel,
           preferredLanguage: s.preferredLanguage,
-          translationSourceLanguage: s.translationSourceLanguage,
           keyterms:
             s.cloudTranscriptionProvider === "sarvam"
               ? getEffectiveDictionaryWords(s)
@@ -871,10 +865,9 @@ export default function ControlPanel({
         });
         if (result.success && result.transcription) {
           const rawText = result.transcription.text;
-          const translationRequested = result.transcription.route_kind === "translation";
-          if (!sameOwner() && (translationRequested || useCleanupModel)) return;
-          const requestedLanguage =
-            (translationRequested ? s.translationSourceLanguage : s.preferredLanguage) || "auto";
+          // A row recorded as a translation by an earlier build retries as plain dictation.
+          if (!sameOwner() && useCleanupModel) return;
+          const requestedLanguage = s.preferredLanguage || "auto";
           const transcriptLanguage =
             sarvamTranscriptLanguage(
               result.transcription.provider,
@@ -883,137 +876,15 @@ export default function ControlPanel({
             ) ?? requestedLanguage;
           let finalTranscription = result.transcription;
 
-          // A translation dictation must re-run cleanup-then-translate on retry, not plain cleanup.
-          let handledTranslation = false;
-          let outputLanguage = transcriptLanguage;
+          const outputLanguage = transcriptLanguage;
           let scriptHandledText: string | undefined;
           let cleanupHandledScript = false;
           const markScriptHandled = (): void => {
             cleanupHandledScript = true;
           };
-          if (translationRequested && sameOwner()) {
-            handledTranslation = true;
-            try {
-              const [
-                { default: ReasoningService },
-                { resolveReasoningRoute },
-                { getEffectiveCleanupModel, getSettings: getEffectiveSettings },
-              ] = await Promise.all([
-                import("../services/ReasoningService"),
-                import("../helpers/audioManager"),
-                import("../stores/settingsStore"),
-              ]);
-              if (!sameOwner()) return;
-              const settings = getEffectiveSettings();
-              const agentName = getAgentName();
-              const route = resolveReasoningRoute(rawText, settings, agentName, false, true);
-              if (route.kind === "translation") {
-                if (settings.useCleanupModel && !route.cleanupReachable) {
-                  const managedCleanup = getManagedScopeResolution(
-                    "dictationCleanup",
-                    settings.enterpriseSetupMode
-                  );
-                  if (managedCleanup.kind === "error") {
-                    toast({
-                      title: t("app.toasts.cleanupFailed.title"),
-                      ...providerErrorToastProps(managedCleanup, t),
-                      variant: "destructive",
-                    });
-                  }
-                }
-                const { text, translated, cleanupRetained } = await executeTranslationChain({
-                  text: rawText,
-                  cleanupReachable: route.cleanupReachable,
-                  runCleanup: (currentText: string) => {
-                    if (!sameOwner())
-                      throw new DOMException("Transcription cancelled", "AbortError");
-                    return ReasoningService.processText(
-                      currentText,
-                      getEffectiveCleanupModel(),
-                      agentName,
-                      {
-                        ...route.cleanupConfig,
-                        ...getCleanupLanguageContext(transcriptLanguage, s.chineseScriptPreference),
-                      },
-                      markScriptHandled
-                    );
-                  },
-                  runTranslate: (currentText: string) => {
-                    if (!sameOwner())
-                      throw new DOMException("Transcription cancelled", "AbortError");
-                    return ReasoningService.processText(
-                      currentText,
-                      route.model,
-                      agentName,
-                      route.config
-                    );
-                  },
-                  shouldTranslate: shouldRunTranslateStep(
-                    transcriptLanguage,
-                    settings.translationTargetLanguage
-                  ),
-                  onCleanupError: (cleanupError: unknown) => {
-                    if (!sameOwner()) return;
-                    logger.warn(
-                      "Cleanup step failed in translation chain, translating raw transcript",
-                      { error: (cleanupError as Error).message },
-                      "transcription"
-                    );
-                    // The chain still translates the raw transcript, so say why cleanup
-                    // was dropped rather than reporting a clean success (#2091).
-                    toast({
-                      title: t("app.toasts.cleanupFailed.title"),
-                      ...providerErrorToastProps(cleanupError, t),
-                      variant: "destructive",
-                    });
-                  },
-                  onEmptyTranslate: () =>
-                    logger.warn(
-                      "Translation step returned empty text, keeping previous text",
-                      {},
-                      "transcription"
-                    ),
-                  onUnchangedTranslate: () =>
-                    logger.warn(
-                      "Translation step returned unchanged text, keeping source text",
-                      {},
-                      "transcription"
-                    ),
-                });
-                if (!sameOwner()) return;
-                if (cleanupRetained && cleanupHandledScript) scriptHandledText = text;
-                if (text !== rawText) {
-                  const updated = await window.electronAPI.updateTranscriptionText(
-                    id,
-                    text,
-                    rawText
-                  );
-                  if (updated.success && updated.transcription) {
-                    finalTranscription = updated.transcription;
-                  }
-                }
-                if (translated && finalTranscription.text === text) {
-                  outputLanguage = settings.translationTargetLanguage || "auto";
-                }
-              } else {
-                // Translation disabled/unreachable since recording — fall through to cleanup.
-                handledTranslation = false;
-              }
-            } catch (translationError) {
-              if (!sameOwner()) return;
-              // Surface managed/policy refusals rather than swallowing them silently.
-              if ((translationError as { messageKey?: string })?.messageKey) {
-                toast({
-                  title: t("hooks.audioRecording.translationFallback.failedTitle"),
-                  ...providerErrorToastProps(translationError, t),
-                  variant: "destructive",
-                });
-              }
-            }
-          }
 
           // Apply AI reasoning if enabled
-          if (!handledTranslation && useCleanupModel && sameOwner()) {
+          if (useCleanupModel && sameOwner()) {
             try {
               const [
                 { default: ReasoningService },
@@ -1064,7 +935,7 @@ export default function ControlPanel({
                     ));
                   if (!sameOwner()) return;
                   if (cleanupHandledScript) scriptHandledText = reasonedText;
-                  if (hasTextContent(reasonedText) && reasonedText !== rawText) {
+                  if (reasonedText?.trim() && reasonedText !== rawText) {
                     const updated = await window.electronAPI.updateTranscriptionText(
                       id,
                       reasonedText,
@@ -1091,9 +962,6 @@ export default function ControlPanel({
           // An accepted cleanup reply keeps its script unless characters of the other
           // script remain. Other text uses the same source or target fallback as live
           // dictation, including a raw row retained after a failed write.
-          // Same rule as audioManager.getEffectiveOutputLanguage: only a completed
-          // translate step moves the text into the target language, so anything else
-          // still has to be scripted as the language that was dictated.
           try {
             const target = resolveChineseScriptTarget(
               outputLanguage,

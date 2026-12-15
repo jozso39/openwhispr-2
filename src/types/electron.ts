@@ -2156,7 +2156,6 @@ declare global {
           cohereModel: string;
           whisperModel: string;
           preferredLanguage?: string;
-          translationSourceLanguage?: string;
           sarvamMode?: SarvamMode;
           keyterms?: string[];
           transcriptionMode?: InferenceMode;
