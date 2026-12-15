@@ -299,7 +299,6 @@ export function buildStreamingSessionOptions({
   settings,
   language,
   keyterms,
-  voiceAgentRequested = false,
   pipelineOptions,
 }) {
   const options = {
@@ -322,9 +321,8 @@ export function buildStreamingSessionOptions({
         ? sarvamKeyterms(getEffectiveDictionaryWords(settings))
         : undefined;
   }
-  // Tinfoil realtime shows the live preview for normal dictation (#1120), but
-  // assistant voice skips it because the agent window owns that surface.
-  if (providerName === "tinfoil-realtime" && !voiceAgentRequested) {
+  // Tinfoil realtime shows the live preview for dictation (#1120).
+  if (providerName === "tinfoil-realtime") {
     options.preview = true;
   }
   if (providerName === "gemini" && options.mode !== "byok" && pipelineOptions) {

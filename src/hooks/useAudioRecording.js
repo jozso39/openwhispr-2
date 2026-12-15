@@ -801,7 +801,6 @@ export const useAudioRecording = (toast, options = {}) => {
         shouldShowStreamingPreview(
           settings.showTranscriptionPreview,
           settings.cloudTranscriptionMode,
-          !!audioManagerRef.current?.voiceAgentRequested,
           audioManagerRef.current?.streamingSupportsLivePartials !== false
         )
       ) {

@@ -141,33 +141,9 @@ export function resolveTranslationDisplayProvider({ translationMode, translation
   return resolveModeDisplayProvider(translationMode, translationProvider);
 }
 
-// Decides which reasoning path ("translation" | "agent" | "cleanup" | "skip")
-// a finished dictation takes. A recording started via the voice assistant
-// hotkey always takes the agent path, winning over a stale translation flag.
-// Standalone commands stream into the agent window (which resolves the Voice
-// Assistant scope itself and reports configuration problems in-conversation),
-// so the dictation agent's reachability only gates selection edits — that
-// check happens at the selection disposition, not here. Normal dictation only
-// runs cleanup (or skips when unconfigured). A translation recording degrades
-// to cleanup instead: the transcript is still a useful dictation without the
-// translation step.
-export function resolveDictationRouteKind({
-  cleanupReachable,
-  voiceAgentRequested,
-  translationRequested,
-  translationReachable,
-}) {
-  if (voiceAgentRequested) {
-    return "agent";
-  }
-  if (translationRequested) {
-    if (translationReachable) return "translation";
-    return cleanupReachable ? "cleanup" : "skip";
-  }
-  if (cleanupReachable) {
-    return "cleanup";
-  }
-  return "skip";
+// Decides which reasoning path ("cleanup" | "skip") a finished dictation takes.
+export function resolveDictationRouteKind({ cleanupReachable }) {
+  return cleanupReachable ? "cleanup" : "skip";
 }
 
 // Whether text a transcription provider already rewrote (AssemblyAI Dictation)
