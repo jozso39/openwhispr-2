@@ -3067,7 +3067,6 @@ class IPCHandlers {
       if (!ONBOARDING_DEMO_STATUSES.has(event.status)) return false;
       const text = typeof event.text === "string" ? event.text.slice(0, 20000) : undefined;
       const message = typeof event.message === "string" ? event.message.slice(0, 500) : undefined;
-      const tool = typeof event.tool === "string" ? event.tool.slice(0, 64) : undefined;
       const level = Number.isFinite(event.level)
         ? Math.min(1, Math.max(0, event.level))
         : undefined;
@@ -3077,7 +3076,6 @@ class IPCHandlers {
         status: event.status,
         text,
         message,
-        tool,
         level,
       });
       return true;
@@ -3586,16 +3584,12 @@ class IPCHandlers {
     // opens the mic; an older attempt cannot release a newer reservation.
     ipcMain.handle(
       "dictation-lifecycle-state-changed",
-      (event, state, attempt, voiceAgentRequested) => {
+      (event, state, attempt) => {
         const dictationWindow = this.windowManager.mainWindow;
         if (!isFromWindow(event, dictationWindow) || typeof attempt !== "string" || !attempt) {
           return false;
         }
-        return this.windowManager.setDictationLifecycleState(
-          state,
-          attempt,
-          voiceAgentRequested === true
-        );
+        return this.windowManager.setDictationLifecycleState(state, attempt);
       }
     );
 
@@ -7224,7 +7218,7 @@ class IPCHandlers {
             }
           }
 
-          // Re-register non-dictation slots (meeting, agent, translation) that were unregistered on capture enter
+          // Re-register non-dictation slots (meeting) that were unregistered on capture enter
           for (const [slot, info] of hotkeyManager.slots) {
             const hotkeys = info?.hotkeys || [];
             if (
@@ -19917,83 +19911,6 @@ class IPCHandlers {
       }
       return this.cortiStreaming.getStatus();
     });
-
-    // Agent mode handlers
-    ipcMain.handle("update-voice-agent-hotkey", async (_event, hotkey) =>
-      runHotkeyExclusive(this.windowManager.hotkeyManager, async () => {
-        const hotkeyManager = this.windowManager.hotkeyManager;
-        const voiceAgentCallback = this.windowManager._voiceAgentHotkeyCallback;
-        if (!voiceAgentCallback) {
-          return { success: false };
-        }
-
-        if (!hotkey) {
-          const removed = await hotkeyManager.unregisterSlot("voiceAgent");
-          if (removed === false) return { success: false };
-          this.environmentManager.saveVoiceAgentKey?.("");
-          this.windowManager.reconcileNativeKeyListeners();
-          this._notifyHotkeyChanged("");
-          return { success: true, message: "Voice agent hotkey cleared" };
-        }
-
-        const result = await hotkeyManager.registerSlot("voiceAgent", hotkey, voiceAgentCallback, {
-          atomic: true,
-        });
-        this.windowManager.reconcileNativeKeyListeners();
-        if (result.success) {
-          this.environmentManager.saveVoiceAgentKey?.(hotkey);
-          this._notifyHotkeyChanged(hotkey);
-          return { success: true, message: `Voice agent hotkey updated to: ${hotkey}` };
-        }
-
-        return { success: false, message: result.error };
-      })
-    );
-
-    ipcMain.handle("get-voice-agent-key", async () => {
-      return this.environmentManager.getVoiceAgentKey?.() || "";
-    });
-
-    ipcMain.handle("update-translation-hotkey", async (_event, hotkey) =>
-      runHotkeyExclusive(this.windowManager.hotkeyManager, async () => {
-        const hotkeyManager = this.windowManager.hotkeyManager;
-        const translationCallback = this.windowManager._translationHotkeyCallback;
-        if (!translationCallback) {
-          return { success: false };
-        }
-
-        if (!hotkey) {
-          const removed = await hotkeyManager.unregisterSlot("translation");
-          if (removed === false) return { success: false };
-          this.environmentManager.saveTranslationKey?.("");
-          this.windowManager.reconcileNativeKeyListeners();
-          this._notifyHotkeyChanged("");
-          return { success: true, message: "Translation hotkey cleared" };
-        }
-
-        const result = await hotkeyManager.registerSlot(
-          "translation",
-          hotkey,
-          translationCallback,
-          {
-            atomic: true,
-          }
-        );
-        this.windowManager.reconcileNativeKeyListeners();
-        if (result.success) {
-          this.environmentManager.saveTranslationKey?.(hotkey);
-          this._notifyHotkeyChanged(hotkey);
-          return { success: true, message: `Translation hotkey updated to: ${hotkey}` };
-        }
-
-        return { success: false, message: result.error };
-      })
-    );
-
-    ipcMain.handle("get-translation-key", async () => {
-      return this.environmentManager.getTranslationKey?.() || "";
-    });
-
 
     const authorizeCalendar = async (event, requestId, authorize) => {
       requestId = requestId || crypto.randomUUID();

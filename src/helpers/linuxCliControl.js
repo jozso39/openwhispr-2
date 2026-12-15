@@ -8,17 +8,22 @@ const CONTROL_FLAG_MAP = Object.freeze({
   "--start-dictation": { action: "start-dictation", dbusMethod: "StartDictation" },
   "--stop-dictation": { action: "stop-dictation", dbusMethod: "StopDictation" },
   "--cancel-dictation": { action: "cancel-dictation", dbusMethod: "CancelDictation" },
-  "--toggle-voice-agent": { action: "toggle-voice-agent", dbusMethod: "ToggleVoiceAgent" },
-  "--toggle-translation": { action: "toggle-translation", dbusMethod: "ToggleTranslation" },
   "--toggle-meeting": { action: "toggle-meeting", dbusMethod: "ToggleMeeting" },
 });
+
+// Flags of removed features. A compositor binding or script written for an
+// older build may still pass them: they are read as control flags that do
+// nothing, so they never fall through to a launch that opens the app.
+const RETIRED_CONTROL_FLAGS = new Set(["--toggle-voice-agent", "--toggle-translation"]);
 
 function parseLinuxControlArgv(argv) {
   if (!Array.isArray(argv)) return null;
   for (const arg of argv) {
     if (typeof arg !== "string") continue;
-    const match = CONTROL_FLAG_MAP[arg.trim()];
-    if (match) return { flag: arg.trim(), ...match };
+    const flag = arg.trim();
+    const match = CONTROL_FLAG_MAP[flag];
+    if (match) return { flag, ...match };
+    if (RETIRED_CONTROL_FLAGS.has(flag)) return { flag, action: "retired", dbusMethod: null };
   }
   return null;
 }
@@ -38,11 +43,7 @@ function dispatchLinuxControlAction(action, windowManager) {
     case "cancel-dictation":
       windowManager.cancelDictationExternal();
       return true;
-    case "toggle-voice-agent":
-      windowManager.sendToggleVoiceAgent();
-      return true;
-    case "toggle-translation":
-      windowManager.sendToggleTranslation();
+    case "retired":
       return true;
     case "toggle-meeting":
       void windowManager.startManualMeeting({ activate: false, startSource: "hotkey" });

@@ -120,7 +120,7 @@ function DemoVoicePill({
   onStop: () => void;
 }) {
   const listening = isListening(status);
-  const busy = status === "processing" || status === "replying";
+  const busy = status === "processing";
   const phase = useListeningEntrancePhase(listening);
   const entrance = resolveListeningEntrancePresentation({ isRecording: listening, phase });
   // Processing collapses to the logo and lights the Signal glow, as the

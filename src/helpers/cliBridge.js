@@ -540,16 +540,6 @@ class CliBridge {
         );
         return { data: { action: "cancel", state } };
       }),
-      exact("POST", "/v1/voice-agent/toggle", () => {
-        const wm = requireWindowManager();
-        wm.sendToggleVoiceAgent();
-        return { data: { action: "toggle", target: "voice-agent" } };
-      }),
-      exact("POST", "/v1/translation/toggle", () => {
-        const wm = requireWindowManager();
-        wm.sendToggleTranslation();
-        return { data: { action: "toggle", target: "translation" } };
-      }),
       exact("POST", "/v1/meeting/toggle", async () => {
         const wm = requireWindowManager();
         await wm.startManualMeeting({ activate: false, startSource: "hotkey" });

@@ -11,6 +11,7 @@ const {
   DBUS_INTERFACE,
   buildToggleCommand,
   buildCosmicToggleCommand,
+  RETIRED_SLOTS,
 } = LinuxDbusService;
 const {
   MODIFIER_CANONICAL,
@@ -27,8 +28,6 @@ const COSMIC_MODIFIER_ORDER = ["Super", "Ctrl", "Alt", "Shift"];
 const SLOT_DESCRIPTIONS = Object.freeze({
   dictation: "OpenWhispr Toggle",
   meeting: "OpenWhispr Meeting",
-  voiceAgent: "OpenWhispr Voice Assistant",
-  translation: "OpenWhispr Translation",
 });
 
 function getCosmicCustomShortcutsPath(env = process.env) {
@@ -626,6 +625,15 @@ class CosmicShortcutManager {
     } catch (err) {
       debugLogger.log?.(`[CosmicShortcut] Failed to unregister slot "${slotName}":`, err.message);
       return false;
+    }
+  }
+
+  // Entries older builds wrote for slots that are gone (the voice assistant,
+  // translation); unregistering a slot this run never registered removes the
+  // file entry that spawns its old command.
+  async removeRetiredKeybindings() {
+    for (const slotName of RETIRED_SLOTS) {
+      await this.unregisterKeybinding(slotName);
     }
   }
 

@@ -1080,7 +1080,7 @@ class WindowManager {
     }
   }
 
-  setDictationLifecycleState(state, attempt, voiceAgentRequested = false) {
+  setDictationLifecycleState(state, attempt) {
     const nextState = normalizeDictationLifecycle(state);
     if (attempt !== undefined) {
       if (nextState === DICTATION_LIFECYCLE.PREPARING && !this._dictationAttempt) {
@@ -1097,7 +1097,7 @@ class WindowManager {
     this._dictationLifecycleState = nextState;
     this._isDictatingToggle = isDictationRecording(nextState);
     this.syncUserRecording();
-    this.onDictationStateChanged?.(nextState, voiceAgentRequested);
+    this.onDictationStateChanged?.(nextState);
     return true;
   }
 
@@ -1106,7 +1106,7 @@ class WindowManager {
     return this._isDictatingToggle;
   }
 
-  // Preparing, recording or processing: the agent window stays off the mic.
+  // Preparing, recording or processing.
   isDictationActive() {
     return this._dictationLifecycleState !== DICTATION_LIFECYCLE.IDLE;
   }
@@ -1123,12 +1123,9 @@ class WindowManager {
     }
   }
 
-  // Talking to the assistant is the user recording too: it must not read as a
-  // meeting starting.
+  // Dictating must not read as a meeting starting.
   syncUserRecording() {
-    this.meetingDetectionEngine?.setUserRecording(
-      this._isDictatingToggle
-    );
+    this.meetingDetectionEngine?.setUserRecording(this._isDictatingToggle);
   }
 
   isDictationProcessing() {
@@ -1137,16 +1134,6 @@ class WindowManager {
 
   sendToggleDictation() {
     this._sendDictationToggle("toggle-dictation", "dictation");
-  }
-
-  // The voice edit hotkey records in the dictation window: with text selected
-  // the take edits it in place, otherwise it is an ordinary dictation.
-  sendToggleVoiceAgent() {
-    this._sendDictationToggle("toggle-voice-agent", "assistant");
-  }
-
-  sendToggleTranslation() {
-    this._sendDictationToggle("toggle-translation", "translation");
   }
 
   // The pill explains a refused meeting start the way it explains a refused

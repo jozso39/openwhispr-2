@@ -1851,48 +1851,21 @@ export interface PrivatePlacementBackupRow {
   workspace_id: string;
 }
 
-export type OnboardingDemoKind = "dictation" | "assistant";
+export type OnboardingDemoKind = "dictation";
 /**
  * "partial" streams the transcript, "processing" carries the final transcript,
- * "replying" streams the assistant demo's reply, and "level" mirrors the
- * microphone level while listening.
+ * and "level" mirrors the microphone level while listening.
  */
 export type OnboardingDemoStatus =
-  "listening" | "level" | "processing" | "partial" | "replying" | "success" | "error";
+  "listening" | "level" | "processing" | "partial" | "success" | "error";
 export interface OnboardingDemoEvent {
   demoId: string;
   kind: OnboardingDemoKind;
   status: OnboardingDemoStatus;
   text?: string;
   message?: string;
-  /** Tool the assistant is running while it replies (a tool registry name). */
-  tool?: string;
   /** Microphone input level, 0..1, on "level" events. */
   level?: number;
-}
-
-/**
- * What the agent window shows: the pill, the composer above it, the modal, or
- * (standalone) a card the turn waits on, above the compact pill.
- */
-export type AgentWindowLayout = "pill" | "typing" | "standalone" | "modal";
-
-/** The agent window's voice take, which keeps dictation off the microphone while recording. */
-export type AgentVoiceState = "idle" | "recording" | "transcribing";
-
-/** A conversational wake-word command, sent from the dictation window to the agent window. */
-export interface AgentWindowCommand {
-  text: string;
-  /** Where the command's text inference was routed when it was spoken (`inferenceRoutingKey`). */
-  inferenceRoute?: string;
-  /** The originating workspace when the command was spoken, checked again before dispatch. */
-  workspaceId?: string | null;
-  /** Base64 screenshot without a data-URL prefix. */
-  attachment: { image: string; mediaType: string } | null;
-  /** Text selected in another app when the command was spoken. */
-  selectedContext: { text: string; source: "external" } | null;
-  /** When the command was spoken (ISO), so main can refuse it after an account change. */
-  spokenAt?: string;
 }
 
 export interface ReferralItem {

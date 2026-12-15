@@ -33,10 +33,10 @@ function createLocalCleanupPrewarm(modelManager) {
       systemPrompt = normalizedPrompt;
       update();
     },
-    setLifecycleState(state, voiceAgentRequested = false) {
+    setLifecycleState(state) {
       if (state !== DICTATION_LIFECYCLE.RECORDING && state !== DICTATION_LIFECYCLE.IDLE) return;
       // The onboarding assistant also records in the dictation window, but skips cleanup.
-      const needsCleanup = state === DICTATION_LIFECYCLE.RECORDING && !voiceAgentRequested;
+      const needsCleanup = state === DICTATION_LIFECYCLE.RECORDING;
       if (active === needsCleanup) return;
       active = needsCleanup;
       update();

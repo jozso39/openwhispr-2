@@ -8,19 +8,30 @@ const DEFAULT_NAME_REQUEST_TIMEOUT_MS = 5000;
 const SLOT_DBUS_METHOD = Object.freeze({
   dictation: "Toggle",
   meeting: "ToggleMeeting",
+});
+
+// Methods of removed hotkey slots. The service no longer exports them; they are
+// named only so the shortcut backends can find and remove bindings older
+// builds wrote for those slots.
+const RETIRED_SLOT_DBUS_METHOD = Object.freeze({
   voiceAgent: "ToggleVoiceAgent",
   translation: "ToggleTranslation",
 });
+const RETIRED_SLOTS = Object.freeze(Object.keys(RETIRED_SLOT_DBUS_METHOD));
+
+function toggleMethodFor(slotName) {
+  return SLOT_DBUS_METHOD[slotName] || RETIRED_SLOT_DBUS_METHOD[slotName] || "Toggle";
+}
 
 function buildToggleCommand(slotName = "dictation") {
-  const method = SLOT_DBUS_METHOD[slotName] || "Toggle";
+  const method = toggleMethodFor(slotName);
   return `dbus-send --session --type=method_call --dest=${DBUS_SERVICE_NAME} ${DBUS_OBJECT_PATH} ${DBUS_INTERFACE}.${method}`;
 }
 
 // cosmic-comp executes Action::Spawn via `/bin/sh -c`, so fall back to systemd's
 // `busctl` on distros (Fedora COSMIC, NixOS) where `dbus-tools` isn't preinstalled.
 function buildCosmicToggleCommand(slotName = "dictation") {
-  const method = SLOT_DBUS_METHOD[slotName] || "Toggle";
+  const method = toggleMethodFor(slotName);
   return `${buildToggleCommand(slotName)} 2>/dev/null || busctl --user --expect-reply=no call ${DBUS_SERVICE_NAME} ${DBUS_OBJECT_PATH} ${DBUS_INTERFACE} ${method} 2>/dev/null || true`;
 }
 
@@ -41,14 +52,10 @@ class LinuxDbusService {
     this.callbacks = {
       dictation: null,
       meeting: null,
-      voiceAgent: null,
-      translation: null,
     };
     this.defaultCallbacks = {
       dictation: null,
       meeting: null,
-      voiceAgent: null,
-      translation: null,
     };
     this.handlers = {
       startDictation: null,
@@ -183,8 +190,6 @@ class LinuxDbusService {
           this.callbacks.dictation?.(undefined, "up");
         },
         ToggleMeeting: () => invokeToggle("meeting"),
-        ToggleVoiceAgent: () => invokeToggle("voiceAgent"),
-        ToggleTranslation: () => invokeToggle("translation"),
         GetStatus: () => String(this.handlers.getStatus?.() || "idle"),
       };
 
@@ -230,5 +235,6 @@ module.exports.DBUS_SERVICE_NAME = DBUS_SERVICE_NAME;
 module.exports.DBUS_OBJECT_PATH = DBUS_OBJECT_PATH;
 module.exports.DBUS_INTERFACE = DBUS_INTERFACE;
 module.exports.SLOT_DBUS_METHOD = SLOT_DBUS_METHOD;
+module.exports.RETIRED_SLOTS = RETIRED_SLOTS;
 module.exports.buildToggleCommand = buildToggleCommand;
 module.exports.buildCosmicToggleCommand = buildCosmicToggleCommand;

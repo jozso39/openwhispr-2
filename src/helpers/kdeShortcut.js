@@ -164,6 +164,9 @@ function callWithTimeout(label, timeoutMs, invoke) {
 }
 
 const COMPONENT_NAME = "openwhispr";
+// Slots older builds registered that are gone: the chat agent, the voice
+// assistant and translation.
+const RETIRED_SLOT_NAMES = ["agent", "voiceAgent", "translation"];
 
 class KDEShortcutManager {
   constructor({ callTimeoutMs = KDE_DBUS_CALL_TIMEOUT_MS } = {}) {
@@ -453,8 +456,12 @@ class KDEShortcutManager {
     }
   }
 
-  async removeRetiredAgentKeybinding() {
-    await this.unregisterKeybinding("agent");
+  // KGlobalAccel keeps the actions older builds registered for slots that are
+  // gone (the chat agent, the voice assistant, translation), with their keys.
+  async removeRetiredKeybindings() {
+    for (const slotName of RETIRED_SLOT_NAMES) {
+      await this.unregisterKeybinding(slotName);
+    }
   }
 
   close() {
