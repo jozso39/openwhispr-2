@@ -9,7 +9,6 @@ export {
   getDefaultPromptText,
   appendDictionarySuffix,
   appendScreenContextSuffix,
-  appendPlainTextResponseSuffix,
   wrapCleanupTranscript,
 } from "./prompts/index";
 export { resolvePromptLanguage, type PromptLanguageInput } from "./prompts/index";

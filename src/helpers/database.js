@@ -3054,15 +3054,7 @@ class DatabaseManager {
         if (!err.message.includes("duplicate column")) throw err;
       }
 
-      // Space vector purges owed to Qdrant while the sidecar was down/booting;
-      // drained on the next semantic search activation.
-      this.db.exec(`
-        CREATE TABLE IF NOT EXISTS pending_vector_purges (
-          space_id   INTEGER PRIMARY KEY,
-          created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-        )
-      `);
-      this._initVectorChangeJournal();
+      this._dropVectorChangeTriggers();
       try {
         noteUndo.initializeNoteUndo(this.db);
         this.noteUndoReady = true;
@@ -8891,108 +8883,15 @@ class DatabaseManager {
     }
   }
 
-  _initVectorChangeJournal() {
-    this.db.transaction(() => {
-      const journalExists = this.db
-        .prepare(
-          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pending_vector_changes'"
-        )
-        .get();
-      // AUTOINCREMENT keeps acknowledgements unique even after the queue is
-      // emptied or a deleted note id is reused while indexing is in flight.
-      this.db.exec(`
-        CREATE TABLE IF NOT EXISTS pending_vector_changes (
-          revision INTEGER PRIMARY KEY AUTOINCREMENT,
-          note_id INTEGER NOT NULL UNIQUE
-        );
-        CREATE TRIGGER IF NOT EXISTS notes_vector_insert AFTER INSERT ON notes BEGIN
-          INSERT INTO pending_vector_changes (note_id) VALUES (NEW.id)
-          ON CONFLICT(note_id) DO UPDATE SET revision = excluded.revision;
-        END;
-        CREATE TRIGGER IF NOT EXISTS notes_vector_update
-        AFTER UPDATE OF title, content, enhanced_content, space_id, folder_id, deleted_at ON notes
-        WHEN OLD.title IS NOT NEW.title OR OLD.content IS NOT NEW.content
-          OR OLD.enhanced_content IS NOT NEW.enhanced_content
-          OR OLD.space_id IS NOT NEW.space_id OR OLD.folder_id IS NOT NEW.folder_id
-          OR OLD.deleted_at IS NOT NEW.deleted_at
-        BEGIN
-          INSERT INTO pending_vector_changes (note_id) VALUES (NEW.id)
-          ON CONFLICT(note_id) DO UPDATE SET revision = excluded.revision;
-        END;
-        CREATE TRIGGER IF NOT EXISTS notes_vector_delete AFTER DELETE ON notes BEGIN
-          INSERT INTO pending_vector_changes (note_id) VALUES (OLD.id)
-          ON CONFLICT(note_id) DO UPDATE SET revision = excluded.revision;
-        END;
-      `);
-      if (!journalExists) this.enqueueAllVectorChanges();
-    })();
-  }
-
-  getPendingVectorChanges(limit = 50, afterRevision = 0) {
-    if (!this.db) throw new Error("Database not initialized");
-    return this.db
-      .prepare(
-        "SELECT note_id, revision FROM pending_vector_changes WHERE revision > ? ORDER BY revision LIMIT ?"
-      )
-      .all(afterRevision, limit);
-  }
-
-  clearPendingVectorChange(noteId, revision) {
-    if (!this.db) throw new Error("Database not initialized");
-    const result = this.db
-      .prepare("DELETE FROM pending_vector_changes WHERE note_id = ? AND revision = ?")
-      .run(noteId, revision);
-    return { success: true, changes: result.changes };
-  }
-
-  enqueueAllVectorChanges() {
-    if (!this.db) throw new Error("Database not initialized");
+  // Older builds journaled every note change for the semantic search index,
+  // which this build no longer has. Its tables and rows stay on disk; only the
+  // triggers go, so the journal stops growing.
+  _dropVectorChangeTriggers() {
     this.db.exec(`
-      INSERT INTO pending_vector_changes (note_id) SELECT id FROM notes WHERE TRUE
-      ON CONFLICT(note_id) DO UPDATE SET revision = excluded.revision
+      DROP TRIGGER IF EXISTS notes_vector_insert;
+      DROP TRIGGER IF EXISTS notes_vector_update;
+      DROP TRIGGER IF EXISTS notes_vector_delete;
     `);
-    return { success: true };
-  }
-
-  getNoteForVectorIndex(noteId) {
-    if (!this.db) throw new Error("Database not initialized");
-    // The durable index spans accounts; renderer/search reads still use the
-    // scoped getNote API before exposing any indexed result.
-    return this.db.prepare("SELECT * FROM notes WHERE id = ?").get(noteId) || null;
-  }
-
-  addPendingVectorPurge(spaceId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      this.db
-        .prepare("INSERT OR IGNORE INTO pending_vector_purges (space_id) VALUES (?)")
-        .run(spaceId);
-      return { success: true };
-    } catch (error) {
-      debugLogger.error("Error adding pending vector purge", { error: error.message }, "spaces");
-      throw error;
-    }
-  }
-
-  getPendingVectorPurges() {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      return this.db.prepare("SELECT space_id FROM pending_vector_purges").all();
-    } catch (error) {
-      debugLogger.error("Error getting pending vector purges", { error: error.message }, "spaces");
-      throw error;
-    }
-  }
-
-  clearPendingVectorPurge(spaceId) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      this.db.prepare("DELETE FROM pending_vector_purges WHERE space_id = ?").run(spaceId);
-      return { success: true };
-    } catch (error) {
-      debugLogger.error("Error clearing pending vector purge", { error: error.message }, "spaces");
-      throw error;
-    }
   }
 
   getActions() {

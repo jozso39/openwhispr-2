@@ -11,12 +11,7 @@ import {
 import { getBaseLanguageCode, getLanguageInstruction } from "../../utils/languageSupport";
 import { splitSharedDictionaryWords } from "../../utils/snippets";
 import type { ChineseScriptTarget } from "../../utils/chineseScript";
-import {
-  PROMPT_KINDS,
-  PLAIN_TEXT_RESPONSE_SUFFIX,
-  CARET_RESPONSE_DISPOSITION_SUFFIX,
-  type PromptKind,
-} from "./registry";
+import { PROMPT_KINDS, type PromptKind } from "./registry";
 
 export { PROMPT_KINDS, PROMPT_KIND_LIST, type PromptKind } from "./registry";
 
@@ -107,16 +102,6 @@ export function appendScreenContextSuffix(prompt: string, uiLanguage?: string): 
   // The assistant prompts it joins stay on the UI language's set.
   const { promptLocale } = resolvePromptLanguage({ language: null, uiLanguage });
   return prompt + promptText("screenContextSuffix", promptLocale);
-}
-
-// An answer typed at the user's caret in another app. Append after every other
-// suffix: trailing instructions are the ones models weight most.
-export function appendPlainTextResponseSuffix(prompt: string, requireDisposition = false): string {
-  return (
-    prompt +
-    PLAIN_TEXT_RESPONSE_SUFFIX +
-    (requireDisposition ? CARET_RESPONSE_DISPOSITION_SUFFIX : "")
-  );
 }
 
 // Auto-detect with a Chinese script preference: the script for Chinese passages

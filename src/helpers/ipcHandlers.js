@@ -4184,7 +4184,6 @@ class IPCHandlers {
     ipcMain.handle("db-move-folder-to-space", async (event, id, spaceId) => {
       const result = this.databaseManager.moveFolderToSpace(id, spaceId);
       if (result?.success) {
-        // Qdrant payloads carry space_id — the triggers journaled the moved notes.
         this.noteFiles.containersChanged();
         if (result.folder) {
           setImmediate(() => broadcastToWindows("folder-synced", result.folder));
@@ -4266,7 +4265,6 @@ class IPCHandlers {
         "space-synced",
         this.databaseManager.getSpace(this.databaseManager.getDefaultPrivateSpaceId())
       );
-      // Moved notes carry their space in Qdrant payloads; the triggers journaled them.
       return { success: true };
     });
 
@@ -4311,7 +4309,6 @@ class IPCHandlers {
               : this.databaseManager.getPrivateSpaceId(toWorkspaceId);
           broadcastToWindows("space-synced", this.databaseManager.getSpace(targetId));
         }
-        // Moved notes carry their space in Qdrant payloads; the triggers journaled them.
         return { success: true, ...moved };
       }
     );
@@ -4665,8 +4662,6 @@ class IPCHandlers {
       if (result?.success) {
         this._sweepOrphanedMeetingAudio();
         if (!result.preservedForOtherAccounts) {
-          // The purge row and the relocated notes' trigger rows drain together.
-          this.databaseManager.addPendingVectorPurge(result.spaceId);
           for (const note of result.relocatedNotes ?? []) {
             this._asyncMirrorWrite(note);
           }
@@ -4762,11 +4757,7 @@ class IPCHandlers {
     });
 
     ipcMain.handle("db-delete-agent-conversation", async (event, id) => {
-      const result = this.databaseManager.deleteAgentConversation(id);
-      if (this.vectorIndex?.isReady?.()) {
-        this.vectorIndex.deleteConversationChunks(id).catch(() => {});
-      }
-      return result;
+      return this.databaseManager.deleteAgentConversation(id);
     });
 
     ipcMain.handle("db-update-agent-conversation-title", async (event, id, title) => {
@@ -4776,21 +4767,7 @@ class IPCHandlers {
     ipcMain.handle(
       "db-add-agent-message",
       async (event, conversationId, role, content, metadata) => {
-        const result = this.databaseManager.addAgentMessage(
-          conversationId,
-          role,
-          content,
-          metadata
-        );
-        if (result && this.vectorIndex?.isReady?.()) {
-          const conv = this.databaseManager.getAgentConversation(conversationId);
-          if (conv && conv.messages?.length % 3 === 0) {
-            this.vectorIndex
-              .upsertConversationChunks(conversationId, conv.title, conv.messages)
-              .catch(() => {});
-          }
-        }
-        return result;
+        return this.databaseManager.addAgentMessage(conversationId, role, content, metadata);
       }
     );
 

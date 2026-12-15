@@ -202,11 +202,6 @@ jobs:
       - name: Download yt-dlp binary
         run: node scripts/download-yt-dlp.js --current
 
-      - name: Download Qdrant binary
-        run: node scripts/download-qdrant.js --current
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
-
       - name: Download meeting AEC helper
         run: node scripts/download-meeting-aec-helper.js --current
         env:
@@ -370,11 +365,6 @@ jobs:
 
       - name: Download yt-dlp binary
         run: node scripts/download-yt-dlp.js --current
-
-      - name: Download Qdrant binary
-        run: node scripts/download-qdrant.js --current
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
 
       - name: Download meeting AEC helper
         run: node scripts/download-meeting-aec-helper.js --current
@@ -554,11 +544,6 @@ jobs:
 
       - name: Download yt-dlp binary
         run: node scripts/download-yt-dlp.js --current --platform darwin --arch ${{ matrix.arch }}
-
-      - name: Download Qdrant binary
-        run: node scripts/download-qdrant.js --current --platform darwin --arch ${{ matrix.arch }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
 
       - name: Download meeting AEC helper
         run: node scripts/download-meeting-aec-helper.js --current --platform darwin --arch ${{ matrix.arch }}
