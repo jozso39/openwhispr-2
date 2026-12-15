@@ -60,6 +60,15 @@
         "description": "麥克風在音訊介面上插入的輸入孔。如果筆記錄音聽不到接在第二個輸入孔的麥克風，請選擇輸入 2。",
         "input1": "輸入 1",
         "input2": "輸入 2"
+      },
+      "retranscribe": {
+        "title": "會後改善轉寫",
+        "description": "停止後，用筆記錄音的本機模型依每位說話者的發言重新轉寫儲存的錄音，並取代即時轉寫。可在錄音選單中還原即時轉寫。",
+        "needsAudio": "需要儲存會議音訊：請在隱私設定中開啟保留音訊。"
+      },
+      "afterOnly": {
+        "title": "僅在會後轉寫",
+        "description": "會議期間不顯示即時文字：停止後才出現轉寫。"
       }
     }
   },
@@ -4885,6 +4894,28 @@
       "loading": "正在載入筆記…",
       "retry": "無法載入筆記。重試",
       "results": "{{count}} / {{total}} 篇筆記"
+    },
+    "retranscribe": {
+      "menuAction": "從音訊重新轉寫",
+      "restoreAction": "還原即時轉寫",
+      "queued": "正在等待重新轉寫錄音…",
+      "running": "正在重新轉寫錄音… {{percent}}%",
+      "done": "已從錄音重新轉寫。",
+      "restored": "已還原即時轉寫。",
+      "cancel": "取消",
+      "errors": {
+        "NO_AUDIO": "錄音已不再儲存。",
+        "NOTE_GONE": "此筆記已不存在。",
+        "NOTE_RECORDING": "請先停止錄音。",
+        "TOO_LITTLE_SPEECH": "錄音得到的文字比即時轉寫少，因此保留了即時轉寫。",
+        "PARTLY_KEPT": "已重新轉寫。錄音中有一部分得到的文字太少，因此該部分保留了即時轉寫。",
+        "TRANSCRIPTION_FAILED": "無法用本機模型轉寫錄音。",
+        "POLICY": "你的組織不允許使用此本機模型。",
+        "MODEL_NOT_DOWNLOADED": "請先在設定中下載筆記錄音的本機模型。",
+        "NO_LOCAL_MODEL": "請先在設定中為筆記錄音選擇本機模型。",
+        "NOTHING_TO_RESTORE": "沒有可還原的即時轉寫。",
+        "FAILED": "無法重新轉寫錄音。"
+      }
     }
   },
   "dictionary": {

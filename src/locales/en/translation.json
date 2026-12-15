@@ -60,6 +60,15 @@
         "description": "The input your microphone is plugged into on an audio interface. Pick Input 2 if Note Recording hears nothing from a mic on the interface's second input.",
         "input1": "Input 1",
         "input2": "Input 2"
+      },
+      "retranscribe": {
+        "title": "Improve the transcript after the meeting",
+        "description": "After Stop, the saved recording is transcribed again with Note Recording's local model, one speaker turn at a time, and replaces the live transcript. The recordings menu can restore the live one.",
+        "needsAudio": "Needs saved meeting audio: turn on keeping audio in Privacy settings."
+      },
+      "afterOnly": {
+        "title": "Transcribe after the meeting only",
+        "description": "No live text during the meeting: the transcript appears after Stop."
       }
     }
   },
@@ -5470,6 +5479,28 @@
       "loading": "Loading notes…",
       "retry": "Couldn’t load notes. Try again",
       "results": "{{count}} of {{total}} notes"
+    },
+    "retranscribe": {
+      "menuAction": "Re-transcribe from audio",
+      "restoreAction": "Restore live transcript",
+      "queued": "Waiting to re-transcribe from the recording…",
+      "running": "Re-transcribing from the recording… {{percent}}%",
+      "done": "Transcript re-transcribed from the recording.",
+      "restored": "Live transcript restored.",
+      "cancel": "Cancel",
+      "errors": {
+        "NO_AUDIO": "The recording is no longer saved.",
+        "NOTE_GONE": "This note no longer exists.",
+        "NOTE_RECORDING": "Stop the recording first.",
+        "TOO_LITTLE_SPEECH": "The recording gave less text than the live transcript, so the live transcript was kept.",
+        "PARTLY_KEPT": "Re-transcribed. Part of the recording gave too little text, so its live transcript was kept.",
+        "TRANSCRIPTION_FAILED": "Couldn't transcribe the recording with the local model.",
+        "POLICY": "Your organization doesn't allow this local model.",
+        "MODEL_NOT_DOWNLOADED": "Download Note Recording's local model in Settings first.",
+        "NO_LOCAL_MODEL": "Choose a local model for Note Recording in Settings first.",
+        "NOTHING_TO_RESTORE": "There is no live transcript to restore.",
+        "FAILED": "Couldn't re-transcribe the recording."
+      }
     }
   },
   "dictionary": {

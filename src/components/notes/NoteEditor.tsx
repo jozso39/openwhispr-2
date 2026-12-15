@@ -82,6 +82,8 @@ import NoteBottomBar from "./NoteBottomBar";
 import NoteRecordControl, { RecordingWave } from "./NoteRecordControl";
 import MicMuteButton from "./MicMuteButton";
 import NoteAudioMenu from "./NoteAudioMenu";
+import MeetingRetranscribeBanner from "./MeetingRetranscribeBanner";
+import { useMeetingRetranscribe } from "../../hooks/useMeetingRetranscribe";
 import ThemedEmptyIllustration from "../ui/ThemedEmptyIllustration";
 import transcriptsEmptyLight from "../../assets/empty-states/notes-transcripts-light.svg";
 import transcriptsEmptyDark from "../../assets/empty-states/notes-transcripts-dark.svg";
@@ -2002,6 +2004,8 @@ export default function NoteEditor({
     setShareDialogOpen(true);
   }, []);
 
+  const retranscribe = useMeetingRetranscribe(note.id);
+
   const exportOptions = useMemo<NoteExportOption[]>(() => {
     if (viewMode === "transcript" && onExportTranscript) {
       return (["txt", "srt", "md", "json"] as const).map((format) => ({
@@ -2319,7 +2323,21 @@ export default function NoteEditor({
                 />
               )}
               {canEditNote && isRecording && <MicMuteButton />}
-              {!isRecording && <NoteAudioMenu noteId={note.id} />}
+              {!isRecording && (
+                <NoteAudioMenu
+                  noteId={note.id}
+                  retranscribe={
+                    canEditNote
+                      ? {
+                          busy: retranscribe.status != null && retranscribe.status.state !== "idle",
+                          canRestore: !!retranscribe.status?.canRestore,
+                          onRetranscribe: () => void retranscribe.start(),
+                          onRestore: () => void retranscribe.restore(),
+                        }
+                      : undefined
+                  }
+                />
+              )}
               <div className={cn(SPLIT_BUTTON_GROUP_CLASS, "h-[30px] shrink-0")}>
                 <button
                   type="button"
@@ -2520,6 +2538,17 @@ export default function NoteEditor({
               </div>
             </div>
           )}
+
+        {canEditNote && (
+          <MeetingRetranscribeBanner
+            status={retranscribe.status}
+            notice={retranscribe.notice}
+            onCancel={() => void retranscribe.cancel()}
+            onRestore={() => void retranscribe.restore()}
+            onDismiss={retranscribe.dismissNotice}
+            className={PAGE_CONTENT_WIDTH_CLASS}
+          />
+        )}
 
         {/* notes that link here with [[title]]. */}
         <NoteBacklinks

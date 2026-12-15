@@ -60,6 +60,15 @@
         "description": "L’entrée de l’interface audio sur laquelle votre microphone est branché. Choisissez Entrée 2 si l’enregistrement de notes n’entend rien d’un microphone branché sur la deuxième entrée.",
         "input1": "Entrée 1",
         "input2": "Entrée 2"
+      },
+      "retranscribe": {
+        "title": "Améliorer la transcription après la réunion",
+        "description": "À l'arrêt, l'enregistrement conservé est transcrit à nouveau avec le modèle local d'Enregistrement de notes, tour de parole par tour de parole, et remplace la transcription en direct. Le menu des enregistrements permet de rétablir celle-ci.",
+        "needsAudio": "Nécessite de conserver l'audio des réunions : activez la conservation de l'audio dans les réglages de Confidentialité."
+      },
+      "afterOnly": {
+        "title": "Transcrire seulement après la réunion",
+        "description": "Pas de texte en direct pendant la réunion : la transcription apparaît après l'arrêt."
       }
     }
   },
@@ -5478,6 +5487,28 @@
       "loading": "Chargement des notes…",
       "retry": "Impossible de charger les notes. Réessayer",
       "results": "{{count}} sur {{total}} notes"
+    },
+    "retranscribe": {
+      "menuAction": "Retranscrire à partir de l'audio",
+      "restoreAction": "Rétablir la transcription en direct",
+      "queued": "En attente de retranscription de l'enregistrement…",
+      "running": "Retranscription de l'enregistrement… {{percent}} %",
+      "done": "Transcription refaite à partir de l'enregistrement.",
+      "restored": "Transcription en direct rétablie.",
+      "cancel": "Annuler",
+      "errors": {
+        "NO_AUDIO": "L'enregistrement n'est plus conservé.",
+        "NOTE_GONE": "Cette note n'existe plus.",
+        "NOTE_RECORDING": "Arrêtez d'abord l'enregistrement.",
+        "TOO_LITTLE_SPEECH": "L'enregistrement a donné moins de texte que la transcription en direct, qui a donc été conservée.",
+        "PARTLY_KEPT": "Retranscrit. Une partie de l'enregistrement a donné trop peu de texte, sa transcription en direct a donc été conservée.",
+        "TRANSCRIPTION_FAILED": "Impossible de transcrire l'enregistrement avec le modèle local.",
+        "POLICY": "Votre organisation n'autorise pas ce modèle local.",
+        "MODEL_NOT_DOWNLOADED": "Téléchargez d'abord le modèle local d'Enregistrement de notes dans les Réglages.",
+        "NO_LOCAL_MODEL": "Choisissez d'abord un modèle local pour Enregistrement de notes dans les Réglages.",
+        "NOTHING_TO_RESTORE": "Il n'y a aucune transcription en direct à rétablir.",
+        "FAILED": "Impossible de retranscrire l'enregistrement."
+      }
     }
   },
   "dictionary": {

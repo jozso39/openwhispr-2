@@ -60,6 +60,15 @@
         "description": "Der Eingang des Audio-Interfaces, an dem Ihr Mikrofon angeschlossen ist. Wählen Sie Eingang 2, wenn die Notizaufnahme von einem Mikrofon am zweiten Eingang nichts hört.",
         "input1": "Eingang 1",
         "input2": "Eingang 2"
+      },
+      "retranscribe": {
+        "title": "Transkript nach dem Meeting verbessern",
+        "description": "Nach dem Stoppen wird die gespeicherte Aufnahme mit dem lokalen Modell der Notizaufnahme Sprecherbeitrag für Sprecherbeitrag erneut transkribiert und ersetzt das Live-Transkript. Über das Aufnahmemenü lässt sich das Live-Transkript wiederherstellen.",
+        "needsAudio": "Dafür muss Meeting-Audio gespeichert werden: Aktiviere das Aufbewahren von Audio in den Datenschutzeinstellungen."
+      },
+      "afterOnly": {
+        "title": "Erst nach dem Meeting transkribieren",
+        "description": "Kein Live-Text während des Meetings: Das Transkript erscheint nach dem Stoppen."
       }
     }
   },
@@ -5470,6 +5479,28 @@
       "loading": "Notizen werden geladen…",
       "retry": "Notizen konnten nicht geladen werden. Erneut versuchen",
       "results": "{{count}} von {{total}} Notizen"
+    },
+    "retranscribe": {
+      "menuAction": "Aus der Aufnahme neu transkribieren",
+      "restoreAction": "Live-Transkript wiederherstellen",
+      "queued": "Neue Transkription der Aufnahme wartet…",
+      "running": "Aufnahme wird neu transkribiert… {{percent}} %",
+      "done": "Transkript aus der Aufnahme neu erstellt.",
+      "restored": "Live-Transkript wiederhergestellt.",
+      "cancel": "Abbrechen",
+      "errors": {
+        "NO_AUDIO": "Die Aufnahme ist nicht mehr gespeichert.",
+        "NOTE_GONE": "Diese Notiz gibt es nicht mehr.",
+        "NOTE_RECORDING": "Beende zuerst die Aufnahme.",
+        "TOO_LITTLE_SPEECH": "Die Aufnahme ergab weniger Text als das Live-Transkript, daher wurde das Live-Transkript behalten.",
+        "PARTLY_KEPT": "Neu transkribiert. Ein Teil der Aufnahme ergab zu wenig Text, daher wurde dort das Live-Transkript behalten.",
+        "TRANSCRIPTION_FAILED": "Die Aufnahme konnte mit dem lokalen Modell nicht transkribiert werden.",
+        "POLICY": "Deine Organisation erlaubt dieses lokale Modell nicht.",
+        "MODEL_NOT_DOWNLOADED": "Lade zuerst in den Einstellungen das lokale Modell für Notizaufnahme herunter.",
+        "NO_LOCAL_MODEL": "Wähle zuerst in den Einstellungen ein lokales Modell für Notizaufnahme.",
+        "NOTHING_TO_RESTORE": "Es gibt kein Live-Transkript zum Wiederherstellen.",
+        "FAILED": "Die Aufnahme konnte nicht neu transkribiert werden."
+      }
     }
   },
   "dictionary": {

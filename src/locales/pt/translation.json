@@ -60,6 +60,15 @@
         "description": "A entrada da interface de áudio onde seu microfone está conectado. Escolha Entrada 2 se a Gravação de notas não ouvir nada de um microfone na segunda entrada.",
         "input1": "Entrada 1",
         "input2": "Entrada 2"
+      },
+      "retranscribe": {
+        "title": "Melhorar a transcrição depois da reunião",
+        "description": "Ao parar, a gravação salva é transcrita de novo com o modelo local da Gravação de notas, uma fala de cada vez, e substitui a transcrição ao vivo. O menu de gravações pode restaurar a ao vivo.",
+        "needsAudio": "Precisa do áudio das reuniões salvo: ative guardar o áudio nas configurações de Privacidade."
+      },
+      "afterOnly": {
+        "title": "Transcrever só depois da reunião",
+        "description": "Sem texto ao vivo durante a reunião: a transcrição aparece depois de parar."
       }
     }
   },
@@ -4894,6 +4903,28 @@
       "loading": "Carregando notas…",
       "retry": "Não foi possível carregar as notas. Tentar novamente",
       "results": "{{count}} de {{total}} notas"
+    },
+    "retranscribe": {
+      "menuAction": "Transcrever de novo a partir do áudio",
+      "restoreAction": "Restaurar a transcrição ao vivo",
+      "queued": "Aguardando para transcrever a gravação de novo…",
+      "running": "Transcrevendo a gravação de novo… {{percent}}%",
+      "done": "Transcrição refeita a partir da gravação.",
+      "restored": "Transcrição ao vivo restaurada.",
+      "cancel": "Cancelar",
+      "errors": {
+        "NO_AUDIO": "A gravação não está mais salva.",
+        "NOTE_GONE": "Esta nota não existe mais.",
+        "NOTE_RECORDING": "Pare a gravação primeiro.",
+        "TOO_LITTLE_SPEECH": "A gravação gerou menos texto que a transcrição ao vivo, então a transcrição ao vivo foi mantida.",
+        "PARTLY_KEPT": "Transcrição refeita. Parte da gravação gerou pouco texto, então a transcrição ao vivo dessa parte foi mantida.",
+        "TRANSCRIPTION_FAILED": "Não foi possível transcrever a gravação com o modelo local.",
+        "POLICY": "Sua organização não permite este modelo local.",
+        "MODEL_NOT_DOWNLOADED": "Baixe primeiro o modelo local da Gravação de notas nas Configurações.",
+        "NO_LOCAL_MODEL": "Escolha primeiro um modelo local para a Gravação de notas nas Configurações.",
+        "NOTHING_TO_RESTORE": "Não há transcrição ao vivo para restaurar.",
+        "FAILED": "Não foi possível transcrever a gravação de novo."
+      }
     }
   },
   "dictionary": {
