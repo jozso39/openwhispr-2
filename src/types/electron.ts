@@ -1433,7 +1433,7 @@ export interface ScreenRecordingAccessResult {
   needsRelaunch?: boolean;
 }
 
-export type CloudReasonPurpose = "cleanup" | "assistant" | "translation" | "noteFormatting";
+export type CloudReasonPurpose = "cleanup" | "noteFormatting";
 
 // Hosted STT's audio language estimate, reported for the backend's per-user gate.
 export interface HostedSttLanguageRoutingTelemetry {
@@ -1941,50 +1941,6 @@ declare global {
             clipboardCopied: true;
           }
       >;
-      captureSelectedText?: (options?: { probeEditable?: boolean }) => Promise<
-        | {
-            status: "selected";
-            sessionId: string;
-            text: string;
-            characterCount: number;
-          }
-        | {
-            /** A writable field has the caret, with nothing selected: an answer can be typed there. */
-            status: "editable";
-            sessionId: string;
-          }
-        | {
-            status: "none" | "unavailable" | "target_changed" | "too_large";
-            code?: string;
-            characterCount?: number;
-            maxCharacters?: number;
-          }
-      >;
-      cancelSelectionEdit?: (sessionId: string) => Promise<void>;
-      replaceSelectedText?: (
-        sessionId: string,
-        text: string,
-        options?: { restoreClipboard?: boolean; allowClipboardFallback?: boolean }
-      ) => Promise<{
-        success: boolean;
-        code?:
-          | "invalid_replacement"
-          | "session_expired"
-          | "cancelled"
-          | "target_changed"
-          | "selection_unavailable"
-          | "selection_changed"
-          | "paste_failed"
-          | "modifiers_held"
-          | "wl_copy_missing"
-          | "wl_copy_failed"
-          | "selection_manager_unavailable";
-        error?: string;
-      }>;
-      pasteAtCapturedTarget?: (
-        sessionId: string,
-        text: string
-      ) => Promise<{ success: boolean; code?: string }>;
       hideWindow: (options?: { onlyIfIdle?: boolean }) => Promise<void>;
       showDictationPanel: () => Promise<void>;
       openSettingsSection?: (
@@ -1997,8 +1953,6 @@ declare global {
       captureDictationTarget?: () => Promise<{ success: boolean; pid: number | null }>;
       captureDictationAppCategory?: () => Promise<ToneAppCategory>;
       onToggleDictation: (callback: () => void) => () => void;
-      onToggleVoiceAgent?: (callback: () => void) => () => void;
-      onToggleTranslation?: (callback: () => void) => () => void;
       onMeetingStartRefused?: (callback: (code: string) => void) => () => void;
       onMeetingRecordingSwitched?: (callback: (stoppedTitle: string) => void) => () => void;
       onStartDictation?: (callback: () => void) => () => void;
@@ -2011,8 +1965,7 @@ declare global {
       micWarmHoldChanged?: (active: boolean) => void;
       dictationLifecycleStateChanged: (
         state: "idle" | "preparing" | "recording" | "processing",
-        attempt: string,
-        voiceAgentRequested?: boolean
+        attempt: string
       ) => Promise<boolean>;
 
       // STT config
@@ -2543,8 +2496,6 @@ declare global {
       onActionDeleted?: (callback: (payload: { id: number }) => void) => () => void;
 
       // Audio file operations
-      saveTempAudio: (buffer: ArrayBuffer) => Promise<{ success: boolean; path: string }>;
-      deleteTempAudio: (tempPath: string) => Promise<{ success: boolean; error?: string }>;
       selectAudioFile: (options?: { multiple?: boolean }) => Promise<{
         canceled: boolean;
         filePath?: string;
@@ -2882,33 +2833,6 @@ declare global {
         };
       }>;
       cancelEnterpriseReasoning?: (requestId?: string) => void;
-      enterpriseStreamStart?: (payload: {
-        streamId: string;
-        provider: string;
-        modelId: string;
-        config: Record<string, unknown>;
-        options: Record<string, unknown>;
-      }) => Promise<{
-        success: boolean;
-        error?: string;
-        code?: string;
-        messageKey?: string;
-        messageParams?: Record<string, string>;
-        retryable?: boolean;
-      }>;
-      enterpriseStreamCancel?: (streamId: string) => Promise<void>;
-      onEnterpriseStreamPart?: (
-        callback: (payload: {
-          streamId: string;
-          part?: unknown;
-          done?: boolean;
-          error?: string;
-          code?: string;
-          messageKey?: string;
-          messageParams?: Record<string, string>;
-          retryable?: boolean;
-        }) => void
-      ) => () => void;
       listBedrockModels?: (config: Record<string, unknown>) => Promise<{
         success: boolean;
         models?: Array<{ value: string; label: string; vendor: string }>;
@@ -2921,12 +2845,6 @@ declare global {
       llamaCppUninstall: () => Promise<{ success: boolean; error?: string }>;
 
       // llama-server
-      llamaServerStart: (
-        modelId: string,
-        requestId?: string
-      ) => Promise<{ success: boolean; port?: number; error?: string; code?: string }>;
-      /** Stops the llamaServerStart tagged `requestId` from waiting, and from swapping its model in. */
-      llamaServerCancelStart: (requestId: string) => Promise<void>;
       llamaServerStatus: () => Promise<LlamaServerStatus>;
       llamaGpuReset: () => Promise<{ success: boolean; error?: string }>;
       detectVulkanGpu?: () => Promise<VulkanGpuResult>;
@@ -3227,14 +3145,6 @@ declare global {
       saveCleanupCustomKey?: (key: string) => Promise<SecretSaveResult>;
       getNoteFormattingCustomKey?: () => Promise<string | null>;
       saveNoteFormattingCustomKey?: (key: string) => Promise<SecretSaveResult>;
-      getTranslationCustomKey?: () => Promise<string | null>;
-      saveTranslationCustomKey?: (key: string) => Promise<SecretSaveResult>;
-      getDictationAgentCustomKey?: () => Promise<string | null>;
-      saveDictationAgentCustomKey?: (key: string) => Promise<SecretSaveResult>;
-      getDictationAgentVisionCustomKey?: () => Promise<string | null>;
-      saveDictationAgentVisionCustomKey?: (key: string) => Promise<SecretSaveResult>;
-      getChatAgentCustomKey?: () => Promise<string | null>;
-      saveChatAgentCustomKey?: (key: string) => Promise<SecretSaveResult>;
 
       // Enterprise provider key persistence
       getBedrockRegion?: () => Promise<string | null>;
@@ -3801,10 +3711,6 @@ declare global {
       }>;
 
       // Agent Mode
-      updateVoiceAgentHotkey?: (hotkey: string) => Promise<{ success: boolean; message?: string }>;
-      getVoiceAgentKey?: () => Promise<string>;
-      updateTranslationHotkey?: (hotkey: string) => Promise<{ success: boolean; message?: string }>;
-      getTranslationKey?: () => Promise<string>;
       createAgentConversation?: (
         title: string,
         noteId?: number | null,

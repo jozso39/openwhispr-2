@@ -633,10 +633,6 @@ function approveAudioPath(filePath) {
 // __Secure-openwhispr.session_token in production, and the names older builds used.
 const SESSION_COOKIE_PATTERN = /(?:^|;\s*)[^=;]*session_token=/;
 
-// A draft loses its dictation exemption as soon as cleanup is requested.
-// Keep the path for a later cleanup attempt if the file is still locked.
-const voiceDraftAudioPaths = new Map();
-
 async function removeTemporaryAudio(filePath) {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -651,16 +647,6 @@ async function removeTemporaryAudio(filePath) {
       await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)));
     }
   }
-}
-
-// The audio controls exempt dictation, so only a voice draft main itself saved
-// counts as one; any other file the renderer names is an upload.
-function audioFilePurpose(filePath, requestedPurpose) {
-  return requestedPurpose === "dictation" &&
-    typeof filePath === "string" &&
-    voiceDraftAudioPaths.get(path.resolve(filePath)) === "dictation"
-    ? "dictation"
-    : "upload";
 }
 
 // Returns the realpath'd file path if it lives under an allowed dir, else null.
@@ -2450,7 +2436,6 @@ class IPCHandlers {
   _stopRemoteProductWork() {
     this._remoteProductRetirement?.abort();
     this._remoteProductRetirement = new AbortController();
-    for (const controller of this.enterpriseStreamAborts?.values() ?? []) controller.abort();
     for (const controller of this.activeUrlDownloads?.values() ?? []) controller.abort();
     this._remoteCalendarsStarted = false;
     abortDisallowedRequests(this, this.effectivePolicyManager.getCurrent(), true);
@@ -2486,10 +2471,6 @@ class IPCHandlers {
     for (const [property, operation] of this._remoteStreamPolicies) {
       if (!allowed(operation.channel, operation.args, operation.accountId))
         retireProductStream(this, property);
-    }
-    for (const [streamId, provider] of this._enterpriseStreamProviders) {
-      if (!allowed("enterprise-stream-start", [{ provider }]))
-        this.enterpriseStreamAborts.get(streamId)?.abort();
     }
     const meetingOptions = this.getMeetingTranscriptionOptions?.();
     if (meetingOptions && !allowed("meeting-transcription", [meetingOptions]))
@@ -2670,7 +2651,6 @@ class IPCHandlers {
     };
     this._productRequests = new Map();
     this._productRequestContext = new AsyncLocalStorage();
-    this._enterpriseStreamProviders = new Map();
     // Work that leaves the device doesn't start on a verdict still on its way,
     // and waits for one: a held verdict answers at once, the network only as
     // long as a policy decision may take.
@@ -5605,7 +5585,7 @@ class IPCHandlers {
     });
 
     ipcMain.handle("transcribe-audio-file", async (event, filePath, options = {}) => {
-      const purpose = audioFilePurpose(filePath, options.purpose);
+      const purpose = "upload";
       const cancel = this._uploadCancelRegistry.register(options.requestId);
       return runAudioJob(event, purpose, cancel, async (signal) => {
         try {
@@ -5634,39 +5614,6 @@ class IPCHandlers {
           debugLogger.error("Audio file transcription error", { error: error.message });
           return { success: false, error: error.message, code: error.code };
         }
-      });
-    });
-
-    ipcMain.handle("capture-selected-text", async (event, options = {}) => {
-      if (!this.selectionManager) {
-        return { status: "unavailable", code: "selection_manager_unavailable" };
-      }
-      return this.selectionManager.captureSelectedText({
-        probeEditable: options.probeEditable === true,
-      });
-    });
-
-    ipcMain.handle("cancel-selection-edit", (_event, sessionId) => {
-      this.selectionManager?.cancelSelectionEdit(sessionId);
-    });
-
-    ipcMain.handle("replace-selected-text", async (event, sessionId, text, options = {}) => {
-      if (!this.selectionManager) {
-        return { success: false, code: "selection_manager_unavailable" };
-      }
-      return this.selectionManager.replaceSelectedText(sessionId, text, {
-        restoreClipboard: options.restoreClipboard !== false,
-        allowClipboardFallback: options.allowClipboardFallback === true,
-        webContents: event.sender,
-      });
-    });
-
-    ipcMain.handle("paste-at-captured-target", async (event, sessionId, text) => {
-      if (!this.selectionManager) {
-        return { success: false, code: "selection_manager_unavailable" };
-      }
-      return this.selectionManager.pasteAtCapturedTarget(sessionId, text, {
-        webContents: event.sender,
       });
     });
 
@@ -5854,40 +5801,6 @@ class IPCHandlers {
 
     ipcMain.handle("check-paste-tools", async () => {
       return this.clipboardManager.checkPasteTools();
-    });
-
-    // Voice drafts (chat input): persist a recorded buffer so the file-based
-    // transcription pipeline (all providers) can consume it, then delete it.
-    ipcMain.handle("save-temp-audio", async (_event, buffer) => {
-      const tempPath = path.join(
-        getUserTempDir(),
-        `ow-voice-draft-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.webm`
-      );
-      const fd = fs.openSync(tempPath, "wx", 0o600);
-      try {
-        try {
-          fs.writeFileSync(fd, Buffer.from(buffer));
-        } finally {
-          fs.closeSync(fd);
-        }
-      } catch (error) {
-        await removeTemporaryAudio(tempPath);
-        throw error;
-      }
-      voiceDraftAudioPaths.set(path.resolve(tempPath), "dictation");
-      return { success: true, path: tempPath };
-    });
-
-    ipcMain.handle("delete-temp-audio", async (_event, tempPath) => {
-      // Only files this handler family created are deletable.
-      const resolved = path.resolve(tempPath);
-      if (!voiceDraftAudioPaths.has(resolved)) {
-        return { success: false, error: "Invalid temp path" };
-      }
-      voiceDraftAudioPaths.set(resolved, "cleanup");
-      const result = await removeTemporaryAudio(resolved);
-      if (result.success) voiceDraftAudioPaths.delete(resolved);
-      return result;
     });
 
     // The dictation speech gate (localSpeechGate.js): Silero VAD in the ONNX
@@ -8238,167 +8151,6 @@ class IPCHandlers {
       else this._enterpriseReasoningRequests.cancel(event.sender.id, requestId);
     });
 
-    // Runs doStream for the renderer's enterprise chat model shim; parts are
-    // relayed verbatim over enterprise-stream-part, ending with {done}/{error}.
-    // Register cancellation before the policy verdict wait so Stop during
-    // policy loading never dispatches a billed stream.
-    this.enterpriseStreamAborts = new Map();
-    ipcMain.handle("enterprise-stream-start", async (event, payload) => {
-      const {
-        isEnterpriseProvider,
-        mapEnterpriseError,
-        validateEnterpriseEndpoint,
-      } = require("./enterpriseProviderErrors");
-      const { streamId, provider, modelId, config, options } = payload || {};
-      if (
-        typeof streamId !== "string" ||
-        !streamId ||
-        streamId.length > 128 ||
-        !isEnterpriseProvider(provider)
-      )
-        return { success: false, error: "Invalid enterprise stream request" };
-      const requestKey = `${event.sender.id}:${streamId}`;
-      if (this.enterpriseStreamAborts.has(requestKey))
-        return { success: false, error: "Enterprise stream already started" };
-      const cancelReason = () =>
-        Object.assign(new Error("Request cancelled"), {
-          name: "AbortError",
-          code: "TRANSCRIPTION_CANCELLED",
-        });
-      const abortController = new AbortController();
-      this.enterpriseStreamAborts.set(requestKey, abortController);
-      this._enterpriseStreamProviders.set(requestKey, provider);
-      // isDestroyed() stays false across reload/navigation, which wipes the
-      // renderer listeners — abort so the provider request isn't billed for
-      // a generation nobody receives.
-      const abortOnGone = (_event, _url, isInPlace, isMainFrame) => {
-        if (isMainFrame && !isInPlace) abortController.abort(cancelReason());
-      };
-      const abortOnDestroyed = () => abortController.abort(cancelReason());
-      event.sender.on("did-start-navigation", abortOnGone);
-      event.sender.once("destroyed", abortOnDestroyed);
-      const startStream = createProductHandler(
-        "enterprise-stream-start",
-        async (streamEvent) => {
-          let runtime;
-          const policySignal = this._productRequestContext.getStore().signal;
-          const streamController = new AbortController();
-          let signal = AbortSignal.any([policySignal, streamController.signal]);
-          const send = (message, { allowAfterStreamAbort = false } = {}) => {
-            const blocked = allowAfterStreamAbort ? policySignal.aborted : signal.aborted;
-            if (!blocked && !streamEvent.sender.isDestroyed()) {
-              streamEvent.sender.send("enterprise-stream-part", { streamId, ...message });
-            }
-          };
-          let idleTimer;
-          let stopped = false;
-          const resetIdleTimer = () => {
-            if (stopped) return;
-            clearTimeout(idleTimer);
-            idleTimer = setTimeout(
-              () =>
-                streamController.abort(
-                  new DOMException("Anthropic stream timed out", "TimeoutError")
-                ),
-              getLlmRequestTimeoutSeconds({ streaming: true }) * 1000
-            );
-          };
-          if (provider === "anthropic") resetIdleTimer();
-          try {
-            runtime = await resolveEnterpriseRuntime(streamEvent, provider, modelId, config || {});
-            if (runtime.enterprise.workspaceSignal)
-              signal = AbortSignal.any([signal, runtime.enterprise.workspaceSignal]);
-            signal.throwIfAborted();
-            if (!runtime.model) throw new Error("No model specified for enterprise streaming");
-            validateEnterpriseEndpoint(runtime.enterprise.azureEndpoint);
-
-            const { getEnterpriseAIModel } = require("./enterpriseAiProviders");
-            const model = await getEnterpriseAIModel(
-              runtime.provider,
-              runtime.model,
-              runtime.apiKey,
-              provider === "anthropic"
-                ? { ...runtime.enterprise, onStreamActivity: resetIdleTimer }
-                : runtime.enterprise
-            );
-            signal.throwIfAborted();
-
-            const { stream } = await model.doStream({
-              ...options,
-              abortSignal: signal,
-            });
-            const reader = stream.getReader();
-            let finished = false;
-            try {
-              for (;;) {
-                const { done, value } = await reader.read();
-                signal.throwIfAborted();
-                if (done) break;
-                if (streamEvent.sender.isDestroyed()) {
-                  abortController.abort(cancelReason());
-                  break;
-                }
-                if (provider === "anthropic") {
-                  resetIdleTimer();
-                  if (value.type === "error") throw new Error("Managed Anthropic stream failed");
-                  if (value.type === "finish") finished = true;
-                }
-                send({ part: value });
-              }
-            } finally {
-              if (provider === "anthropic" && !finished) streamController.abort();
-              if (signal.aborted) await reader.cancel(signal.reason).catch(() => {});
-              reader.releaseLock();
-            }
-            if (provider === "anthropic" && !finished)
-              throw new Error("Managed Anthropic stream interrupted");
-            send({ done: true });
-            return { success: true };
-          } catch (err) {
-            if (provider !== "anthropic") debugLogger.error("Enterprise stream error:", err);
-            const mappingConfig =
-              runtime?.provider === "bedrock" && runtime.enterprise?.bedrockRegion
-                ? { ...(config || {}), bedrockRegion: runtime.enterprise.bedrockRegion }
-                : config || {};
-            const mapped = mapEnterpriseError(provider, err, mappingConfig);
-            const errorPayload = {
-              error: mapped.message,
-              ...(mapped.code ? { code: mapped.code } : {}),
-              ...(mapped.messageKey ? { messageKey: mapped.messageKey } : {}),
-              ...(mapped.messageParams ? { messageParams: mapped.messageParams } : {}),
-              ...(mapped.retryable !== undefined ? { retryable: mapped.retryable } : {}),
-            };
-            send(errorPayload, { allowAfterStreamAbort: true });
-            return { success: false, ...errorPayload };
-          } finally {
-            stopped = true;
-            clearTimeout(idleTimer);
-          }
-        },
-        true,
-        abortController.signal
-      );
-      try {
-        if (event.sender.isDestroyed()) abortController.abort(cancelReason());
-        return await startStream(event, payload);
-      } finally {
-        this.enterpriseStreamAborts.delete(requestKey);
-        this._enterpriseStreamProviders.delete(requestKey);
-        if (!event.sender.isDestroyed()) {
-          event.sender.removeListener("did-start-navigation", abortOnGone);
-          event.sender.removeListener("destroyed", abortOnDestroyed);
-        }
-      }
-    });
-
-    ipcMain.handle("enterprise-stream-cancel", async (event, streamId) => {
-      const reason = Object.assign(new Error("Request cancelled"), {
-        name: "AbortError",
-        code: "TRANSCRIPTION_CANCELLED",
-      });
-      this.enterpriseStreamAborts.get(`${event.sender.id}:${streamId}`)?.abort(reason);
-    });
-
     // Lists the text models the account serves in the selected region,
     // resolved to invocable IDs (bare on-demand or geo-scoped profile IDs).
     handleRemoteProduct("bedrock-list-models", async (event, config) => {
@@ -8820,40 +8572,6 @@ class IPCHandlers {
       } catch (error) {
         return { success: false, error: error.message };
       }
-    });
-
-    // A chat turn cancelled while start() waits out another model's answer must
-    // not swap its model in afterwards.
-    this.llamaServerStartAborts = new Map();
-    ipcMain.handle("llama-server-start", async (event, modelId, requestId) => {
-      const abortController = new AbortController();
-      if (requestId) this.llamaServerStartAborts.set(requestId, abortController);
-      try {
-        const modelManager = require("./modelManagerBridge").default;
-        modelManager.ensureInitialized();
-        const modelInfo = modelManager.findModelById(modelId);
-        if (!modelInfo) {
-          return { success: false, error: `Model "${modelId}" not found` };
-        }
-
-        const modelPath = require("path").join(modelManager.modelsDir, modelInfo.model.fileName);
-
-        await modelManager.serverManager.start(
-          modelPath,
-          await modelManager.serverStartOptions(modelInfo, { signal: abortController.signal })
-        );
-        modelManager.currentServerModelId = modelId;
-
-        return { success: true, port: modelManager.serverManager.port };
-      } catch (error) {
-        return { success: false, error: error.message, code: error.code };
-      } finally {
-        if (requestId) this.llamaServerStartAborts.delete(requestId);
-      }
-    });
-
-    ipcMain.handle("llama-server-cancel-start", (event, requestId) => {
-      this.llamaServerStartAborts.get(requestId)?.abort();
     });
 
     ipcMain.handle("llama-server-status", async () => {
@@ -17934,7 +17652,7 @@ class IPCHandlers {
 
     handleRemoteFile("transcribe-audio-file-cloud", async (cancel, event, filePath, opts = {}) => {
       const requestId = typeof opts?.requestId === "string" ? opts.requestId : null;
-      const purpose = audioFilePurpose(filePath, opts.purpose);
+      const purpose = "upload";
       return runAudioJob(event, purpose, cancel, async (signal) => {
         let cleanupUpload = null;
         try {
@@ -18062,7 +17780,6 @@ class IPCHandlers {
           filePath,
           durationSeconds,
           requestId,
-          purpose,
           apiKey,
           baseUrl,
           model,
@@ -18082,8 +17799,7 @@ class IPCHandlers {
         } = {}
       ) => {
         const fs = require("fs");
-        const resolvedPurpose = audioFilePurpose(filePath, purpose);
-        return runAudioJob(event, resolvedPurpose, cancel, async (signal) => {
+        return runAudioJob(event, "upload", cancel, async (signal) => {
           let cleanupUpload = null;
           let providerErrorContext = null;
           try {
@@ -18208,24 +17924,14 @@ class IPCHandlers {
                 sarvamMode,
                 filePath: sourcePath,
                 model: route.model,
-                language: resolvedPurpose === "dictation" ? route.language : undefined,
                 keyterms,
                 apiKey: sarvamKeyForGeneration(expectedSarvamKeyGeneration),
                 signal,
                 fetchImpl: proxyFetch,
-                // An assistant voice take is waiting on its answer like a dictation.
-                ...(resolvedPurpose !== "dictation" && SARVAM_UPLOAD_LIMITS),
+                ...SARVAM_UPLOAD_LIMITS,
                 timestamps,
-                // Only uploads show progress; a voice take would move a queued upload's bar.
-                ...(resolvedPurpose !== "dictation" && {
-                  onProgress: (payload) =>
-                    event.sender.send("upload-transcription-progress", payload),
-                }),
-              }).catch((error) => {
-                // The chat mic uses an empty success for silence. Uploads display the error code.
-                if (resolvedPurpose === "dictation" && error.code === "NO_SPEECH_DETECTED")
-                  return { text: "" };
-                throw error;
+                onProgress: (payload) =>
+                  event.sender.send("upload-transcription-progress", payload),
               });
               return { success: true, ...transcription, provider: route.provider };
             }
@@ -18244,8 +17950,7 @@ class IPCHandlers {
                 providerContentType(realByok),
                 { model: route.model, language: route.language }
               );
-              // A voice draft goes to dictation's server, a file to the Upload tab's.
-              const request = selfHostedRequest(audioFilePurpose(filePath, purpose), route);
+              const request = selfHostedRequest("upload", route);
               const data = await postMultipart(
                 new URL(route.endpoint),
                 body,
@@ -18425,11 +18130,6 @@ class IPCHandlers {
               // that require one (Corti) are handled on their own branch above.
             }
 
-            const filterDictation =
-              resolvedPurpose === "dictation" &&
-              !diarize &&
-              !timestamps &&
-              supportsWhisperSegments(route.provider, route.model);
             if (diarize) {
               // A Custom endpoint may front OpenAI or Mistral, so fall back to the
               // resolved host before giving up on speaker labels.
@@ -18450,7 +18150,7 @@ class IPCHandlers {
                   { provider: route.provider, endpoint: route.endpoint }
                 );
               }
-            } else if (timestamps || filterDictation) {
+            } else if (timestamps) {
               // Providers/models that don't support the request keep the
               // plain-text request untouched (helper returns null).
               const fields = timestampRequestFields(route.provider, route.model);
@@ -18530,7 +18230,7 @@ class IPCHandlers {
                 hasSegments: Array.isArray(data.data?.segments),
               });
             }
-            const text = filterDictation ? dropNoSpeechSegments(data.data) : data.data.text;
+            const text = data.data.text;
             return { success: true, text, ...(segments ? { segments } : {}) };
           } catch (rawError) {
             if (signal.aborted) {

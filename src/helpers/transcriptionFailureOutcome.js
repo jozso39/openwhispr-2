@@ -15,12 +15,10 @@ export const transcriptionFailureOutcome = (error) => {
     return { noAudio: true, keepAudio: false, report: null };
   }
   const report = {
-    title: error.selectionEditFatal ? "Selection Edit Failed" : "Transcription Error",
-    ...(error.selectionEditFatal ? { selectionEditFatal: true } : {}),
-    description:
-      error.selectionEditFatal || isTranscriptionPolicyRefusal(error)
-        ? error.message
-        : `Transcription failed: ${error.message}`,
+    title: "Transcription Error",
+    description: isTranscriptionPolicyRefusal(error)
+      ? error.message
+      : `Transcription failed: ${error.message}`,
   };
   for (const key of IPC_ERROR_FIELDS) {
     if (error[key] !== undefined) report[key] = error[key];

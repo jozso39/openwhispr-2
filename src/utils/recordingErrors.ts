@@ -8,7 +8,6 @@ type RecordingError = {
   messageKey?: string;
   messageParams?: Record<string, string | number | boolean>;
   surface?: string;
-  selectionEditFatal?: boolean;
   /** A refusal at the weekly Cloud limit whose recording History kept for a retry. */
   recordingKept?: boolean;
   /** Toast variant; defaults to destructive for genuine failures. */
@@ -30,20 +29,11 @@ export function getRecordingErrorTitle(error: RecordingError, t: TFunction): str
     return t("hooks.audioRecording.pastePermission.title");
   }
   if (error.code === "PASTE_FAILED") return t("hooks.audioRecording.pasteFailed.title");
-  if (error.selectionEditFatal) {
-    return t("hooks.audioRecording.selectionEditing.notAppliedTitle");
-  }
   if (error.code === "NETWORK_ERROR") return t(error.title);
   if (error.code === "AUTH_EXPIRED" || error.code === "AUTH_REQUIRED") {
     return t("hooks.audioRecording.errorTitles.sessionExpired");
   }
   if (error.code === "OFFLINE") return t("hooks.audioRecording.errorTitles.offline");
-  if (error.code === "AGENT_REASONING_FAILED") {
-    return t("hooks.audioRecording.errorTitles.agentUnavailable");
-  }
-  if (error.code === "SCREEN_CONTEXT_SKIPPED") {
-    return t("hooks.audioRecording.errorTitles.screenContextSkipped");
-  }
   if (error.code === "PROVIDER_RATE_LIMITED")
     return t("hooks.audioRecording.errorTitles.providerRateLimited");
   if (error.code === "OPENROUTER_OUT_OF_CREDITS")

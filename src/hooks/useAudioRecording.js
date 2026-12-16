@@ -867,8 +867,7 @@ export const useAudioRecording = (toast, options = {}) => {
           cloudLimitSeenRef.current = true;
           showCloudLimitPill(description);
         } else if (error?.variant === "default") {
-          // Informational outcomes (SCREEN_CONTEXT_SKIPPED after a successful
-          // text-only retry) are notices, not failures: no card, no Retry.
+          // Informational outcomes are notices, not failures: no card, no Retry.
           toast({ title, description, variant: "default" });
         } else {
           showDictationError({

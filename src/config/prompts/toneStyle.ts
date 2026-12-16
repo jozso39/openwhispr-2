@@ -3,9 +3,8 @@ import { type DictationTone, type DictationToneStyle, type ToneAppCategory } fro
 // What each tone does. Cleanup wraps it into the exact TONE_INSTRUCTIONS
 // sentences of openwhispr-api's lib/prompts.ts (with APP_CATEGORY_INSTRUCTIONS
 // and TONE_PRIORITY_INSTRUCTION copied verbatim below), which Cloud cleanup
-// appends for the same `tone` and `appCategory`; change both together. The
-// chat's writing-style block lists the rules as they are. English in every
-// locale, as on the server.
+// appends for the same `tone` and `appCategory`; change both together. English in
+// every locale, as on the server.
 const TONE_RULES: Record<DictationTone, string> = {
   formal:
     "formal and polished. Use complete sentences with standard capitalization and full punctuation, spell out informal contractions where the result still reads as natural written language (in English: I will, do not), but keep a contraction in a question or fixed phrase where spelling it out would be ungrammatical or stilted (in English: Don't you think?, Let's go), and keep any the language's grammar requires, and leave out slang, filler, texting shorthand, emoji and em dashes.",
@@ -41,34 +40,4 @@ export function appendToneStyleSuffix(prompt: string, toneStyle?: DictationToneS
     .filter(Boolean)
     .join(" ");
   return `${prompt}\n\n${instruction}`;
-}
-
-const WRITING_KINDS: Record<ToneAppCategory, { style: string }> = {
-  personal: {
-    style: "personal message",
-  },
-  work: {
-    style: "work message",
-  },
-  email: {
-    style: "email",
-  },
-  other: {
-    style: "general writing",
-  },
-};
-
-// Cleanup's priority sentence keeps these exact under any tone; selection edits
-// use the rules without it, so they say it themselves.
-const KEEP_NAMES =
-  "Names, acronyms and dictionary terms keep their exact spelling and capitalization.";
-
-// IDEs and terminals count as "other", so a rewrite there is often code.
-const KEEP_CODE =
-  "A tone applies to prose only: code and commands, with their strings and comments, are never restyled.";
-
-// For an in-place edit of selected text: only a rewrite the user asked for
-// without a tone takes the style of the app the selection is in.
-export function selectionEditToneSentence(toneStyle: DictationToneStyle): string {
-  return `If the instruction asks you to rewrite, reword or draft the text and names no tone, write it in the user's ${WRITING_KINDS[toneStyle.appCategory].style} style: ${TONE_RULES[toneStyle.tone]} ${KEEP_NAMES} ${KEEP_CODE}`;
 }
