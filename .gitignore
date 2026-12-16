@@ -267,8 +267,10 @@ $RECYCLE.BIN/
 *.swo
 *~
 
-# AI agent skills (keep local)
-.claude/
+# AI agent files: local by default; the project's rules and skills are shared
+.claude/*
+!.claude/rules/
+!.claude/skills/
 .agent/
 .agents/
 .cline/
