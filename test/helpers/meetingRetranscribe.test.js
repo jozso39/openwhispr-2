@@ -11,6 +11,11 @@ const {
 } = require("../../src/helpers/meetingRetranscribe");
 const { pcm16ToWav } = require("../../src/utils/audioUtils");
 
+const tempDirs = [];
+test.after(() => {
+  for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, force: true });
+});
+
 const RATE = 16000;
 const FILE = "OpenWhispr-Meeting-2026-12-14-09-30-00-n7-abcd1234.ogg";
 const START = new Date(2026, 11, 14, 9, 30, 0).getTime();
@@ -38,6 +43,7 @@ function setup({
   starts = null,
 } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ow-retranscribe-test-"));
+  tempDirs.push(dir);
   const note = { id: 7, transcript: JSON.stringify(transcript), expected_speaker_count: null };
   const writes = [];
   const statuses = [];
@@ -225,7 +231,7 @@ test("a job after 'record more' covers only that session's file", async () => {
   assert.equal(runner.queue(7, { files: ["missing.ogg"] }).error, "NO_AUDIO");
 });
 
-test("a queued job survives a restart and its files stay protected", () => {
+test("a queued job survives a restart and its files stay protected", async () => {
   const { runner, dir } = setup({ mic: [[1, 3]] });
   runner.isMeetingRecording = () => true;
   runner.queue(7, {});
@@ -234,4 +240,5 @@ test("a queued job survives a restart and its files stay protected", () => {
   assert.equal(saved.jobs[0].noteId, 7);
   runner.cancel(7);
   assert.deepEqual(runner.protectedPaths, []);
+  await runner.idle();
 });
