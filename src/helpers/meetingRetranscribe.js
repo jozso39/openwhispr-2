@@ -34,7 +34,8 @@ const TURN_PAD_SECONDS = 0.15;
 const REGION_JOIN_GAP_SECONDS = 0.6;
 const MIN_REGION_SECONDS = 0.3;
 const WAIT_POLL_MS = 2000;
-// Shares of a take's progress: decoding, then of each side diarization.
+// Progress within a take: decoding takes the first tenth; of each side's
+// share, diarization takes this part and transcribing its turns the rest.
 const DECODE_SHARE = 0.1;
 const DIARIZE_SHARE = 0.45;
 const CHANNELS = [
@@ -521,7 +522,6 @@ class MeetingRetranscriber {
         );
         await this.decodeChannel(recording.filePath, index, wavs[channel], signal);
       }
-      // Decoding a tenth of a take, each side's diarization and its turns the rest.
       progress(DECODE_SHARE);
       const frames = {
         mic: audibleFrames(wavs.mic, MEETING_MIC_ACTIVITY_RMS),
