@@ -302,6 +302,8 @@ skills/
 # The app's own Skills code
 !/src/**/skills/
 !/test/**/skills/
+# The project's own Claude Code skills
+!/.claude/skills/
 
 # OS generated files
 .DS_Store
