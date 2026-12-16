@@ -226,7 +226,7 @@ test("older AT-SPI timeouts cannot cool down a newer successful probe", async (t
       child.stdout = new EventEmitter();
       child.stderr = new EventEmitter();
       child.kill = () => {};
-      if (spawns >= 3) {
+      if (spawns >= 2) {
         process.nextTick(() => {
           child.stdout.emit("data", "TARGET ATSPI 42\n");
           child.emit("close", 0);
