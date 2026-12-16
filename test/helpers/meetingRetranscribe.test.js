@@ -5,6 +5,7 @@ const os = require("os");
 const path = require("path");
 const {
   MeetingRetranscriber,
+  oggOpusDurationSeconds,
   segmentsToTurns,
   startFromFileName,
   takeKey,
@@ -36,6 +37,7 @@ function setup({
   texts = [],
   files = [FILE],
   starts = null,
+  ...extra
 } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ow-retranscribe-test-"));
   const note = { id: 7, transcript: JSON.stringify(transcript), expected_speaker_count: null };
@@ -74,6 +76,7 @@ function setup({
     },
     onStatus: (status) => statuses.push(status),
     waitMs: 5,
+    ...extra,
   });
   return { runner, note, writes, statuses, transcribed, dir };
 }
@@ -105,8 +108,24 @@ test("segments of one speaker close together become one turn", () => {
 
 test("an in-room recording is re-transcribed per speaker turn and the live text can be restored", async () => {
   const live = [
-    { id: "l1", text: "hello everyone", source: "mic", timestamp: START + 1000, endTimestamp: START + 3000, speaker: "speaker_0", speakerName: "Ana", speakerNameFromUser: true },
-    { id: "l2", text: "hi", source: "mic", timestamp: START + 6000, endTimestamp: START + 8000, speaker: "speaker_1" },
+    {
+      id: "l1",
+      text: "hello everyone",
+      source: "mic",
+      timestamp: START + 1000,
+      endTimestamp: START + 3000,
+      speaker: "speaker_0",
+      speakerName: "Ana",
+      speakerNameFromUser: true,
+    },
+    {
+      id: "l2",
+      text: "hi",
+      source: "mic",
+      timestamp: START + 6000,
+      endTimestamp: START + 8000,
+      speaker: "speaker_1",
+    },
   ];
   const { runner, note, writes, statuses } = setup({
     transcript: live,
@@ -139,9 +158,18 @@ test("an in-room recording is re-transcribed per speaker turn and the live text 
   assert.equal(statuses.at(-1).canRestore, true);
   // Progress moves through decoding, diarization and each turn, never back.
   const running = statuses.filter((s) => s.state === "running").map((s) => s.progress);
-  assert.ok(running.some((p) => p > 0 && p < 0.5), `progress ${running}`);
-  assert.ok(running.some((p) => p >= 0.5 && p < 1), `progress ${running}`);
-  assert.deepEqual(running, [...running].sort((x, y) => x - y));
+  assert.ok(
+    running.some((p) => p > 0 && p < 0.5),
+    `progress ${running}`
+  );
+  assert.ok(
+    running.some((p) => p >= 0.5 && p < 1),
+    `progress ${running}`
+  );
+  assert.deepEqual(
+    running,
+    [...running].sort((x, y) => x - y)
+  );
 
   assert.equal((await runner.restore(7)).success, true);
   assert.deepEqual(JSON.parse(note.transcript), live);
@@ -234,4 +262,136 @@ test("a queued job survives a restart and its files stay protected", () => {
   assert.equal(saved.jobs[0].noteId, 7);
   runner.cancel(7);
   assert.deepEqual(runner.protectedPaths, []);
+});
+
+test("a meeting whose rows the speaker pass saved in seconds is replaced, not doubled", async () => {
+  const live = [
+    {
+      text: "hello everyone and welcome to the meeting",
+      source: "mic",
+      timestamp: 1,
+      speaker: "speaker_0",
+      speakerName: "Ana",
+      speakerNameFromUser: true,
+    },
+    { text: "hi there how are you all doing", source: "mic", timestamp: 6, speaker: "speaker_1" },
+  ];
+  const { runner, note, writes } = setup({
+    transcript: live,
+    mic: [
+      [1, 3],
+      [6, 8],
+    ],
+    diarize: async () => ({
+      segments: [
+        { start: 1, end: 3, speaker: 0 },
+        { start: 6, end: 8, speaker: 1 },
+      ],
+      centroids: new Map(),
+    }),
+    texts: ["Hello, everyone.", "Hi there."],
+    starts: { [takeKey(FILE)]: START },
+  });
+  assert.equal(runner.queue(7, { provider: "nvidia", model: "m" }).success, true);
+  await runner.idle();
+  assert.deepEqual(
+    writes[0].map((row) => [row.text, row.timestamp, row.speakerName]),
+    [
+      ["Hello, everyone.", 1, "Ana"],
+      ["Hi there.", 6, undefined],
+    ]
+  );
+  assert.equal((await runner.restore(7)).success, true);
+  assert.deepEqual(JSON.parse(note.transcript), live);
+});
+
+test("a speaker's language is the plain code their turns gave; a group or unknown falls back", async () => {
+  const answers = ["sk", "cs-or-sk", "unknown"];
+  const { runner, transcribed } = setup({
+    mic: [
+      [1, 4],
+      [6, 7],
+      [9, 10],
+    ],
+    diarize: async () => ({
+      segments: [
+        { start: 1, end: 4, speaker: 0 },
+        { start: 6, end: 7, speaker: 1 },
+        { start: 9, end: 10, speaker: 1 },
+      ],
+      centroids: new Map(),
+    }),
+    detectLanguage: async () => ({ language: answers.shift() }),
+    starts: { [takeKey(FILE)]: START },
+  });
+  runner.queue(7, { provider: "nvidia", model: "m", language: "cs" });
+  await runner.idle();
+  // Speaker 0 is Slovak; speaker 1 gave only a group and unknown: the meeting's language.
+  assert.deepEqual(
+    transcribed.map((options) => options.language),
+    ["sk", "cs", "cs"]
+  );
+});
+
+test("a meeting started while a job runs pauses it between turns until the meeting ends", async () => {
+  let recording = false;
+  const { runner, transcribed } = setup({
+    mic: [
+      [1, 3],
+      [6, 8],
+    ],
+    diarize: async () => ({
+      segments: [
+        { start: 1, end: 3, speaker: 0 },
+        { start: 6, end: 8, speaker: 1 },
+      ],
+      centroids: new Map(),
+    }),
+    texts: [
+      { success: true, text: "first" },
+      { success: true, text: "second" },
+    ],
+    isMeetingRecording: () => recording,
+    starts: { [takeKey(FILE)]: START },
+  });
+  const realTranscribe = runner.transcribe;
+  runner.transcribe = async (wav, options) => {
+    const result = await realTranscribe(wav, options);
+    recording = true;
+    setTimeout(() => {
+      recording = false;
+    }, 60);
+    return result;
+  };
+  runner.queue(7, { provider: "nvidia", model: "m" });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(transcribed.length, 1);
+  await runner.idle();
+  assert.equal(transcribed.length, 2);
+});
+
+test("an Ogg Opus file's length comes from its last page, less the pre-skip", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ow-ogg-test-"));
+  const page = (granule, body) => {
+    const header = Buffer.alloc(27);
+    header.write("OggS", 0);
+    header.writeBigInt64LE(BigInt(granule), 6);
+    return Buffer.concat([header, body]);
+  };
+  const opusHead = Buffer.alloc(19);
+  opusHead.write("OpusHead", 0);
+  opusHead.writeUInt16LE(312, 10);
+  const file = path.join(dir, "a.ogg");
+  fs.writeFileSync(
+    file,
+    Buffer.concat([
+      page(0, opusHead),
+      page(48000, Buffer.alloc(500)),
+      page(312 + 48000 * 90.5, Buffer.alloc(40)),
+    ])
+  );
+  assert.equal(oggOpusDurationSeconds(file), 90.5);
+  fs.writeFileSync(file, "not ogg");
+  assert.equal(oggOpusDurationSeconds(file), null);
+  assert.equal(oggOpusDurationSeconds(path.join(dir, "missing.ogg")), null);
 });

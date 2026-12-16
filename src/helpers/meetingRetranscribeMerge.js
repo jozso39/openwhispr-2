@@ -27,6 +27,16 @@ const MIN_WORDS_TO_JUDGE = 20;
 // A hand-assigned row splits a turn only where both pieces are long enough to
 // transcribe on their own.
 const MIN_SPLIT_PIECE_SECONDS = 0.5;
+// The post-stop speaker pass saves a session's rows in seconds from that
+// session's start; while it records they are epoch ms. A row's time going back
+// by more than this starts the next session's rows.
+const SESSION_BREAK_SECONDS = 1;
+// A session's rows can run a little past its audio.
+const SESSION_FIT_SLACK_SECONDS = 5;
+// The stored row an epoch-ms copy stands for, and the session start a new row's
+// seconds count from.
+const STORED = Symbol("storedRow");
+const ORIGIN = Symbol("sessionOrigin");
 
 const words = (text) =>
   String(text ?? "")
@@ -41,6 +51,96 @@ const isUserLocked = (row) =>
   (row.speakerLockSource === "user" ||
     (row.speakerLockSource == null && (row.speakerLocked || row.speakerStatus === "locked")));
 
+const isEpochMs = (value) => Number.isFinite(value) && value > 1e9;
+
+// Runs of rows stored in seconds, one per recording session, in note order.
+function secondsRuns(rows) {
+  const runs = [];
+  let current = null;
+  rows.forEach((row, index) => {
+    const time = row.timestamp;
+    if (!Number.isFinite(time) || isEpochMs(time)) return;
+    if (!current || time < current.last - SESSION_BREAK_SECONDS) {
+      current = { indexes: [], last: time, max: time };
+      runs.push(current);
+    }
+    current.indexes.push(index);
+    current.last = time;
+    current.max = Math.max(current.max, time);
+  });
+  return runs;
+}
+
+/**
+ * Puts a note's stored rows on one epoch-ms timeline. Rows stored in seconds
+ * are matched to the recording sessions they came from, last to last, since
+ * retention deletes the oldest audio first; a run longer than a session's audio
+ * belongs to an earlier one. Rows no session explains keep no time and are never
+ * replaced.
+ *
+ * @param rows the stored rows
+ * @param sessions [{ startedAtMs, durationMs }] every recording session of the note
+ * @returns { rows: copies with epoch-ms times, inSeconds: whether the note stores seconds }
+ */
+function placeOnTimeline(rows, sessions = []) {
+  const ordered = [...sessions].sort((a, b) => a.startedAtMs - b.startedAtMs);
+  const runs = secondsRuns(rows);
+  const originOf = new Map();
+  for (let run = runs.length - 1, session = ordered.length - 1; run >= 0 && session >= 0;) {
+    const fits = runs[run].max <= ordered[session].durationMs / 1000 + SESSION_FIT_SLACK_SECONDS;
+    if (fits) {
+      for (const index of runs[run].indexes) originOf.set(index, ordered[session].startedAtMs);
+      run -= 1;
+    }
+    session -= 1;
+  }
+  const placed = rows.map((row, index) => {
+    if (isEpochMs(row.timestamp)) return { ...row, [STORED]: row };
+    const origin = originOf.get(index);
+    const copy = { ...row, [STORED]: row };
+    delete copy.timestamp;
+    delete copy.endTimestamp;
+    if (origin == null) return copy;
+    return {
+      ...copy,
+      timestamp: origin + row.timestamp * 1000,
+      ...(Number.isFinite(row.endTimestamp)
+        ? { endTimestamp: origin + row.endTimestamp * 1000 }
+        : {}),
+    };
+  });
+  return { rows: placed, inSeconds: runs.length > 0 };
+}
+
+// Back to what is stored: an old row as it was, a new row in the note's unit.
+function toStored(row, inSeconds) {
+  if (row[STORED]) return row[STORED];
+  const { [ORIGIN]: origin, ...stored } = row;
+  if (!inSeconds) return stored;
+  delete stored.recordingStartTimestamp;
+  const seconds = (value) => Math.round(value - origin) / 1000;
+  return {
+    ...stored,
+    timestamp: seconds(row.timestamp),
+    ...(Number.isFinite(row.endTimestamp) ? { endTimestamp: seconds(row.endTimestamp) } : {}),
+  };
+}
+
+// Rows in time order; a row with no time stays behind the row before it.
+function orderOnTimeline(kept, added = []) {
+  let key = -Infinity;
+  const entries = kept.map((row, rank) => {
+    if (Number.isFinite(row.timestamp)) key = row.timestamp;
+    return { row, key, rank };
+  });
+  added.forEach((row, index) =>
+    entries.push({ row, key: row.timestamp, rank: kept.length + index })
+  );
+  return entries
+    .sort((a, b) => (a.key === b.key ? a.rank - b.rank : a.key < b.key ? -1 : 1))
+    .map((entry) => entry.row);
+}
+
 const overlapMs = (a, b) => Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
 
 // A stored row's audio in epoch ms: its own range when it has one, else up to
@@ -52,7 +152,10 @@ function rowRanges(rows) {
     if (Number.isFinite(row.endTimestamp) && row.endTimestamp > start) {
       return { start, end: row.endTimestamp };
     }
-    const spoken = Math.min(MAX_ROW_SECONDS, Math.max(1, words(row.text).length * SECONDS_PER_WORD));
+    const spoken = Math.min(
+      MAX_ROW_SECONDS,
+      Math.max(1, words(row.text).length * SECONDS_PER_WORD)
+    );
     let end = start + spoken * 1000;
     for (let i = index + 1; i < rows.length; i += 1) {
       const next = rows[i];
@@ -74,7 +177,9 @@ function takeWindow(take) {
 
 function isInTake(row, take) {
   const window = takeWindow(take);
-  return Number.isFinite(row.timestamp) && row.timestamp >= window.start && row.timestamp <= window.end;
+  return (
+    Number.isFinite(row.timestamp) && row.timestamp >= window.start && row.timestamp <= window.end
+  );
 }
 
 const absoluteTurn = (take, turn) => ({
@@ -260,22 +365,33 @@ function assignTakeSpeakers({
 /**
  * Builds the note's transcript after a re-run.
  *
- * @param oldRows the note's stored transcript rows (epoch-ms timestamps)
+ * @param oldRows the note's stored transcript rows, in epoch ms or in seconds from
+ *   their session's start (see placeOnTimeline)
+ * @param sessions [{ startedAtMs, durationMs }] every recording session of the note
  * @param takes [{ startedAtMs, durationMs, isCall, turns: [{ channel, cluster, start, end, text }] }],
  *   turn times in seconds from the take's start, clusters unique across takes
  * @param centroids Map cluster -> voice (optional)
  * @param noteVoices [{ speakerId, voice }] the note's stored speaker voices
  * @param speakerIndexBase first free number for a new speaker_N id
- * @returns { rows, replacedRows, speakerByCluster, newSpeakerIds }
+ * @returns { rows, replacedRows, replacedTimes, skippedTakes, speakerByCluster, newSpeakerIds },
+ *   rows and replacedRows as stored, replacedTimes their epoch-ms times
  */
 function buildRetranscribedTranscript({
-  oldRows = [],
+  oldRows: storedRows = [],
+  sessions = [],
   takes = [],
   centroids = null,
   noteVoices = [],
   similarity = null,
   speakerIndexBase = 0,
 }) {
+  const { rows: oldRows, inSeconds } = placeOnTimeline(storedRows, sessions);
+  const originOf = (take) =>
+    sessions.find(
+      (session) =>
+        take.startedAtMs >= session.startedAtMs - TAKE_EDGE_MS &&
+        take.startedAtMs <= session.startedAtMs + session.durationMs + TAKE_EDGE_MS
+    )?.startedAtMs ?? take.startedAtMs;
   // A recording whose re-run heard far less than the live transcript keeps its
   // live rows.
   const skippedTakes = [];
@@ -321,6 +437,7 @@ function buildRetranscribedTranscript({
   for (const take of usedTakes) {
     const takeRows = replacedRows.filter((row) => isInTake(row, take));
     const recorderName = mostCommon(takeRows.map((row) => row.recorderName));
+    const origin = originOf(take);
     const turns = (take.turns ?? [])
       .filter((turn) => String(turn.text ?? "").trim())
       .map((turn) => absoluteTurn(take, turn))
@@ -350,6 +467,7 @@ function buildRetranscribedTranscript({
         endTimestamp: Math.round(turn.end),
         ...(index === 0 ? { recordingStartTimestamp: take.startedAtMs } : {}),
         ...(recorderName ? { recorderName } : {}),
+        [ORIGIN]: origin,
       };
       let speaker = turn.cluster ? assigned.get(turn.cluster) : null;
       if (!speaker && take.isCall && source === "mic") speaker = SELF;
@@ -381,12 +499,10 @@ function buildRetranscribedTranscript({
     });
   }
 
-  const rows = [...kept, ...newRows].sort(
-    (a, b) => (a.timestamp ?? Infinity) - (b.timestamp ?? Infinity)
-  );
   return {
-    rows,
-    replacedRows,
+    rows: orderOnTimeline(kept, newRows).map((row) => toStored(row, inSeconds)),
+    replacedRows: replacedRows.map((row) => row[STORED]),
+    replacedTimes: replacedRows.map((row) => row.timestamp),
     skippedTakes,
     speakerByCluster,
     newSpeakerIds: newSpeakerIds.filter((id) => newRows.some((row) => row.speaker === id)),
@@ -432,29 +548,41 @@ function splitTurnsAtLocks(turns, oldRows, startedAtMs) {
   return pieces;
 }
 
-// The live rows a re-run replaced, kept so "Restore live transcript" can put
-// them back. A recording keeps the rows from before its first re-run.
-function addToLiveBackup(backup, takes, replacedRows) {
+// The live rows a re-run replaced, kept as stored with their epoch-ms times so
+// "Restore live transcript" can put them back. A recording keeps the rows from
+// before its first re-run.
+function addToLiveBackup(backup, takes, replacedRows, replacedTimes = null) {
   const kept = backup ?? { takes: [], rows: [] };
+  const keptTimes = kept.times ?? kept.rows.map((row) => row.timestamp);
   const fresh = takes.filter(
     (take) => !kept.takes.some((saved) => Math.abs(saved.startedAtMs - take.startedAtMs) < 1000)
   );
   if (fresh.length === 0) return kept;
+  const times = replacedTimes ?? replacedRows.map((row) => row.timestamp);
+  const added = replacedRows
+    .map((row, index) => ({ row, time: times[index] }))
+    .filter(({ time }) => fresh.some((take) => isInTake({ timestamp: time }, take)));
   return {
     takes: [
       ...kept.takes,
       ...fresh.map(({ startedAtMs, durationMs }) => ({ startedAtMs, durationMs })),
     ],
-    rows: [...kept.rows, ...replacedRows.filter((row) => fresh.some((take) => isInTake(row, take)))],
+    rows: [...kept.rows, ...added.map(({ row }) => row)],
+    times: [...keptTimes, ...added.map(({ time }) => time)],
   };
 }
 
-function restoreLiveRows(currentRows, backup) {
+function restoreLiveRows(currentRows, backup, sessions = []) {
   const takes = backup?.takes ?? [];
-  const kept = currentRows.filter((row) => !takes.some((take) => isInTake(row, take)));
-  return [...kept, ...(backup?.rows ?? [])].sort(
-    (a, b) => (a.timestamp ?? Infinity) - (b.timestamp ?? Infinity)
-  );
+  const { rows: placed } = placeOnTimeline(currentRows, sessions);
+  const kept = placed.filter((row) => !takes.some((take) => isInTake(row, take)));
+  const times = backup?.times ?? [];
+  const restored = (backup?.rows ?? []).map((row, index) => ({
+    ...row,
+    timestamp: times[index] ?? row.timestamp,
+    [STORED]: row,
+  }));
+  return orderOnTimeline(kept, restored).map((row) => row[STORED]);
 }
 
 module.exports = {
@@ -467,4 +595,5 @@ module.exports = {
   splitTurnsAtLocks,
   refineTakeStart,
   isInTake,
+  placeOnTimeline,
 };

@@ -12,6 +12,7 @@ const {
   splitTurnsAtLocks,
   addToLiveBackup,
   restoreLiveRows,
+  placeOnTimeline,
 } = require("./meetingRetranscribeMerge");
 const { createSustainedSystemAudioDetector } = require("./meetingDiarizationInput");
 const {
@@ -45,7 +46,12 @@ const CHANNELS = [
 
 // "OpenWhispr-Meeting-2026-12-14-09-30-05-n12-ab12cd34.ogg" → its time and session,
 // which survive a rename to another note.
-const FILE_NAME_RE = /-Meeting-(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-n\d+-([A-Za-z0-9]+)\.ogg$/;
+const FILE_NAME_RE =
+  /-Meeting-(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-n\d+-([A-Za-z0-9]+)\.ogg$/;
+
+function sessionOf(filePath) {
+  return FILE_NAME_RE.exec(path.basename(filePath))?.[7] ?? path.basename(filePath);
+}
 
 function takeKey(filePath) {
   const match = FILE_NAME_RE.exec(path.basename(filePath));
@@ -57,6 +63,32 @@ function startFromFileName(filePath) {
   if (!match) return null;
   const [year, month, day, hour, minute, second] = match.slice(1, 7).map(Number);
   return new Date(year, month - 1, day, hour, minute, second).getTime();
+}
+
+// An Ogg Opus file's length from its last page's granule position, which
+// counts 48 kHz samples whatever the input rate, less the header's pre-skip.
+// Null when the file can't be read that way.
+function oggOpusDurationSeconds(filePath) {
+  let fd;
+  try {
+    fd = fs.openSync(filePath, "r");
+    const size = fs.fstatSync(fd).size;
+    const head = Buffer.alloc(Math.min(size, 512));
+    fs.readSync(fd, head, 0, head.length, 0);
+    const opusHead = head.indexOf("OpusHead");
+    if (head.indexOf("OggS") !== 0 || opusHead < 0) return null;
+    const preSkip = head.readUInt16LE(opusHead + 10);
+    const tail = Buffer.alloc(Math.min(size, 65536));
+    fs.readSync(fd, tail, 0, tail.length, size - tail.length);
+    const last = tail.lastIndexOf("OggS");
+    if (last < 0 || last + 14 > tail.length) return null;
+    const granule = Number(tail.readBigInt64LE(last + 6));
+    return granule > preSkip ? (granule - preSkip) / 48000 : null;
+  } catch {
+    return null;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
 }
 
 function frameRms(buffer) {
@@ -78,7 +110,13 @@ function audibleFrames(wavPath, threshold) {
     const { dataOffset, dataBytes } = wavData(fd);
     const chunk = Buffer.alloc(frameBytes * 100);
     for (let offset = 0; offset < dataBytes; offset += chunk.length) {
-      const read = fs.readSync(fd, chunk, 0, Math.min(chunk.length, dataBytes - offset), dataOffset + offset);
+      const read = fs.readSync(
+        fd,
+        chunk,
+        0,
+        Math.min(chunk.length, dataBytes - offset),
+        dataOffset + offset
+      );
       for (let at = 0; at + frameBytes <= read; at += frameBytes) {
         frames.push(frameRms(chunk.subarray(at, at + frameBytes)) >= threshold);
       }
@@ -148,6 +186,11 @@ function segmentsToTurns(segments) {
   }
   return turns;
 }
+
+// The detector may answer a group it can't split (Czech or Slovak) or
+// "unknown"; only a plain language code picks the language.
+const isLanguageCode = (value) =>
+  typeof value === "string" && value !== "unknown" && /^[a-z]{2,3}(-[A-Z]{2})?$/.test(value);
 
 function majority(values) {
   const counts = new Map();
@@ -230,7 +273,9 @@ class MeetingRetranscriber {
     try {
       const parsed = JSON.parse(fs.readFileSync(this.stateFile, "utf8"));
       return {
-        jobs: Array.isArray(parsed.jobs) ? parsed.jobs.filter((job) => Number.isInteger(job?.noteId)) : [],
+        jobs: Array.isArray(parsed.jobs)
+          ? parsed.jobs.filter((job) => Number.isInteger(job?.noteId))
+          : [],
         starts: parsed.starts && typeof parsed.starts === "object" ? parsed.starts : {},
       };
     } catch {
@@ -273,10 +318,48 @@ class MeetingRetranscriber {
     }
   }
 
+  // The note's recordings with their exact length when the file gives it.
+  _listRecordings(noteId) {
+    return this._safeList(noteId).map((recording) => ({
+      ...recording,
+      durationSeconds: oggOpusDurationSeconds(recording.filePath) ?? recording.durationSeconds ?? 0,
+    }));
+  }
+
+  // When a recording started: kept when it was saved, else from its file name.
+  _takeStart(recording) {
+    const known = this._state.starts[takeKey(recording.filePath)];
+    if (Number.isFinite(known)) return known;
+    return (
+      startFromFileName(recording.filePath) ??
+      recording.recordedAt - (recording.durationSeconds ?? 0) * 1000
+    );
+  }
+
+  // Every recording session of the note ("record more" adds one; an encoder
+  // restart adds a file to the same one), which its stored rows count from.
+  _sessions(noteId) {
+    const bySession = new Map();
+    for (const recording of this._listRecordings(noteId)) {
+      const start = this._takeStart(recording);
+      const end = start + recording.durationSeconds * 1000;
+      const id = sessionOf(recording.filePath);
+      const seen = bySession.get(id);
+      bySession.set(
+        id,
+        seen ? { start: Math.min(seen.start, start), end: Math.max(seen.end, end) } : { start, end }
+      );
+    }
+    return [...bySession.values()].map(({ start, end }) => ({
+      startedAtMs: start,
+      durationMs: end - start,
+    }));
+  }
+
   // A job started after "record more" covers that session only. Files are named
   // by their take key, which a move to another note doesn't change.
   _recordingsOf(job) {
-    const all = this._safeList(job.noteId);
+    const all = this._listRecordings(job.noteId);
     const files = job.options?.files;
     return Array.isArray(files) && files.length > 0
       ? all.filter((recording) => files.includes(takeKey(recording.filePath)))
@@ -336,8 +419,7 @@ class MeetingRetranscriber {
       if (!previous || !job.options.files) job.options.files = null;
       else job.options.files = [...new Set([...previous, ...job.options.files])];
       this._state.jobs[index] = job;
-    }
-    else if (index < 0) this._state.jobs.push(job);
+    } else if (index < 0) this._state.jobs.push(job);
     this._save();
     this._emit(noteId, { progress: 0, error: null });
     this._pump();
@@ -359,7 +441,7 @@ class MeetingRetranscriber {
     if (this.isNoteRecording(noteId)) return { success: false, error: "NOTE_RECORDING" };
     const note = this.readNote(noteId);
     if (!note || note.deleted_at) return { success: false, error: "NOTE_GONE" };
-    const rows = restoreLiveRows(parseRows(note.transcript), backup);
+    const rows = restoreLiveRows(parseRows(note.transcript), backup, this._sessions(noteId));
     await this.writeTranscript(noteId, JSON.stringify(rows));
     fs.rmSync(this._backupPath(noteId), { force: true });
     this._emit(noteId, { progress: 0, error: null });
@@ -410,18 +492,27 @@ class MeetingRetranscriber {
     }
   }
 
+  // A meeting that starts while this runs gets the computer: the job pauses
+  // between steps until it ends.
+  async _yieldToLiveMeeting(signal) {
+    await this._waitUntil(() => !this.isMeetingRecording(), signal);
+  }
+
   async _run(job, signal) {
     const { noteId, options } = job;
     // The live meeting gets the computer first, and a take still being written
     // is read once it is complete.
-    await this._waitUntil(() => !this.isMeetingRecording(), signal);
+    await this._yieldToLiveMeeting(signal);
     const recordings = this._recordingsOf(job);
     if (recordings.length === 0) throw failure("NO_AUDIO", "The meeting's audio is gone");
     await this._waitUntil(() => recordings.every((r) => !this.isFileBusy(r.filePath)), signal);
 
     const note = this.readNote(noteId);
     if (!note || note.deleted_at) throw failure("NOTE_GONE", "The note is gone");
-    const oldRowsAtStart = parseRows(note.transcript);
+    const sessions = this._sessions(noteId);
+    // Old rows on the files' timeline (epoch ms), for cutting turns and placing
+    // a file with no stored start.
+    const oldRowsAtStart = placeOnTimeline(parseRows(note.transcript), sessions).rows;
 
     const totalSeconds = recordings.reduce((sum, r) => sum + (r.durationSeconds ?? 0), 0);
     let doneSeconds = 0;
@@ -438,10 +529,7 @@ class MeetingRetranscriber {
     for (const recording of recordings) {
       if (signal.aborted) throw failure("CANCELLED", "Cancelled");
       const known = this._state.starts[takeKey(recording.filePath)];
-      const approxStart = Number.isFinite(known)
-        ? known
-        : (startFromFileName(recording.filePath) ??
-          recording.recordedAt - (recording.durationSeconds ?? 0) * 1000);
+      const approxStart = this._takeStart(recording);
       const take = await this._transcribeTake(recording, {
         options,
         numSpeakers: note.expected_speaker_count ?? null,
@@ -464,6 +552,7 @@ class MeetingRetranscriber {
     if (!current || current.deleted_at) throw failure("NOTE_GONE", "The note is gone");
     const result = buildRetranscribedTranscript({
       oldRows: parseRows(current.transcript),
+      sessions,
       takes,
       centroids,
       noteVoices: this.getNoteVoices(noteId) ?? [],
@@ -479,7 +568,12 @@ class MeetingRetranscriber {
     const used = takes.filter(
       (take) => !result.skippedTakes.some((skipped) => skipped.startedAtMs === take.startedAtMs)
     );
-    const backup = addToLiveBackup(this._readBackup(noteId), used, result.replacedRows);
+    const backup = addToLiveBackup(
+      this._readBackup(noteId),
+      used,
+      result.replacedRows,
+      result.replacedTimes
+    );
     fs.writeFileSync(this._backupPath(noteId), JSON.stringify(backup));
     await this.writeTranscript(noteId, JSON.stringify(result.rows));
 
@@ -539,6 +633,7 @@ class MeetingRetranscriber {
         const regions = speechRegions(frames[channel]);
         if (regions.length === 0) continue;
         const clusterOf = (speaker) => `${key}:${channel}:${speaker ?? "all"}`;
+        await this._yieldToLiveMeeting(signal);
         let segments = null;
         if (this.diarize) {
           const diarized = await this.diarize(wavs[channel], { numSpeakers, signal });
@@ -627,11 +722,11 @@ class MeetingRetranscriber {
         votes.set(turn.cluster, [...(votes.get(turn.cluster) ?? []), detected?.language]);
       }
       for (const [cluster, values] of votes) {
-        languages.set(cluster, majority(values.filter((value) => value && value !== "unknown")));
+        languages.set(cluster, majority(values.filter(isLanguageCode)));
       }
     }
     for (const [index, turn] of turns.entries()) {
-      if (signal.aborted) throw failure("CANCELLED", "Cancelled");
+      await this._yieldToLiveMeeting(signal);
       const result = await this.transcribe(pcm16ToWav(clips[index], SAMPLE_RATE, 1), {
         provider: options.provider,
         model: options.model,
@@ -667,4 +762,5 @@ module.exports = {
   speechRegions,
   takeKey,
   startFromFileName,
+  oggOpusDurationSeconds,
 };

@@ -24,7 +24,12 @@ const cosine = (a, b) => {
 const take = (turns, extra = {}) => ({ startedAtMs: T0, durationMs: 60_000, turns, ...extra });
 
 test("replaces only the rows inside the recording and keeps an earlier session's", () => {
-  const earlier = { text: "from last week", source: "mic", timestamp: at(-3600), speaker: "speaker_0" };
+  const earlier = {
+    text: "from last week",
+    source: "mic",
+    timestamp: at(-3600),
+    speaker: "speaker_0",
+  };
   const live = { text: "hello there", source: "mic", timestamp: at(1), speaker: "speaker_0" };
   const { rows, replacedRows } = buildRetranscribedTranscript({
     oldRows: [earlier, live],
@@ -41,8 +46,22 @@ test("replaces only the rows inside the recording and keeps an earlier session's
 
 test("a voice whose speech sat on a named speaker's rows keeps that id and name", () => {
   const oldRows = [
-    { text: "one two three four five", source: "mic", timestamp: at(0), endTimestamp: at(5), speaker: "speaker_3", speakerName: "Ana", speakerNameFromUser: true },
-    { text: "six seven eight", source: "mic", timestamp: at(6), endTimestamp: at(9), speaker: "speaker_4" },
+    {
+      text: "one two three four five",
+      source: "mic",
+      timestamp: at(0),
+      endTimestamp: at(5),
+      speaker: "speaker_3",
+      speakerName: "Ana",
+      speakerNameFromUser: true,
+    },
+    {
+      text: "six seven eight",
+      source: "mic",
+      timestamp: at(6),
+      endTimestamp: at(9),
+      speaker: "speaker_4",
+    },
   ];
   const { rows, newSpeakerIds } = buildRetranscribedTranscript({
     oldRows,
@@ -64,8 +83,24 @@ test("a voice whose speech sat on a named speaker's rows keeps that id and name"
 
 test("a row the user assigned by hand passes its speaker to the new row it covers", () => {
   const oldRows = [
-    { text: "a b c d e f g h", source: "mic", timestamp: at(0), endTimestamp: at(10), speaker: "speaker_0" },
-    { text: "i j k", source: "mic", timestamp: at(10), endTimestamp: at(14), speaker: "speaker_2", speakerName: "Bo", speakerLocked: true, speakerLockSource: "user", speakerStatus: "locked" },
+    {
+      text: "a b c d e f g h",
+      source: "mic",
+      timestamp: at(0),
+      endTimestamp: at(10),
+      speaker: "speaker_0",
+    },
+    {
+      text: "i j k",
+      source: "mic",
+      timestamp: at(10),
+      endTimestamp: at(14),
+      speaker: "speaker_2",
+      speakerName: "Bo",
+      speakerLocked: true,
+      speakerLockSource: "user",
+      speakerStatus: "locked",
+    },
   ];
   const { rows } = buildRetranscribedTranscript({
     oldRows,
@@ -94,7 +129,11 @@ test("voices with no old rows get new ids past the base; one voice across two re
         { channel: "mic", cluster: "t0:a", start: 0, end: 4, text: "first" },
         { channel: "mic", cluster: "t0:b", start: 5, end: 8, text: "second" },
       ]),
-      { startedAtMs: at(600), durationMs: 30_000, turns: [{ channel: "mic", cluster: "t1:a", start: 0, end: 4, text: "third" }] },
+      {
+        startedAtMs: at(600),
+        durationMs: 30_000,
+        turns: [{ channel: "mic", cluster: "t1:a", start: 0, end: 4, text: "third" }],
+      },
     ],
     centroids: new Map([
       ["t0:a", voiceA],
@@ -148,7 +187,14 @@ test("on a call the microphone's main voice is the recorder, with no speaker id 
 
 test("a side diarization could not split keeps the named speaker its live rows had", () => {
   const oldRows = [
-    { text: "remote one two three", source: "system", timestamp: at(2), endTimestamp: at(6), speaker: "speaker_1", speakerName: "Dana" },
+    {
+      text: "remote one two three",
+      source: "system",
+      timestamp: at(2),
+      endTimestamp: at(6),
+      speaker: "speaker_1",
+      speakerName: "Dana",
+    },
     { text: "mine", source: "mic", timestamp: at(7), endTimestamp: at(8), recorderName: "Jo" },
   ];
   const { rows } = buildRetranscribedTranscript({
@@ -156,7 +202,13 @@ test("a side diarization could not split keeps the named speaker its live rows h
     takes: [
       take(
         [
-          { channel: "system", cluster: "t:system:all", start: 2, end: 6, text: "Remote one two three." },
+          {
+            channel: "system",
+            cluster: "t:system:all",
+            start: 2,
+            end: 6,
+            text: "Remote one two three.",
+          },
           { channel: "mic", cluster: "t:mic:all", start: 7, end: 8, text: "Mine." },
         ],
         { isCall: true }
@@ -188,7 +240,15 @@ test("a re-run that heard far less than the live transcript keeps the live rows"
 
 test("labels from diarization or a suggestion don't bind the re-run; the user's do", () => {
   const oldRows = [
-    { text: "a b c d", source: "mic", timestamp: at(0), endTimestamp: at(4), speaker: "speaker_0", speakerLocked: true, speakerLockSource: "diarization" },
+    {
+      text: "a b c d",
+      source: "mic",
+      timestamp: at(0),
+      endTimestamp: at(4),
+      speaker: "speaker_0",
+      speakerLocked: true,
+      speakerLockSource: "diarization",
+    },
   ];
   const { rows } = buildRetranscribedTranscript({
     oldRows,
@@ -200,8 +260,24 @@ test("labels from diarization or a suggestion don't bind the re-run; the user's 
 
 test("a turn is cut where a hand-assigned row starts and ends", () => {
   const oldRows = [
-    { text: "x", source: "mic", timestamp: at(10), endTimestamp: at(12), speaker: "speaker_2", speakerLocked: true, speakerLockSource: "user" },
-    { text: "y", source: "system", timestamp: at(3), endTimestamp: at(5), speaker: "speaker_3", speakerLocked: true, speakerLockSource: "user" },
+    {
+      text: "x",
+      source: "mic",
+      timestamp: at(10),
+      endTimestamp: at(12),
+      speaker: "speaker_2",
+      speakerLocked: true,
+      speakerLockSource: "user",
+    },
+    {
+      text: "y",
+      source: "system",
+      timestamp: at(3),
+      endTimestamp: at(5),
+      speaker: "speaker_3",
+      speakerLocked: true,
+      speakerLockSource: "user",
+    },
   ];
   const pieces = splitTurnsAtLocks(
     [{ channel: "mic", cluster: "a", start: 4, end: 20 }],
@@ -232,7 +308,12 @@ test("mic turns that repeat what the system side said at the same time are dropp
 
 test("a file without a stored start is placed where its words line up with the live rows", () => {
   const oldRows = [
-    { text: "the budget is about sixty percent", source: "mic", timestamp: at(12), endTimestamp: at(16) },
+    {
+      text: "the budget is about sixty percent",
+      source: "mic",
+      timestamp: at(12),
+      endTimestamp: at(16),
+    },
     { text: "we are halfway through", source: "mic", timestamp: at(17), endTimestamp: at(19) },
   ];
   const turns = [
@@ -251,10 +332,124 @@ test("restoring puts back the live rows of every re-run recording and keeps late
   const recordingA = take([]);
   const backup = addToLiveBackup(null, [recordingA], [live]);
   // A second re-run of the same recording keeps the original live rows.
-  const again = addToLiveBackup(backup, [recordingA], [{ text: "first re-run", source: "mic", timestamp: at(1) }]);
+  const again = addToLiveBackup(
+    backup,
+    [recordingA],
+    [{ text: "first re-run", source: "mic", timestamp: at(1) }]
+  );
   assert.deepEqual(again, backup);
 
   const later = { text: "recorded afterwards", source: "mic", timestamp: at(3600) };
   const current = [{ text: "re-run words", source: "mic", timestamp: at(1) }, later];
   assert.deepEqual(restoreLiveRows(current, again), [live, later]);
+});
+
+// After Stop the speaker pass saves a session's rows in seconds from its start.
+const session = (startSeconds, seconds) => ({
+  startedAtMs: at(startSeconds),
+  durationMs: seconds * 1000,
+});
+
+test("rows saved in seconds are replaced, and the re-run is written in seconds too", () => {
+  const live = [
+    {
+      text: "hello everyone and welcome to the meeting",
+      source: "mic",
+      timestamp: 1,
+      speaker: "speaker_0",
+      speakerName: "Ana",
+      speakerNameFromUser: true,
+    },
+    { text: "hi there how are you all doing", source: "mic", timestamp: 6, speaker: "speaker_1" },
+  ];
+  const result = buildRetranscribedTranscript({
+    oldRows: live,
+    sessions: [session(0, 60)],
+    takes: [
+      take([
+        { channel: "mic", cluster: "a", start: 1, end: 3, text: "Hello, everyone." },
+        { channel: "mic", cluster: "b", start: 6, end: 8, text: "Hi there." },
+      ]),
+    ],
+  });
+  assert.deepEqual(
+    result.rows.map((row) => [
+      row.text,
+      row.timestamp,
+      row.endTimestamp,
+      row.speaker,
+      row.speakerName,
+    ]),
+    [
+      ["Hello, everyone.", 1, 3, "speaker_0", "Ana"],
+      ["Hi there.", 6, 8, "speaker_1", undefined],
+    ]
+  );
+  assert.equal(result.rows[0].recordingStartTimestamp, undefined);
+  assert.deepEqual(result.replacedRows, live);
+  assert.deepEqual(result.replacedTimes, [at(1), at(6)]);
+
+  const backup = addToLiveBackup(null, [take([])], result.replacedRows, result.replacedTimes);
+  assert.deepEqual(restoreLiveRows(result.rows, backup, [session(0, 60)]), live);
+});
+
+test("a re-run of the second session in seconds leaves the first session's rows as they were", () => {
+  const first = [
+    { text: "last week we said", source: "mic", timestamp: 2, speaker: "speaker_0" },
+    { text: "and then", source: "mic", timestamp: 15, speaker: "speaker_0" },
+  ];
+  const second = [
+    { text: "today then", source: "mic", timestamp: 1, speaker: "speaker_1" },
+    { text: "more words", source: "mic", timestamp: 5, speaker: "speaker_1" },
+  ];
+  const sessions = [session(0, 20), session(3600, 10)];
+  const { rows } = buildRetranscribedTranscript({
+    oldRows: [...first, ...second],
+    sessions,
+    takes: [
+      {
+        startedAtMs: at(3600),
+        durationMs: 10_000,
+        turns: [
+          { channel: "mic", cluster: "b", start: 1, end: 7, text: "Today then, more words." },
+        ],
+      },
+    ],
+  });
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0], first[0]);
+  assert.equal(rows[1], first[1]);
+  assert.deepEqual(
+    [rows[2].text, rows[2].timestamp, rows[2].speaker],
+    ["Today then, more words.", 1, "speaker_1"]
+  );
+});
+
+test("rows in seconds that no recording explains keep their place and are never replaced", () => {
+  const orphan = {
+    text: "audio already deleted",
+    source: "mic",
+    timestamp: 300,
+    speaker: "speaker_0",
+  };
+  const live = { text: "hello there", source: "mic", timestamp: 1, speaker: "speaker_1" };
+  // The orphan's run is longer than the only session's audio: an earlier session's.
+  const { rows } = buildRetranscribedTranscript({
+    oldRows: [orphan, live],
+    sessions: [session(3600, 20)],
+    takes: [
+      {
+        startedAtMs: at(3600),
+        durationMs: 20_000,
+        turns: [{ channel: "mic", cluster: "a", start: 1, end: 3, text: "Hello there." }],
+      },
+    ],
+  });
+  assert.deepEqual(
+    rows.map((row) => [row.text, row.timestamp]),
+    [
+      ["audio already deleted", 300],
+      ["Hello there.", 1],
+    ]
+  );
 });
