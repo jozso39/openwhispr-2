@@ -34,6 +34,9 @@ const TURN_PAD_SECONDS = 0.15;
 const REGION_JOIN_GAP_SECONDS = 0.6;
 const MIN_REGION_SECONDS = 0.3;
 const WAIT_POLL_MS = 2000;
+// Shares of a take's progress: decoding, then of each side diarization.
+const DECODE_SHARE = 0.1;
+const DIARIZE_SHARE = 0.45;
 const CHANNELS = [
   { channel: "mic", index: 0 },
   { channel: "system", index: 1 },
@@ -421,10 +424,11 @@ class MeetingRetranscriber {
 
     const totalSeconds = recordings.reduce((sum, r) => sum + (r.durationSeconds ?? 0), 0);
     let doneSeconds = 0;
-    const progress = (seconds) => {
-      doneSeconds += seconds;
+    // Each take weighs its length; within a take, `fraction` runs 0..1.
+    const progressOf = (seconds) => (fraction) => {
       if (totalSeconds > 0) {
-        this._emit(noteId, { progress: Math.min(0.99, doneSeconds / totalSeconds) });
+        const done = doneSeconds + Math.min(1, fraction) * seconds;
+        this._emit(noteId, { progress: Math.min(0.99, done / totalSeconds) });
       }
     };
 
@@ -444,8 +448,9 @@ class MeetingRetranscriber {
         approxStart,
         signal,
         centroids,
-        progress,
+        progress: progressOf(recording.durationSeconds ?? 0),
       });
+      doneSeconds += recording.durationSeconds ?? 0;
       take.startedAtMs = Number.isFinite(known)
         ? known
         : refineTakeStart(oldRowsAtStart, take.turns, approxStart);
@@ -516,6 +521,8 @@ class MeetingRetranscriber {
         );
         await this.decodeChannel(recording.filePath, index, wavs[channel], signal);
       }
+      // Decoding a tenth of a take, each side's diarization and its turns the rest.
+      progress(DECODE_SHARE);
       const frames = {
         mic: audibleFrames(wavs.mic, MEETING_MIC_ACTIVITY_RMS),
         system: audibleFrames(wavs.system, MEETING_SYSTEM_ACTIVITY_RMS),
@@ -524,9 +531,11 @@ class MeetingRetranscriber {
       const isCall = isCallAudio(frames.system);
       const sides = isCall ? [...CHANNELS].reverse() : CHANNELS.filter((c) => c.channel === "mic");
 
+      const sideShare = (1 - DECODE_SHARE) / sides.length;
       const turns = [];
       const sideVoices = { mic: new Map(), system: new Map() };
-      for (const { channel } of sides) {
+      for (const [sideIndex, { channel }] of sides.entries()) {
+        const sideStart = DECODE_SHARE + sideIndex * sideShare;
         const regions = speechRegions(frames[channel]);
         if (regions.length === 0) continue;
         const clusterOf = (speaker) => `${key}:${channel}:${speaker ?? "all"}`;
@@ -563,7 +572,14 @@ class MeetingRetranscriber {
           sideTurns = this._dropEchoVoices(sideTurns, sideVoices);
         }
         sideTurns = splitTurnsAtLocks(sideTurns, oldRows, approxStart);
-        await this._transcribeTurns(wavs[channel], sideTurns, options, signal, progress);
+        progress(sideStart + sideShare * DIARIZE_SHARE);
+        const speechSeconds = sideTurns.reduce((sum, turn) => sum + (turn.end - turn.start), 0);
+        let heardSeconds = 0;
+        await this._transcribeTurns(wavs[channel], sideTurns, options, signal, (seconds) => {
+          heardSeconds += seconds;
+          const share = speechSeconds > 0 ? heardSeconds / speechSeconds : 1;
+          progress(sideStart + sideShare * (DIARIZE_SHARE + (1 - DIARIZE_SHARE) * share));
+        });
         turns.push(...sideTurns);
       }
       for (const voices of Object.values(sideVoices)) {
@@ -595,7 +611,7 @@ class MeetingRetranscriber {
     return micTurns.filter((turn) => !echoes.has(turn.cluster));
   }
 
-  async _transcribeTurns(wavPath, turns, options, signal, progress) {
+  async _transcribeTurns(wavPath, turns, options, signal, onTurn) {
     const clips = turns.map((turn) =>
       readPcm(wavPath, Math.max(0, turn.start - TURN_PAD_SECONDS), turn.end + TURN_PAD_SECONDS)
     );
@@ -629,7 +645,7 @@ class MeetingRetranscriber {
         );
       }
       turn.text = result?.success === false ? "" : String(result?.text ?? "").trim();
-      progress(turn.end - turn.start);
+      onTurn(turn.end - turn.start);
     }
   }
 }

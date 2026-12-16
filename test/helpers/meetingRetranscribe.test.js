@@ -137,6 +137,11 @@ test("an in-room recording is re-transcribed per speaker turn and the live text 
   );
   assert.equal(statuses.at(-1).state, "idle");
   assert.equal(statuses.at(-1).canRestore, true);
+  // Progress moves through decoding, diarization and each turn, never back.
+  const running = statuses.filter((s) => s.state === "running").map((s) => s.progress);
+  assert.ok(running.some((p) => p > 0 && p < 0.5), `progress ${running}`);
+  assert.ok(running.some((p) => p >= 0.5 && p < 1), `progress ${running}`);
+  assert.deepEqual(running, [...running].sort((x, y) => x - y));
 
   assert.equal((await runner.restore(7)).success, true);
   assert.deepEqual(JSON.parse(note.transcript), live);
