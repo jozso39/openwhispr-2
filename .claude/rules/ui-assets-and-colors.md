@@ -4,7 +4,6 @@ paths:
   - "src/assets/**"
   - "src/styles/**"
   - "design/**"
-  - "src/**/*.tsx"
 ---
 
 # Images, icons and colours
