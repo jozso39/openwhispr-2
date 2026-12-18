@@ -1745,10 +1745,11 @@ class IPCHandlers {
   // Shared by the upload IPC handler and the CLI bridge. `filePath` must
   // already have passed resolveAllowedAudioPath (or approveAudioPath).
   async transcribeLocalFile(filePath, options = {}) {
-    return this.transcribeLocalAudio(fs.readFileSync(filePath), options);
+    return this.transcribeLocalAudio(() => fs.readFileSync(filePath), options);
   }
 
-  async transcribeLocalAudio(audioBuffer, options = {}) {
+  // `audio` is a buffer, or a function that reads it once the request is allowed.
+  async transcribeLocalAudio(audio, options = {}) {
     void this.refreshEffectivePolicy();
     if (
       !productOperationAllowed(
@@ -1769,6 +1770,7 @@ class IPCHandlers {
       : controller.signal;
     try {
       signal.throwIfAborted();
+      const audioBuffer = typeof audio === "function" ? audio() : audio;
       const result = isSherpaLocalProvider(options.provider)
         ? await this.parakeetManager.transcribeLocalParakeet(audioBuffer, { ...options, signal })
         : await transcribeWithDictionary(
@@ -23070,8 +23072,8 @@ class IPCHandlers {
     if (result?.success) {
       this._diarizationClusterDurationsByNote?.delete(id);
       this._meetingRetranscriberIfStarted()?.cancel(id);
-      this._deleteLiveTranscriptBackup(id);
       this._deleteNoteAudio(id);
+      this._deleteLiveTranscriptBackup(id);
       setImmediate(() => broadcastToWindows("note-deleted", { id }));
       this.notifyVectorChanges();
       this._asyncMirrorDelete(id, snapshots);

@@ -117,6 +117,7 @@ function harness({ native = true, local = false } = {}) {
     ...micGate,
     sendMeetingStreamingAudio,
     meetingLocalMode: local,
+    meetingAfterOnly: false,
     localBufferEntry,
     meetingLocalBuffers: { mic: [], system: [] },
     meetingSendCounts: { mic: 0, system: 0 },
