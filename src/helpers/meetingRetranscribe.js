@@ -166,10 +166,32 @@ function speechRegions(frames) {
   return regions.filter((region) => region.end - region.start >= MIN_REGION_SECONDS);
 }
 
+// Where a note's live transcript is kept while a re-run replaces it.
+const liveBackupFile = (backupDir, noteId) => path.join(backupDir, `${noteId}.json`);
+
+// Diarization may give two speakers on one side at once (crosstalk). Each
+// moment goes to the speaker whose segment began last, so no stretch of audio
+// is transcribed into two turns.
+function withoutOverlaps(segments) {
+  const points = [...new Set(segments.flatMap((s) => [s.start, s.end]))].sort((a, b) => a - b);
+  const pieces = [];
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const [from, to] = [points[i], points[i + 1]];
+    const owner = segments
+      .filter((s) => s.start <= from && s.end >= to)
+      .reduce((best, s) => (!best || s.start > best.start ? s : best), null);
+    if (!owner) continue;
+    const last = pieces.at(-1);
+    if (last && last.end === from && last.speaker === (owner.speaker ?? null)) last.end = to;
+    else pieces.push({ start: from, end: to, speaker: owner.speaker ?? null });
+  }
+  return pieces;
+}
+
 // Diarized segments of one side → turns: one speaker's consecutive speech up to
 // MAX_TURN_SECONDS. Exported for its tests.
 function segmentsToTurns(segments) {
-  const sorted = [...segments].sort((a, b) => a.start - b.start);
+  const sorted = withoutOverlaps(segments);
   const turns = [];
   for (const segment of sorted) {
     const last = turns.at(-1);
@@ -367,7 +389,7 @@ class MeetingRetranscriber {
   }
 
   _backupPath(noteId) {
-    return path.join(this.backupDir, `${noteId}.json`);
+    return liveBackupFile(this.backupDir, noteId);
   }
 
   _readBackup(noteId) {
@@ -758,6 +780,7 @@ function parseRows(transcript) {
 
 module.exports = {
   MeetingRetranscriber,
+  liveBackupFile,
   segmentsToTurns,
   speechRegions,
   takeKey,

@@ -112,6 +112,24 @@ test("segments of one speaker close together become one turn", () => {
   );
 });
 
+test("crosstalk goes to the speaker who started last, so no audio is transcribed twice", () => {
+  assert.deepEqual(
+    segmentsToTurns([
+      { start: 0, end: 17, speaker: "a" },
+      { start: 10.5, end: 17.5, speaker: "b" },
+      { start: 20, end: 28, speaker: "a" },
+      { start: 22, end: 22.6, speaker: "b" },
+    ]),
+    [
+      { start: 0, end: 10.5, speaker: "a" },
+      { start: 10.5, end: 17.5, speaker: "b" },
+      { start: 20, end: 22, speaker: "a" },
+      { start: 22, end: 22.6, speaker: "b" },
+      { start: 22.6, end: 28, speaker: "a" },
+    ]
+  );
+});
+
 test("an in-room recording is re-transcribed per speaker turn and the live text can be restored", async () => {
   const live = [
     {
