@@ -11,6 +11,8 @@ interface InstructionSet {
   expected: string;
   /** The material is in a language without a prompt set: not English, but not named either. */
   other?: string;
+  /** Nothing tells the material's language: the universal line, which names the likely ones. */
+  universal?: string;
   /** An example of the first heading translated. */
   heading: string;
 }
@@ -33,6 +35,8 @@ const SUMMARY_LANGUAGE_INSTRUCTIONS: Partial<Record<PromptLocale, InstructionSet
       " That language is expected to be {{language}}; if the material is clearly in another language, use that one.",
     other:
       ' The material is not in English, so no English heading may stay: translate "Summary" and every other heading into the language of the material.',
+    universal:
+      " It may be Czech, Slovak or English. Czech and Slovak are different languages: never turn Slovak into Czech or Czech into Slovak.",
     heading: ' (for example "Summary")',
   },
   cs: {
@@ -109,7 +113,7 @@ export function resolveSummaryLanguage(input: SummaryLanguageInput = {}): Summar
     ? (confident ? set.known : set.expected).replace("{{language}}", language)
     : found === "other"
       ? (set.other ?? "")
-      : "";
+      : (set.universal ?? "");
   const instruction = set.instruction
     .replace("{{language}}", named)
     .replace("{{heading}}", set.heading);
