@@ -42,8 +42,6 @@ async function loadAudioManager(t) {
         });
         export const getEffectiveCleanupModel = () => "cleanup-model";
         export const isCloudCleanupMode = () => false;
-        export const isCloudDictationAgentMode = () => false;
-        export const isCloudTranslationMode = () => false;
         export const selectResolvedLLMConfig = () => ({ model: "cleanup-model" });
       `,
       "/dictationAgentInference": `

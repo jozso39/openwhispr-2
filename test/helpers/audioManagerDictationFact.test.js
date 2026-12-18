@@ -141,24 +141,12 @@ test("a dictation reports its original words before cleanup, with its capture an
   ]);
 });
 
-test("an assistant command, a selection edit, a failure or an empty transcript reports nothing", async (t) => {
+test("a failure or an empty transcript reports nothing", async (t) => {
   const { window, createManager } = await load(t);
   const facts = recordFacts(window);
   const manager = createManager({ lastAudioMetadata: { provider: "local" } });
 
   for (const result of [
-    {
-      success: true,
-      rawText: "draft a reply",
-      assistantConversation: {},
-      clientTranscriptionId: "a",
-    },
-    {
-      success: true,
-      rawText: "make it formal",
-      selectionEdit: { sessionId: 1 },
-      clientTranscriptionId: "b",
-    },
     { success: false, rawText: "never delivered", clientTranscriptionId: "c" },
     { success: true, rawText: "   ", clientTranscriptionId: "d" },
     { success: true, rawText: "no capture" },
@@ -336,21 +324,6 @@ test("a streamed recording reports under the capture id its completion carries",
       startedAt,
     },
   ]);
-});
-
-test("a streamed assistant command reports nothing", async (t) => {
-  const { AudioManager, window } = await load(t, STREAMING_SETTINGS);
-  const facts = recordFacts(window);
-  globalThis.window.dispatchEvent = () => true;
-  const completions = [];
-  const manager = streamingManager(AudioManager, completions);
-  manager.streamingFinalText = "summarize my unread email";
-  manager.pendingAssistantConversation = { transcript: "summarize my unread email" };
-
-  await manager.stopStreamingRecording();
-
-  assert.equal(completions.length, 1);
-  assert.deepEqual(facts, []);
 });
 
 test("a batch fact carries the recording start through delayed recognition", async (t) => {

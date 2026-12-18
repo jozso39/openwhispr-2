@@ -39,8 +39,6 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
   window.electronAPI.cloudStreamingUsage = async () => ({ success: true });
   const createManager = () =>
     Object.assign(Object.create(AudioManager.prototype), {
-      voiceAgentRequested: false,
-      translationRequested: false,
       pendingCleanupFailure: null,
       getEffectiveSttLanguage: () => "en",
       getWhisperPrompt: () => null,
@@ -49,7 +47,7 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
       finalizeChineseScript: async (text) => text,
     });
 
-  for (const route of ["batch", "streaming", "byok-streaming", "translation"]) {
+  for (const route of ["batch", "streaming", "byok-streaming"]) {
     await t.test(
       `${route} Cloud cleanup snapshots its custom prompt and rejects duplicated output`,
       async () => {
@@ -70,7 +68,7 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
             result = await manager.processWithOpenWhisprCloud(new Blob(["synthetic audio"]));
             result = { ...result, ...manager._takePendingResultExtras() };
             assert.equal(result.rawText, RAW);
-          } else if (route === "streaming" || route === "byok-streaming") {
+          } else {
             Object.assign(manager, {
               _streamingMeteredByCloud: route === "streaming",
               streamingFinalText: RAW,
@@ -117,27 +115,8 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
               assert.equal(usageOptions, undefined);
               assert.deepEqual(usageEvents, []);
             }
-          } else {
-            let translationInput;
-            manager.processWithReasoningModel = async (text) => {
-              translationInput = text;
-              return "Traduction du texte original.";
-            };
-            result = await manager.runTranslationChain({
-              text: RAW,
-              settings: { translationSourceLanguage: "en", translationTargetLanguage: "fr" },
-              route: {
-                cleanupReachable: true,
-                model: "translate-model",
-                config: { systemPrompt: "Translate" },
-              },
-              cleanup: { mode: "cloudReason" },
-            });
-            assert.equal(translationInput, customPrompt ? DUPLICATE : RAW);
-            assert.equal(result.text, "Traduction du texte original.");
-            result = { ...result, ...manager._takePendingResultExtras() };
           }
-          if (route !== "translation") assert.equal(result.text, customPrompt ? DUPLICATE : RAW);
+          assert.equal(result.text, customPrompt ? DUPLICATE : RAW);
           assert.equal(result.cleanupFailure?.messageKey, customPrompt ? undefined : MESSAGE_KEY);
         }
       }
@@ -194,27 +173,7 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
       window.electronAPI.processLocalReasoning = async () => ({ success: true, text: "軟件" });
       assert.equal(await manager.processTranscription("軟件", "local"), "軟件");
 
-      // A translation recording cleans up in its source language, and a cleanup reply
-      // the translation left unchanged keeps its script.
-      useSettingsStore.setState({
-        preferredLanguage: "en",
-        useDictationTranslation: true,
-        translationSourceLanguage: "auto",
-        translationTargetLanguage: "en",
-        translationMode: "local",
-        translationModel: "test-model",
-      });
-      manager.translationRequested = true;
-      const prompts = [];
-      window.electronAPI.processLocalReasoning = async (_input, _model, _name, config) => {
-        prompts.push(config.systemPrompt);
-        return { success: true, text: clean };
-      };
-      assert.equal(await manager.processTranscription(raw, "local"), clean);
-      assert.equal(prompts.length, 2);
-      assert.match(prompts[0], /Simplified characters/);
-      manager.translationRequested = false;
-      useSettingsStore.setState({ preferredLanguage: "auto", useDictationTranslation: false });
+      useSettingsStore.setState({ preferredLanguage: "auto" });
       assert.equal(conversions, 0);
 
       // 們 marks it as Chinese, so the Traditional script pass runs and keeps 軟件.

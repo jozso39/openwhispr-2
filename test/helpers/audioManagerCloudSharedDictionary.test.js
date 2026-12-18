@@ -46,8 +46,6 @@ test("Cloud cleanup sends shared words in sharedDictionary on every dictation ro
   };
   const createManager = () =>
     Object.assign(Object.create(AudioManager.prototype), {
-      voiceAgentRequested: false,
-      translationRequested: false,
       pendingCleanupFailure: null,
       getEffectiveSttLanguage: () => "en",
       getWhisperPrompt: () => null,
@@ -62,45 +60,27 @@ test("Cloud cleanup sends shared words in sharedDictionary on every dictation ro
       await manager.processWithOpenWhisprCloud(new Blob(["synthetic audio"]));
       return;
     }
-    if (route === "streaming") {
-      Object.assign(manager, {
-        _streamingMeteredByCloud: true,
-        streamingFinalText: RAW,
-        streamingCleanupFns: [],
-        micRecovery: { stop() {} },
-        finishStreamingFallbackSegment: async () => {},
-        mergeRecordedSegments: async () => null,
-        awaitStreamingTextSettled: async () => {},
-        getStreamingProvider: () => ({
-          awaitsFinalTranscript: true,
-          stop: async () => ({ success: true }),
-        }),
-        getStreamingProviderName: () => "openwhispr",
-        shouldUseStreaming: () => false,
-        onTranscriptionComplete: () => {},
-      });
-      await manager._finalizeStreamingRecording(null);
-      await new Promise(setImmediate);
-      return;
-    }
-    manager.processWithReasoningModel = async () => "Traduction.";
-    await manager.runTranslationChain({
-      text: RAW,
-      settings: {
-        ...useSettingsStore.getState(),
-        translationSourceLanguage: "en",
-        translationTargetLanguage: "fr",
-      },
-      route: {
-        cleanupReachable: true,
-        model: "translate-model",
-        config: { systemPrompt: "Translate" },
-      },
-      cleanup: { mode: "cloudReason" },
+    Object.assign(manager, {
+      _streamingMeteredByCloud: true,
+      streamingFinalText: RAW,
+      streamingCleanupFns: [],
+      micRecovery: { stop() {} },
+      finishStreamingFallbackSegment: async () => {},
+      mergeRecordedSegments: async () => null,
+      awaitStreamingTextSettled: async () => {},
+      getStreamingProvider: () => ({
+        awaitsFinalTranscript: true,
+        stop: async () => ({ success: true }),
+      }),
+      getStreamingProviderName: () => "openwhispr",
+      shouldUseStreaming: () => false,
+      onTranscriptionComplete: () => {},
     });
+    await manager._finalizeStreamingRecording(null);
+    await new Promise(setImmediate);
   };
 
-  for (const route of ["batch", "streaming", "translation"]) {
+  for (const route of ["batch", "streaming"]) {
     await t.test(route, async () => {
       useSettingsStore.setState({
         ...base,

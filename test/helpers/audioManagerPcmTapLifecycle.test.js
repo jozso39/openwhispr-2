@@ -343,8 +343,6 @@ test("batch dictation keeps its managed route across a delayed transcript", asyn
       export const getEffectiveCleanupModel = () => "managed-model";
       export const selectResolvedLLMConfig = () => ({model: "managed-model", mode: "enterprise", provider: "anthropic"});
       export const isCloudCleanupMode = () => false;
-      export const isCloudDictationAgentMode = () => false;
-      export const isCloudTranslationMode = () => false;
       export const useSettingsStore = {subscribe: () => () => {}};
     `,
     }

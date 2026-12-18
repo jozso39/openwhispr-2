@@ -156,7 +156,7 @@ test("dictation cleanup carries the tone for the app it was captured in", async 
     capturedCategory = "work";
     const manager = createManager();
     manager.beginToneStyleCapture();
-    manager.setVoiceAgentRequested(false);
+    manager.resetRecordingState();
     assert.equal(await manager.consumeToneStyle(), null);
   });
 
