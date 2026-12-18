@@ -145,7 +145,10 @@ const overlapMs = (a, b) => Math.max(0, Math.min(a.end, b.end) - Math.max(a.star
 
 // A stored row's audio in epoch ms: its own range when it has one, else up to
 // the next row of its side, capped by how long its words take to say.
-function rowRanges(rows) {
+// `untilNextRow` runs a row with no end of its own up to the next row of its
+// side instead: where the user assigned a speaker, a cut there falls between the
+// live pieces, not inside a word.
+function rowRanges(rows, { untilNextRow = false } = {}) {
   return rows.map((row, index) => {
     const start = row.timestamp;
     if (!Number.isFinite(start)) return null;
@@ -160,7 +163,10 @@ function rowRanges(rows) {
     for (let i = index + 1; i < rows.length; i += 1) {
       const next = rows[i];
       if (next.source === row.source && Number.isFinite(next.timestamp)) {
-        if (next.timestamp > start) end = Math.min(end, next.timestamp);
+        const reachable =
+          next.timestamp > start && next.timestamp - start <= MAX_ROW_SECONDS * 1000;
+        if (untilNextRow && reachable) end = next.timestamp;
+        else if (next.timestamp > start) end = Math.min(end, next.timestamp);
         break;
       }
     }
@@ -414,8 +420,9 @@ function buildRetranscribedTranscript({
   const replacedRows = oldRows.filter((row) => replacedSet.has(row));
   const replacedRanges = rowRanges(replacedRows);
   const names = namesBySpeaker(oldRows);
+  const lockRanges = rowRanges(replacedRows, { untilNextRow: true });
   const lockedRows = replacedRows
-    .map((row, index) => ({ row, range: replacedRanges[index] }))
+    .map((row, index) => ({ row, range: lockRanges[index] }))
     .filter(({ row, range }) => range && isUserLocked(row));
 
   // Never reuse an id the note's rows still carry.
@@ -518,7 +525,7 @@ function mostCommon(values) {
 // Cuts turns (seconds from the recording's start) where a row the user
 // assigned by hand begins or ends, so the assigned speaker gets its own piece.
 function splitTurnsAtLocks(turns, oldRows, startedAtMs) {
-  const ranges = rowRanges(oldRows);
+  const ranges = rowRanges(oldRows, { untilNextRow: true });
   const cuts = [];
   oldRows.forEach((row, index) => {
     if (!isUserLocked(row) || !ranges[index]) return;

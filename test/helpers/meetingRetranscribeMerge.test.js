@@ -453,3 +453,29 @@ test("rows in seconds that no recording explains keep their place and are never 
     ]
   );
 });
+
+test("a hand-assigned row with no end of its own is cut at the next row, not by its word count", () => {
+  const oldRows = [
+    {
+      text: "ja som dokončila návrh",
+      source: "mic",
+      timestamp: at(15),
+      speaker: "speaker_2",
+      speakerLocked: true,
+      speakerLockSource: "user",
+    },
+    { text: "mám ešte otázky", source: "mic", timestamp: at(19.5), speaker: "speaker_2" },
+  ];
+  const pieces = splitTurnsAtLocks(
+    [{ channel: "mic", cluster: "a", start: 15.2, end: 24 }],
+    oldRows,
+    T0
+  );
+  assert.deepEqual(
+    pieces.map((p) => [p.start, p.end]),
+    [
+      [15.2, 19.5],
+      [19.5, 24],
+    ]
+  );
+});
