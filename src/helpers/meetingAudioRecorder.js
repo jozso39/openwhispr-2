@@ -242,6 +242,7 @@ class MeetingAudioRecorder {
         (!this._failed || (this.receivedAudio && hasAudioPages(this.filePath))),
       path: this.filePath,
       durationMs: this._timeline.durationMs,
+      startedAt: this._timeline.startedAt,
     };
   }
 }
@@ -277,6 +278,8 @@ class MeetingAudioSession {
     onChanged = () => {},
     onRestarted = () => {},
     onStopped = () => {},
+    // Hears where a kept take lies on the clock: its file and its first sample's time.
+    onTakeSaved = () => {},
   }) {
     this._storage = storage;
     this.noteId = noteId;
@@ -285,6 +288,7 @@ class MeetingAudioSession {
     this._onChanged = onChanged;
     this._onRestarted = onRestarted;
     this._onStopped = onStopped;
+    this._onTakeSaved = onTakeSaved;
     this._emptyTakesInARow = 0;
     this._restarted = false;
     this._takes = [];
@@ -368,8 +372,10 @@ class MeetingAudioSession {
   // Answers whether the take kept any audio.
   async _settle(take) {
     const result = await take.recorder.stop();
-    if (result.success) this._fileUnderNote(take);
-    else this._delete(take);
+    if (result.success) {
+      this._fileUnderNote(take);
+      this._onTakeSaved(take.recorder.filePath, result.startedAt);
+    } else this._delete(take);
     this._onChanged(this.noteId);
     return result.success;
   }

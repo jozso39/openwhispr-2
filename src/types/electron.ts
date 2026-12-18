@@ -74,6 +74,23 @@ export type { SharedDictionarySnapshot } from "./sharedDictionary";
 
 export type AgentSkillId = "openwhispr-cli" | "openwhispr-api";
 
+export interface MeetingRetranscribeOptions {
+  provider?: string;
+  model?: string | null;
+  language?: string | null;
+  /** Only the recording that just ended (the run after Stop). */
+  lastSession?: boolean;
+}
+
+export interface MeetingRetranscribeStatus {
+  noteId: number;
+  state: "idle" | "queued" | "running";
+  progress: number;
+  error: string | null;
+  canRestore: boolean;
+  hasAudio: boolean;
+}
+
 export type AgentSkillAgentId = "claude-code" | "codex" | "opencode" | "pi";
 
 export type AgentSkillInstallState =
@@ -2221,6 +2238,16 @@ declare global {
         noteId: number
       ) => Promise<Array<{ fileName: string; sizeBytes: number; recordedAt: number }>>;
       onNoteAudioChanged?: (callback: (payload: { noteId?: number }) => void) => () => void;
+      queueMeetingRetranscribe?: (
+        noteId: number,
+        options: MeetingRetranscribeOptions
+      ) => Promise<{ success: boolean; error?: string }>;
+      cancelMeetingRetranscribe?: (noteId: number) => Promise<{ success: boolean }>;
+      restoreLiveTranscript?: (noteId: number) => Promise<{ success: boolean; error?: string }>;
+      getMeetingRetranscribeStatus?: (noteId: number) => Promise<MeetingRetranscribeStatus | null>;
+      onMeetingRetranscribeStatus?: (
+        callback: (status: MeetingRetranscribeStatus) => void
+      ) => () => void;
       onMeetingAudioRestarted?: (callback: (payload: { noteId?: number }) => void) => () => void;
       onMeetingAudioStopped?: (callback: (payload: { noteId?: number }) => void) => () => void;
       moveMeetingAudioToNote?: (fromNoteId: number, toNoteId: number) => Promise<boolean>;

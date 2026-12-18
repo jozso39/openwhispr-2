@@ -260,7 +260,8 @@ class AudioStorageManager {
     return { deleted };
   }
 
-  cleanupExpiredAudio(retentionDays, databaseManager) {
+  // `exceptPaths`: meeting files still to be read (a queued re-transcription).
+  cleanupExpiredAudio(retentionDays, databaseManager, { exceptPaths = [] } = {}) {
     try {
       const cutoffMs = Date.now() - retentionDays * 86400000;
       // Device-wide like the setting: an account that has left this device must
@@ -294,7 +295,8 @@ class AudioStorageManager {
 
       // A recording in progress is being written, so its mtime is never old.
       const meetings = this._deleteMeetingAudioWhere(
-        (_file, filePath) => fs.statSync(filePath).mtimeMs < cutoffMs
+        (_file, filePath) =>
+          !exceptPaths.includes(filePath) && fs.statSync(filePath).mtimeMs < cutoffMs
       );
 
       debugLogger.info(

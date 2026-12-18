@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AudioLines, Download, FolderOpen } from "../icons";
+import { AudioLines, Download, FolderOpen, RefreshCw, Undo2 } from "../icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,8 +16,24 @@ import { cn } from "../lib/utils";
 
 type NoteRecording = { fileName: string; sizeBytes: number; recordedAt: number };
 
-/** The note's kept meeting recordings, each one saved as a file or revealed on disk. */
-export default function NoteAudioMenu({ noteId }: { noteId: number }) {
+interface RetranscribeActions {
+  busy: boolean;
+  canRestore: boolean;
+  onRetranscribe: () => void;
+  onRestore: () => void;
+}
+
+/**
+ * The note's kept meeting recordings, each one saved as a file or revealed on
+ * disk, and the transcript made again from them (or the live one put back).
+ */
+export default function NoteAudioMenu({
+  noteId,
+  retranscribe,
+}: {
+  noteId: number;
+  retranscribe?: RetranscribeActions;
+}) {
   const { t, i18n } = useTranslation();
   const { saveAudioAs, showAudioInFolder } = useStoredAudioActions();
   const [recordings, setRecordings] = useState<NoteRecording[]>([]);
@@ -67,6 +83,29 @@ export default function NoteAudioMenu({ noteId }: { noteId: number }) {
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={6} className="min-w-56 p-1">
+        {retranscribe && (
+          <>
+            <DropdownMenuItem
+              disabled={retranscribe.busy}
+              onSelect={retranscribe.onRetranscribe}
+              className="gap-2 text-xs"
+            >
+              <RefreshCw size={14} className="text-primary/60" />
+              {t("notes.retranscribe.menuAction")}
+            </DropdownMenuItem>
+            {retranscribe.canRestore && (
+              <DropdownMenuItem
+                disabled={retranscribe.busy}
+                onSelect={retranscribe.onRestore}
+                className="gap-2 text-xs"
+              >
+                <Undo2 size={14} className="text-primary/60" />
+                {t("notes.retranscribe.restoreAction")}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuSeparator />
+          </>
+        )}
         {recordings.map((recording, index) => {
           const ref = { noteId, fileName: recording.fileName };
           return (

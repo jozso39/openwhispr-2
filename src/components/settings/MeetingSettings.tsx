@@ -68,6 +68,49 @@ function MeetingEchoCancellationRow() {
   );
 }
 
+// The saved recording is transcribed again after Stop with Note Recording's
+// local model (meetingRetranscribe.js); with that on, a local recording can skip
+// the live transcript altogether.
+function MeetingRetranscribeRows({ localMode }: { localMode: boolean }) {
+  const { t } = useTranslation();
+  const retranscribe = useSettingsStore((s) => s.meetingRetranscribeAfterStop);
+  const setRetranscribe = useSettingsStore((s) => s.setMeetingRetranscribeAfterStop);
+  const afterOnly = useSettingsStore((s) => s.meetingTranscribeAfterOnly);
+  const setAfterOnly = useSettingsStore((s) => s.setMeetingTranscribeAfterOnly);
+  const audioKept = useSettingsStore((s) => s.dataRetentionEnabled && s.audioRetentionDays > 0);
+
+  return (
+    <>
+      <SettingsRow
+        label={t("settings.meeting.retranscribe.title")}
+        description={t(
+          audioKept
+            ? "settings.meeting.retranscribe.description"
+            : "settings.meeting.retranscribe.needsAudio"
+        )}
+      >
+        <Toggle
+          ariaLabel={t("settings.meeting.retranscribe.title")}
+          checked={retranscribe}
+          onChange={setRetranscribe}
+        />
+      </SettingsRow>
+      {localMode && retranscribe && (
+        <SettingsRow
+          label={t("settings.meeting.afterOnly.title")}
+          description={t("settings.meeting.afterOnly.description")}
+        >
+          <Toggle
+            ariaLabel={t("settings.meeting.afterOnly.title")}
+            checked={afterOnly}
+            onChange={setAfterOnly}
+          />
+        </SettingsRow>
+      )}
+    </>
+  );
+}
+
 // A stereo interface with the mic on its second input records silence on
 // Input 1 (#2893). A recording offers the switch once; it never makes it.
 export function MeetingMicChannelRow() {
@@ -330,6 +373,7 @@ export function MeetingTranscriptionPanel() {
         />
       )}
       <MeetingSpeakerDetectionRow />
+      <MeetingRetranscribeRows localMode={effectiveTranscriptionMode === "local"} />
       <MeetingMicChannelRow />
       <MeetingEchoCancellationRow />
     </div>

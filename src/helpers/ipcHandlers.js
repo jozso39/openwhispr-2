@@ -39,6 +39,17 @@ const os = require("os");
 const { isRestorablePasteTarget } = require("./windowsPasteTarget");
 const crypto = require("crypto");
 const { getSafeTempDir, getUserTempDir } = require("./safeTempDir");
+
+// The spoken-language detector (lang-detect) when this build has it: each
+// speaker's turns are then transcribed in that speaker's language.
+function loadSpokenLanguageDetector() {
+  try {
+    const { detectSpokenLanguage } = require("./spokenLanguageDetection");
+    return typeof detectSpokenLanguage === "function" ? detectSpokenLanguage : null;
+  } catch {
+    return null;
+  }
+}
 const { AsyncLocalStorage } = require("node:async_hooks");
 const debugLogger = require("./debugLogger");
 const { ANALYTICS_HISTORY_BACKFILL_VERSION } = require("./analytics");
@@ -1734,6 +1745,11 @@ class IPCHandlers {
   // Shared by the upload IPC handler and the CLI bridge. `filePath` must
   // already have passed resolveAllowedAudioPath (or approveAudioPath).
   async transcribeLocalFile(filePath, options = {}) {
+    return this.transcribeLocalAudio(() => fs.readFileSync(filePath), options);
+  }
+
+  // `audio` is a buffer, or a function that reads it once the request is allowed.
+  async transcribeLocalAudio(audio, options = {}) {
     void this.refreshEffectivePolicy();
     if (
       !productOperationAllowed(
@@ -1754,7 +1770,7 @@ class IPCHandlers {
       : controller.signal;
     try {
       signal.throwIfAborted();
-      const audioBuffer = fs.readFileSync(filePath);
+      const audioBuffer = typeof audio === "function" ? audio() : audio;
       const result = isSherpaLocalProvider(options.provider)
         ? await this.parakeetManager.transcribeLocalParakeet(audioBuffer, { ...options, signal })
         : await transcribeWithDictionary(
@@ -2167,6 +2183,7 @@ class IPCHandlers {
   }
 
   _runRetentionCleanup() {
+    this._resumeMeetingRetranscribe();
     const { audioRetentionDays, transcriptRetentionDays } = this._retentionSettings;
     try {
       if (transcriptRetentionDays > 0) {
@@ -2181,7 +2198,8 @@ class IPCHandlers {
       if (audioRetentionDays > 0 && !audioNeverExpires(audioRetentionDays)) {
         const expired = this.audioStorageManager.cleanupExpiredAudio(
           audioRetentionDays,
-          this.databaseManager
+          this.databaseManager,
+          { exceptPaths: this._meetingRetranscriberIfStarted()?.protectedPaths ?? [] }
         );
         if (expired.meetingsDeleted > 0) broadcastToWindows("note-audio-changed", {});
       }
@@ -3546,6 +3564,26 @@ class IPCHandlers {
       if (!this.databaseManager.getNote(noteId)) return [];
       return this.audioStorageManager.listNoteAudio(noteId);
     });
+
+    // Re-transcription of a meeting from its saved audio (meetingRetranscribe.js).
+    ipcMain.handle("meeting-retranscribe-queue", (_event, noteId, options = {}) =>
+      this._queueMeetingRetranscribe(noteId, options)
+    );
+    ipcMain.handle("meeting-retranscribe-cancel", (_event, noteId) =>
+      Number.isInteger(noteId)
+        ? this._meetingRetranscriber().cancel(noteId)
+        : { success: false, error: "INVALID_NOTE" }
+    );
+    ipcMain.handle("meeting-retranscribe-restore", (_event, noteId) =>
+      Number.isInteger(noteId) && this.databaseManager.getNote(noteId)
+        ? this._meetingRetranscriber().restore(noteId)
+        : { success: false, error: "NOTE_GONE" }
+    );
+    ipcMain.handle("meeting-retranscribe-status", (_event, noteId) =>
+      Number.isInteger(noteId) && this.databaseManager.getNote(noteId)
+        ? this._meetingRetranscriber().getStatus(noteId)
+        : null
+    );
 
     ipcMain.handle("get-audio-buffer", async (event, id) => {
       if (!this.databaseManager.getTranscriptionById(id)) return null;
@@ -6853,17 +6891,8 @@ class IPCHandlers {
           if (!realPath) return { success: false, error: "File path not allowed" };
           filePath = realPath;
 
-          const maxSpeakers = normalizeStoredSpeakerCount(options.numSpeakers) ?? MAX_SPEAKER_COUNT;
-
           const { convertToWav } = require("./ffmpegUtils");
-          const {
-            resolveClusterThreshold,
-            mergeClustersByVoice,
-            dropNegligibleClusters,
-            isCollapsedDiarization,
-            capSpeakerClustersByVoice,
-          } = require("./diarizationPolicy");
-          const { PCM16_MONO_16K_BYTES_PER_SECOND } = require("./transcriptionTimeout");
+          const { diarizeWithVoices } = require("./diarizeWithVoices");
           const wavPath = path.join(
             getSafeTempDir(),
             `ow-diarize-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.wav`
@@ -6874,61 +6903,21 @@ class IPCHandlers {
             if (signal?.aborted) {
               return { success: false, error: "Cancelled", code: "UPLOAD_CANCELLED" };
             }
-            // Auto-clustering over-splits long single-mic audio at the 0.55
-            // default, so the threshold ramps with duration unless pinned.
-            const durationSeconds = fs.statSync(wavPath).size / PCM16_MONO_16K_BYTES_PER_SECOND;
-            const threshold = resolveClusterThreshold(durationSeconds, options.threshold);
-
-            // Always auto-cluster: forcing 2 clusters on #2021's two-person call
-            // split short utterances from long ones instead of one speaker from
-            // the other, merging both speakers. The requested count is applied
-            // as a cap after cleanup instead.
-            let segments = await this.diarizationManager.diarize(wavPath, { threshold, signal });
-            if (signal?.aborted) {
+            const result = await diarizeWithVoices(this.diarizationManager, wavPath, {
+              numSpeakers: options.numSpeakers,
+              threshold: options.threshold,
+              signal,
+            });
+            if (!result || signal?.aborted) {
               return { success: false, error: "Cancelled", code: "UPLOAD_CANCELLED" };
-            }
-            // A collapsed run's labels are wrong either way: two people under
-            // one label, or one person split off into a phantom. With no
-            // segments the renderer keeps the plain transcript and shows the
-            // diarization warning instead. Judged before phantoms are dropped;
-            // a request for one speaker is met by the cap below instead.
-            if (maxSpeakers > 1 && isCollapsedDiarization(segments)) {
-              debugLogger.warn("Discarding diarization: one cluster holds nearly all speech", {
-                durationSeconds,
-              });
-              segments = [];
-            }
-            // Raw sherpa output reaching the merge is how a 2-person voice memo
-            // surfaced 46 speakers.
-            segments = dropNegligibleClusters(segments);
-            if (new Set(segments.map((s) => s.speaker)).size > 1) {
-              const speakerEmbeddings = require("./speakerEmbeddings");
-              const similarity = (a, b) => speakerEmbeddings.cosineSimilarity(a, b);
-              let centroids = new Map();
-              try {
-                centroids = await speakerEmbeddings.extractClusterCentroids(wavPath, segments, {
-                  signal,
-                });
-              } catch (error) {
-                debugLogger.warn(
-                  "Speaker voices unavailable; extra clusters fold into the largest",
-                  {
-                    error: error.message,
-                  }
-                );
-              }
-              if (signal?.aborted) {
-                return { success: false, error: "Cancelled", code: "UPLOAD_CANCELLED" };
-              }
-              const countedVoices = normalizeStoredSpeakerCount(options.numSpeakers) ?? 2;
-              segments = mergeClustersByVoice(segments, centroids, similarity, countedVoices);
-              if (new Set(segments.map((s) => s.speaker)).size > maxSpeakers) {
-                segments = capSpeakerClustersByVoice(segments, maxSpeakers, centroids, similarity);
-              }
             }
             // Callers persist this as audio_duration_seconds: for picked files
             // the renderer has no other duration source.
-            return { success: true, segments, durationSeconds };
+            return {
+              success: true,
+              segments: result.segments,
+              durationSeconds: result.durationSeconds,
+            };
           } finally {
             try {
               fs.unlinkSync(wavPath);
@@ -13823,6 +13812,9 @@ class IPCHandlers {
     let meetingGatewayTurns = [];
 
     let meetingLocalMode = false;
+    // "Transcribe after the meeting only": the audio is saved and nothing is
+    // transcribed live; the re-run after Stop writes the transcript.
+    let meetingAfterOnly = false;
     let meetingLocalBuffers = { mic: [], system: [] };
     let meetingLocalTimer = null;
     let meetingLocalWin = null;
@@ -13984,7 +13976,9 @@ class IPCHandlers {
             peak
           );
         }
-        meetingLocalBuffers[source].push(localBufferEntry(buffer, { capturedAt, receivedAt }));
+        if (!meetingAfterOnly) {
+          meetingLocalBuffers[source].push(localBufferEntry(buffer, { capturedAt, receivedAt }));
+        }
         return;
       }
 
@@ -15413,6 +15407,7 @@ class IPCHandlers {
       meetingSpeakerIndexBase = 0;
       this._activeMeetingNoteId = null;
       meetingLocalMode = false;
+      meetingAfterOnly = false;
       meetingLocalBuffers = { mic: [], system: [] };
       if (meetingDiarizationStream) {
         if (typeof meetingClockByPcm !== "undefined") {
@@ -16520,8 +16515,11 @@ class IPCHandlers {
           meetingLocalWin = BrowserWindow.fromWebContents(event.sender);
           meetingLocalBuffers = { mic: [], system: [] };
           meetingLocalTranscript = "";
+          meetingAfterOnly = !isSelfHostedMeeting && options.afterMeetingOnly === true;
 
-          await startLiveSpeakerIdentification(meetingLocalWin, systemAudioMode);
+          if (!meetingAfterOnly) {
+            await startLiveSpeakerIdentification(meetingLocalWin, systemAudioMode);
+          }
           await startMeetingAec(systemAudioMode);
           if (isSelfHostedMeeting) assertMeetingProductAllowed(options);
 
@@ -16529,9 +16527,11 @@ class IPCHandlers {
             typeof LOCAL_MEETING_CHUNK_POLL_MS === "number"
               ? LOCAL_MEETING_CHUNK_POLL_MS
               : LOCAL_MEETING_CHUNK_INTERVAL_MS;
-          meetingLocalTimer = setInterval(() => {
-            transcribeAllLocalBuffers({ periodic: true });
-          }, pollIntervalMs);
+          if (!meetingAfterOnly) {
+            meetingLocalTimer = setInterval(() => {
+              transcribeAllLocalBuffers({ periodic: true });
+            }, pollIntervalMs);
+          }
 
           ({ systemAudioMode, systemAudioStrategy } = await startMeetingSystemAudio(
             event,
@@ -17280,6 +17280,8 @@ class IPCHandlers {
           broadcastToWindows("meeting-audio-restarted", { noteId: restartedNoteId }),
         onStopped: (stoppedNoteId) =>
           broadcastToWindows("meeting-audio-stopped", { noteId: stoppedNoteId }),
+        onTakeSaved: (filePath, startedAt) =>
+          this._meetingRetranscriber().recordTakeStart(filePath, startedAt),
       });
     };
 
@@ -22908,6 +22910,155 @@ class IPCHandlers {
     ];
   }
 
+  _meetingRetranscriberIfStarted() {
+    return this._retranscriber ?? null;
+  }
+
+  // Jobs left from the last run (a quit mid-job) start again once the renderer
+  // has synced its settings, which is also when retention first runs.
+  _resumeMeetingRetranscribe() {
+    if (this._retranscriber) return this._retranscriber;
+    try {
+      const jobs = path.join(app.getPath("userData"), "meeting-retranscribe", "jobs.json");
+      return fs.existsSync(jobs) ? this._meetingRetranscriber() : null;
+    } catch (error) {
+      debugLogger.warn("Could not resume meeting re-transcription", { error: error.message });
+      return null;
+    }
+  }
+
+  _meetingRetranscribeDir(...parts) {
+    return path.join(app.getPath("userData"), "meeting-retranscribe", ...parts);
+  }
+
+  _meetingRetranscriber() {
+    if (this._retranscriber) return this._retranscriber;
+    const { MeetingRetranscriber } = require("./meetingRetranscribe");
+    const { convertToWav } = require("./ffmpegUtils");
+    const { diarizeWithVoices } = require("./diarizeWithVoices");
+    const speakerEmbeddings = require("./speakerEmbeddings");
+    const dir = this._meetingRetranscribeDir();
+    // A saved meeting is 48 kbps Opus: about 6 KB a second.
+    const OGG_BYTES_PER_SECOND = 6000;
+    this._retranscriber = new MeetingRetranscriber({
+      stateFile: path.join(dir, "jobs.json"),
+      backupDir: this._meetingRetranscribeDir("live-transcripts"),
+      tempDir: getSafeTempDir(),
+      listNoteAudio: (noteId) =>
+        this.audioStorageManager.listNoteAudio(noteId).map((recording) => ({
+          ...recording,
+          filePath: this.audioStorageManager.getNoteAudioPath(noteId, recording.fileName),
+          durationSeconds: recording.sizeBytes / OGG_BYTES_PER_SECOND,
+        })),
+      isFileBusy: (filePath) => this._meetingAudioInUse().includes(filePath),
+      isMeetingRecording: () => !!this._meetingAudio,
+      isNoteRecording: (noteId) => this._meetingAudio?.noteId === noteId,
+      decodeChannel: (input, channel, output, signal) =>
+        convertToWav(input, output, { sampleRate: 16000, channel, signal }),
+      diarize: (wavPath, { numSpeakers, signal }) =>
+        this.diarizationManager?.isAvailable?.()
+          ? diarizeWithVoices(this.diarizationManager, wavPath, { numSpeakers, signal })
+          : null,
+      extractCentroids: (wavPath, segments, signal) =>
+        speakerEmbeddings.extractClusterCentroids(wavPath, segments, { signal }),
+      similarity: (a, b) => speakerEmbeddings.cosineSimilarity(a, b),
+      transcribe: (wav, options) => this.transcribeLocalAudio(wav, options),
+      detectLanguage: loadSpokenLanguageDetector(),
+      readNote: (noteId) => this.databaseManager.getNote(noteId),
+      writeTranscript: async (noteId, transcript) =>
+        this._writeRetranscribedNote(noteId, transcript),
+      getNoteVoices: (noteId) =>
+        this.databaseManager
+          .getNoteSpeakerEmbeddings(noteId)
+          .map((row) => ({ speakerId: row.speaker_id, voice: bufferToFloat32(row.embedding) }))
+          .filter((entry) => entry.voice),
+      saveNoteVoices: (noteId, voices) => {
+        const buffers = {};
+        for (const [speakerId, voice] of Object.entries(voices)) {
+          buffers[speakerId] = Buffer.from(new Float32Array(voice).buffer);
+        }
+        this.databaseManager.saveNoteSpeakerEmbeddings(noteId, buffers);
+      },
+      speakerIndexBase: (noteId) => this._resolveMeetingSpeakerIndexBase(noteId, 0),
+      applyProfiles: (noteId, voices) => this._applyRetranscribedProfiles(noteId, voices),
+      onStatus: (status) => broadcastToWindows("meeting-retranscribe-status", status),
+    });
+    return this._retranscriber;
+  }
+
+  // `lastSession` limits the job to the recording that just ended; the auto
+  // run after Stop skips quietly when no local model is ready for it.
+  _queueMeetingRetranscribe(noteId, options = {}) {
+    const { takeKey } = require("./meetingRetranscribe");
+    let files = null;
+    if (options.lastSession) {
+      const session = this._lastMeetingAudio;
+      if (!session || session.noteId !== noteId) return { success: false, error: "NO_AUDIO" };
+      files = session.filePaths.map(takeKey);
+      if (files.length === 0) return { success: false, error: "NO_AUDIO" };
+    }
+    if (!Number.isInteger(noteId) || !this.databaseManager.getNote(noteId)) {
+      return { success: false, error: "NOTE_GONE" };
+    }
+    const provider = typeof options.provider === "string" ? options.provider : "whisper";
+    const model = typeof options.model === "string" ? options.model : null;
+    const manager = isSherpaLocalProvider(provider) ? this.parakeetManager : this.whisperManager;
+    if (model && manager?.isModelDownloaded && !manager.isModelDownloaded(model)) {
+      return { success: false, error: "MODEL_NOT_DOWNLOADED" };
+    }
+    return this._meetingRetranscriber().queue(noteId, {
+      provider,
+      model,
+      language: options.language,
+      files,
+    });
+  }
+
+  async _writeRetranscribedNote(noteId, transcript) {
+    const result = this.databaseManager.updateNote(noteId, { transcript });
+    if (!result?.success) throw new Error(result?.error || "Could not save the transcript");
+    if (result.note) {
+      broadcastToWindows("note-updated", result.note);
+      this.notifyVectorChanges();
+      this._asyncMirrorWrite(result.note);
+    }
+  }
+
+  // New voices of a re-run are matched against saved speaker profiles, as the
+  // post-call diarization does.
+  async _applyRetranscribedProfiles(noteId, voices) {
+    const note = this.databaseManager.getNote(noteId);
+    if (!note?.transcript) return;
+    let rows;
+    try {
+      rows = JSON.parse(note.transcript);
+    } catch {
+      return;
+    }
+    const before = JSON.stringify(rows);
+    const speakerEmbeddings = require("./speakerEmbeddings");
+    this._applyPostCallProfileMatches({
+      noteId,
+      speakerEmbeddingsMap: Object.fromEntries(
+        Object.entries(voices).map(([id, voice]) => [id, Array.from(voice)])
+      ),
+      enrichedSegments: rows,
+      profileVoices: this._speakerProfileVoices(noteId),
+      similarity: (a, b) => speakerEmbeddings.cosineSimilarity(a, b),
+    });
+    if (JSON.stringify(rows) !== before) {
+      await this._writeRetranscribedNote(noteId, JSON.stringify(rows));
+    }
+  }
+
+  // The live transcript kept for "Restore live transcript" goes with its note.
+  _deleteLiveTranscriptBackup(noteId) {
+    const { liveBackupFile } = require("./meetingRetranscribe");
+    fs.rmSync(liveBackupFile(this._meetingRetranscribeDir("live-transcripts"), noteId), {
+      force: true,
+    });
+  }
+
   _deleteNoteAudio(noteId) {
     const { deleted } = this.audioStorageManager.deleteNoteAudio(noteId, {
       exceptPaths: this._meetingAudioInUse(),
@@ -22920,7 +23071,9 @@ class IPCHandlers {
     const result = this.databaseManager.deleteNote(id);
     if (result?.success) {
       this._diarizationClusterDurationsByNote?.delete(id);
+      this._meetingRetranscriberIfStarted()?.cancel(id);
       this._deleteNoteAudio(id);
+      this._deleteLiveTranscriptBackup(id);
       setImmediate(() => broadcastToWindows("note-deleted", { id }));
       this.notifyVectorChanges();
       this._asyncMirrorDelete(id, snapshots);

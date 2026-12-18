@@ -7,6 +7,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const handlersModulePath = require.resolve("../../src/helpers/ipcHandlers");
+const diarizeWithVoicesPath = require.resolve("../../src/helpers/diarizeWithVoices");
 const originalLoad = Module._load;
 const handlers = new Map();
 
@@ -66,7 +67,8 @@ Module._load = function loadWithMocks(request, parent, isMain) {
       convertToWav: async (_input, output) => fs.writeFileSync(output, Buffer.alloc(32000)),
     };
   }
-  if (parent?.filename === handlersModulePath && request === "./speakerEmbeddings") {
+  const diarizes = [handlersModulePath, diarizeWithVoicesPath].includes(parent?.filename);
+  if (diarizes && request === "./speakerEmbeddings") {
     return speakerEmbeddingsStub;
   }
   return originalLoad.call(this, request, parent, isMain);

@@ -60,6 +60,15 @@
         "description": "麦克风在音频接口上插入的输入口。如果笔记录音听不到接在第二个输入口的麦克风，请选择输入 2。",
         "input1": "输入 1",
         "input2": "输入 2"
+      },
+      "retranscribe": {
+        "title": "会后改进转写",
+        "description": "停止后，用笔记录音的本地模型按每位说话人的发言重新转写保存的录音，并替换实时转写。可在录音菜单中恢复实时转写。",
+        "needsAudio": "需要保存会议音频：请在隐私设置中开启保留音频。"
+      },
+      "afterOnly": {
+        "title": "仅在会后转写",
+        "description": "会议期间不显示实时文字：停止后才出现转写。"
       }
     }
   },
@@ -4885,6 +4894,28 @@
       "loading": "正在加载笔记…",
       "retry": "无法加载笔记。重试",
       "results": "{{count}} / {{total}} 篇笔记"
+    },
+    "retranscribe": {
+      "menuAction": "根据音频重新转写",
+      "restoreAction": "恢复实时转写",
+      "queued": "正在等待重新转写录音…",
+      "running": "正在重新转写录音… {{percent}}%",
+      "done": "已根据录音重新转写。",
+      "restored": "已恢复实时转写。",
+      "cancel": "取消",
+      "errors": {
+        "NO_AUDIO": "录音已不再保存。",
+        "NOTE_GONE": "此笔记已不存在。",
+        "NOTE_RECORDING": "请先停止录音。",
+        "TOO_LITTLE_SPEECH": "录音得到的文字比实时转写少，因此保留了实时转写。",
+        "PARTLY_KEPT": "已重新转写。录音中有一部分得到的文字太少，因此该部分保留了实时转写。",
+        "TRANSCRIPTION_FAILED": "无法用本地模型转写录音。",
+        "POLICY": "你的组织不允许使用此本地模型。",
+        "MODEL_NOT_DOWNLOADED": "请先在设置中下载笔记录音的本地模型。",
+        "NO_LOCAL_MODEL": "请先在设置中为笔记录音选择本地模型。",
+        "NOTHING_TO_RESTORE": "没有可恢复的实时转写。",
+        "FAILED": "无法重新转写录音。"
+      }
     }
   },
   "dictionary": {

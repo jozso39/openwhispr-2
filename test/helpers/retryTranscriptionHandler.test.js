@@ -319,6 +319,7 @@ test.before(async (t) => {
   const Ctor = IPCHandlers.default || IPCHandlers;
   fakeThis = buildFakeThis();
   fakeThis.transcribeLocalFile = Ctor.prototype.transcribeLocalFile.bind(fakeThis);
+  fakeThis.transcribeLocalAudio = Ctor.prototype.transcribeLocalAudio.bind(fakeThis);
   fakeThis._retireDisallowedProductWork =
     Ctor.prototype._retireDisallowedProductWork.bind(fakeThis);
   Ctor.prototype.setupHandlers.call(withDevicePolicy(fakeThis));

@@ -60,6 +60,15 @@
         "description": "L’ingresso dell’interfaccia audio a cui è collegato il microfono. Scegli Ingresso 2 se Registrazione note non sente nulla da un microfono sul secondo ingresso.",
         "input1": "Ingresso 1",
         "input2": "Ingresso 2"
+      },
+      "retranscribe": {
+        "title": "Migliora la trascrizione dopo la riunione",
+        "description": "Dopo lo stop, la registrazione salvata viene trascritta di nuovo con il modello locale di Registrazione note, un intervento alla volta, e sostituisce la trascrizione dal vivo. Il menu delle registrazioni può ripristinare quella dal vivo.",
+        "needsAudio": "Serve l'audio delle riunioni salvato: attiva la conservazione dell'audio nelle impostazioni della Privacy."
+      },
+      "afterOnly": {
+        "title": "Trascrivi solo dopo la riunione",
+        "description": "Nessun testo dal vivo durante la riunione: la trascrizione compare dopo lo stop."
       }
     }
   },
@@ -4888,6 +4897,28 @@
       "loading": "Caricamento delle note…",
       "retry": "Impossibile caricare le note. Riprova",
       "results": "{{count}} di {{total}} note"
+    },
+    "retranscribe": {
+      "menuAction": "Ritrascrivi dall'audio",
+      "restoreAction": "Ripristina la trascrizione dal vivo",
+      "queued": "In attesa di ritrascrivere la registrazione…",
+      "running": "Ritrascrizione della registrazione… {{percent}}%",
+      "done": "Trascrizione rifatta dalla registrazione.",
+      "restored": "Trascrizione dal vivo ripristinata.",
+      "cancel": "Annulla",
+      "errors": {
+        "NO_AUDIO": "La registrazione non è più salvata.",
+        "NOTE_GONE": "Questa nota non esiste più.",
+        "NOTE_RECORDING": "Interrompi prima la registrazione.",
+        "TOO_LITTLE_SPEECH": "La registrazione ha dato meno testo della trascrizione dal vivo, quindi è stata mantenuta quella dal vivo.",
+        "PARTLY_KEPT": "Ritrascritta. Una parte della registrazione ha dato troppo poco testo, quindi lì è rimasta la trascrizione dal vivo.",
+        "TRANSCRIPTION_FAILED": "Impossibile trascrivere la registrazione con il modello locale.",
+        "POLICY": "La tua organizzazione non consente questo modello locale.",
+        "MODEL_NOT_DOWNLOADED": "Scarica prima il modello locale di Registrazione note nelle Impostazioni.",
+        "NO_LOCAL_MODEL": "Scegli prima un modello locale per Registrazione note nelle Impostazioni.",
+        "NOTHING_TO_RESTORE": "Non c'è nessuna trascrizione dal vivo da ripristinare.",
+        "FAILED": "Impossibile ritrascrivere la registrazione."
+      }
     }
   },
   "dictionary": {
