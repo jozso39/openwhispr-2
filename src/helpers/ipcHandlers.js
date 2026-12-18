@@ -74,7 +74,6 @@ const { decodeLeaderboardPngDataUrl, leaderboardImageFilename } = require("./lea
 const { withPolicyRequestHeaders, withWorkspaceHeader } = require("./policyRequestHeaders");
 const {
   createWorkspacePolicyManager,
-  isScreenContextBlocked,
 } = require("./workspacePolicyManager");
 const {
   createEnterpriseIdentityManager,
@@ -1032,7 +1031,6 @@ function abortDisallowedRequests(handlers, snapshot, remoteStopped = false) {
       controller.abort();
   }
   for (const [channel, registry] of [
-    ["cloud-agent-stream-start", handlers._agentStreamRequests],
     ["cloud-reason", handlers._cloudReasonRequests],
     ["cloud-transcribe", handlers._cloudTranscriptionRequests],
   ]) {
@@ -1094,7 +1092,6 @@ class IPCHandlers {
     // upload, bring-your-own-key upload, or local transcription + diarization
     // sharing one id), so a cancel can abort the exact job.
     this._uploadCancelRegistry = createUploadCancelRegistry();
-    this._agentStreamRequests = new AgentStreamRequestRegistry();
     this._cloudReasonRequests = new AgentStreamRequestRegistry();
     this._cloudTranscriptionRequests = new AgentStreamRequestRegistry();
     this._enterpriseReasoningRequests = new AgentStreamRequestRegistry();
@@ -8017,23 +8014,7 @@ class IPCHandlers {
             return generateText({
               model,
               system: config?.systemPrompt || "",
-              ...(provider === "anthropic" && config.screenContext
-                ? {
-                    messages: [
-                      {
-                        role: "user",
-                        content: [
-                          { type: "text", text },
-                          {
-                            type: "image",
-                            image: Buffer.from(config.screenContext.data, "base64"),
-                            mediaType: config.screenContext.mediaType,
-                          },
-                        ],
-                      },
-                    ],
-                  }
-                : { prompt: text }),
+              prompt: text,
               maxOutputTokens: config?.maxTokens || 4096,
               ...(useTemperature ? { temperature: config?.temperature ?? 0.3 } : {}),
               abortSignal: AbortSignal.any(
@@ -8440,21 +8421,6 @@ class IPCHandlers {
             throw new Error("No model specified for Anthropic API call");
           }
 
-          const screenContext = config?.screenContext;
-          const userContent = screenContext
-            ? [
-                { type: "text", text: userPrompt },
-                {
-                  type: "image",
-                  source: {
-                    type: "base64",
-                    media_type: screenContext.mediaType,
-                    data: screenContext.data,
-                  },
-                },
-              ]
-            : userPrompt;
-
           // Claude models from Opus 4.7 onward reject `temperature` with a 400;
           // the renderer derives support from the model registry.
           const useTemperature = config?.supportsTemperature === true;
@@ -8462,7 +8428,7 @@ class IPCHandlers {
             config?.disableThinking === true ? anthropicThinkingOff(modelId) : undefined;
           const requestBody = {
             model: modelId,
-            messages: [{ role: "user", content: userContent }],
+            messages: [{ role: "user", content: userPrompt }],
             system: systemPrompt,
             max_tokens: config?.maxTokens || 4096,
             ...(useTemperature ? { temperature: config?.temperature ?? 0.3 } : {}),
@@ -9172,40 +9138,6 @@ class IPCHandlers {
     const withPolicyHeaders = (headers) =>
       withPolicyRequestHeaders(headers, app.getVersion(), this.databaseManager.activeWorkspaceId);
 
-    const preuploadedScreenContexts = new Map();
-    const PREUPLOAD_AWAIT_BUDGET_MS = 80;
-    const screenContextDigestKey = (accountId, screenContext) => {
-      if (!accountId || !screenContext?.data || !screenContext?.mediaType) return null;
-      const hash = crypto.createHash("sha256").update(screenContext.data).digest("hex");
-      return `${accountId}:${screenContext.mediaType}:${hash}`;
-    };
-    const resolvePreuploadedScreenContextId = async (accountId, screenContext) => {
-      if (isScreenContextBlocked(this.effectivePolicyManager.getCurrent())) return null;
-      const key = screenContextDigestKey(accountId, screenContext);
-      if (!key) return null;
-      const entry = preuploadedScreenContexts.get(key);
-      if (!entry) return null;
-      if (entry.expiresAtMs <= Date.now()) {
-        preuploadedScreenContexts.delete(key);
-        return null;
-      }
-      if (entry.screenContextId) return entry.screenContextId;
-      let timer;
-      try {
-        return await Promise.race([
-          entry.pending,
-          new Promise((resolve) => {
-            timer = setTimeout(() => resolve(null), PREUPLOAD_AWAIT_BUDGET_MS);
-          }),
-        ]);
-      } finally {
-        clearTimeout(timer);
-      }
-    };
-    const evictPreuploadedScreenContext = (accountId, screenContext) => {
-      const key = screenContextDigestKey(accountId, screenContext);
-      if (key) preuploadedScreenContexts.delete(key);
-    };
     const getActiveWorkspaceId = () => this.databaseManager.activeWorkspaceId;
     const handleCloudApiRequest = createCloudApiRequestHandler({
       getApiUrl,
@@ -17127,17 +17059,11 @@ class IPCHandlers {
             model: opts.model || "(default)",
             agentName: opts.agentName || "(none)",
             textLength: text?.length || 0,
-            hasScreenContext: !!opts.screenContext,
           },
           "cloud-api"
         );
 
-        const accountId = this.effectivePolicyManager.getCurrent().accountId;
-        let cachedScreenContextId = opts.screenContext
-          ? await resolvePreuploadedScreenContextId(accountId, opts.screenContext)
-          : null;
-        const sendReasonFetch = (usePreuploadedId) =>
-          proxyFetch(`${apiUrl}/api/reason`, {
+        const response = await proxyFetch(`${apiUrl}/api/reason`, {
             method: "POST",
             signal: controller.signal,
             headers: withPolicyHeaders({
@@ -17157,9 +17083,6 @@ class IPCHandlers {
               promptMode: opts.promptMode,
               purpose: opts.purpose,
               cleanupScript: opts.cleanupScript,
-              ...(usePreuploadedId
-                ? { screenContextId: usePreuploadedId }
-                : { screenContext: opts.screenContext }),
               tone: opts.tone,
               appCategory: opts.appCategory,
               language: opts.language,
@@ -17187,13 +17110,6 @@ class IPCHandlers {
             }),
           });
 
-        let response = await sendReasonFetch(cachedScreenContextId);
-        if (cachedScreenContextId && response.status === 409) {
-          evictPreuploadedScreenContext(accountId, opts.screenContext);
-          cachedScreenContextId = null;
-          response = await sendReasonFetch(null);
-        }
-
         if (!response.ok) {
           if (response.status === 401) {
             return { success: false, error: "Session expired", code: "AUTH_EXPIRED" };
@@ -17213,7 +17129,6 @@ class IPCHandlers {
             resultLength: data.text?.length || 0,
             promptMode: data.promptMode,
             matchType: data.matchType,
-            screenContextApplied: data.screenContextApplied,
           },
           "cloud-api"
         );
@@ -17224,7 +17139,6 @@ class IPCHandlers {
           provider: data.provider,
           promptMode: data.promptMode,
           matchType: data.matchType,
-          screenContextApplied: data.screenContextApplied,
           cleanupApplied: data.cleanupApplied,
         };
       } catch (error) {

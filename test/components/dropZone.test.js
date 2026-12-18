@@ -4,7 +4,24 @@ const React = require("react");
 
 const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
 const { findElement, installInteractiveDom } = require("../lib/interactiveDom");
-const { dispatch } = require("../lib/skillsHarness");
+
+// A bubbling DOM event with the handlers React reads.
+function dispatch(element, type, init = {}) {
+  element.dispatchEvent({
+    type,
+    bubbles: true,
+    button: 0,
+    defaultPrevented: false,
+    cancelBubble: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+    stopPropagation() {
+      this.cancelBubble = true;
+    },
+    ...init,
+  });
+}
 
 async function renderDropZone(t, props) {
   let root = null;

@@ -125,12 +125,6 @@ test("technical output values remain LTR inside an Arabic document", () => {
       /<span\s+dir="ltr"[\s\S]*?\{info\?\.name \?\? modelId\}/,
     ],
     ["src/components/TranscriptionModelPicker.tsx", /<p\s+dir="ltr"[^>]*>\s*\{gpuFailReason\}/],
-    [
-      "src/components/skills/UploadSkillsScreen.tsx",
-      /<span\s+dir="ltr"[^>]*>\s*\{row\.preview\.fileName\}/,
-    ],
-    ["src/components/skills/SkillDetailDialog.tsx", /<span\s+dir="ltr"[^>]*>\s*\{file\.path\}/],
-    ["src/components/skills/CreateSkillScreen.tsx", /<span\s+dir="ltr"[^>]*>\s*\{file\.fileName\}/],
   ];
 
   for (const [file, pattern] of expectations) {
@@ -187,22 +181,9 @@ test("direction-sensitive transient motion mirrors in RTL", () => {
 
 test("user-authored names and previews detect direction at their display boundary", () => {
   const expectations = [
-    ["src/components/CommandSearch.tsx", /<p\s+dir="auto"[^>]*>\s*\{conv\.title\}/],
-    [
-      "src/components/CommandSearch.tsx",
-      /<p\s+dir="auto"[^>]*>\s*\{conv\.last_message\.slice\(0, 90\)\}/,
-    ],
     ["src/components/CommandSearch.tsx", /<span\s+dir="auto"[^>]*>\s*\{spaceLabel\(scopeSpace\)\}/],
     ["src/components/CommandSearch.tsx", /<span\s+dir="auto"[^>]*>\s*\{spaceLabel\(space\)\}/],
     ["src/components/CommandSearch.tsx", /<p\s+dir="auto"[^>]*>\s*\{target\.label\}/],
-    ["src/components/chat/ConversationItem.tsx", /<p\s+dir="auto"[^>]*>\s*\{title\}/],
-    ["src/components/chat/ConversationItem.tsx", /<span\s+dir="auto"[^>]*>\s*\{sourceNote\.title/],
-    ["src/components/chat/SourceNoteBar.tsx", /<span\s+dir="auto"[^>]*>\s*\{title\}/],
-    [
-      "src/components/chat/ConversationItem.tsx",
-      /<p\s+dir="auto"[^>]*>\s*\{conversation\.preview\}/,
-    ],
-    ["src/components/chat/ChatMessage.tsx", /<p\s+dir="auto"[^>]*>\s*\{title\}/],
     ["src/components/DictionaryView.tsx", /<span\s+dir="auto"[^>]*>\s*\{agentName\}/],
     [
       "src/components/notes/MeetingTranscriptChat.tsx",
@@ -237,25 +218,6 @@ test("user-authored names and previews detect direction at their display boundar
       "src/components/notes/NoteEditor.tsx",
       /<span\s+dir="auto"[^>]*>\s*\{folderPathLabel\(folder, folders, t\)\}/,
     ],
-    ["src/components/skills/SkillCards.tsx", /<p\s+dir="auto"[^>]*>\s*\{skill\.displayName\}/],
-    ["src/components/skills/SkillCards.tsx", /<p\s+dir="auto"[^>]*>\s*\{skill\.description\}/],
-    [
-      "src/components/skills/ManageSkillsScreen.tsx",
-      /<p\s+dir="auto"[^>]*>\s*\{skill\.displayName\}/,
-    ],
-    [
-      "src/components/skills/ManageSkillsScreen.tsx",
-      /<p\s+dir="auto"[^>]*>\s*\{skill\.description\}/,
-    ],
-    [
-      "src/components/skills/SkillDetailDialog.tsx",
-      /<span\s+dir="auto"[^>]*>\s*\{skill\.displayName\}/,
-    ],
-    [
-      "src/components/skills/SkillDetailDialog.tsx",
-      /<DialogDescription\s+dir="auto"[^>]*>\s*\{skill\.description\}/,
-    ],
-    ["src/components/chat/SkillChip.tsx", /<span\s+dir="auto"[^>]*>\s*\{name\}/],
   ];
 
   for (const [file, pattern] of expectations) {

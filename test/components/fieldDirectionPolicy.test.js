@@ -67,7 +67,6 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
   "src/components/SnippetsView.tsx": ["auto", "auto", "auto"],
   // A typed answer in any script; an API key, always LTR.
   // A Salesforce sign-in host is always written left to right.
-  "src/components/connectors/ConnectorLoginRow.tsx": ["ltr"],
   "src/components/dictionary/DictionaryAddField.tsx": ["auto"],
   "src/components/dictionary/DictionaryToolbar.tsx": ["auto"],
   "src/components/dictionary/DictionaryWordList.tsx": ["auto"],
@@ -88,8 +87,6 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
   "src/components/settings/WorkspacePeopleSection.tsx": ["auto"],
   // Member search: names in any script.
   // A skill's name and the skills search accept text in any script.
-  "src/components/skills/CreateSkillScreen.tsx": ["auto"],
-  "src/components/skills/SkillSearchInput.tsx": ["auto"],
   "src/components/ui/ApiKeyInput.tsx": ["ltr"],
   "src/components/ui/CustomModelInput.tsx": ["ltr"],
   "src/components/ui/PromptStudio.tsx": ["auto", "auto"],
@@ -109,22 +106,13 @@ const EXPECTED_NATIVE_FIELD_DIRECTIONS = {
   "src/components/ReferralDashboard.tsx": ["ltr"],
   "src/components/SettingsPage.tsx": ["inherit"],
   // The agent's typed request: prose in any script.
-  "src/components/agent/AgentComposer.tsx": ["auto"],
   // An answer card's title and message: prose in any script.
-  "src/components/chat/ApprovalCard.tsx": ["auto", "auto"],
-  "src/components/chat/ChatInput.tsx": ["auto"],
   // To and Cc share one LTR address editor. Lists containing RTL text
   // put each recipient on its own line. The subject is prose in any script.
-  "src/components/chat/EmailApprovalFields.tsx": ["ltr", "auto"],
   // Title and description, or a comment: prose in any script.
-  "src/components/chat/IssueApprovalFields.tsx": ["auto", "auto"],
   // An API key, always LTR; a typed answer in any script.
-  "src/components/chat/interactions/ApiKeyCard.tsx": ["ltr"],
-  "src/components/chat/interactions/QuestionsCard.tsx": ["auto"],
   // Replacement text accepts any script; the include switch is the shared Checkbox button.
-  "src/components/chat/SalesforceApprovalFields.tsx": ["auto"],
   // A proposed skill's name and when it's used, and an update's description: prose.
-  "src/components/chat/SkillApprovalCard.tsx": ["auto", "auto", "auto", "auto", "auto", "auto"],
   "src/components/notes/ActionManagerDialog.tsx": ["auto", "auto"],
   "src/components/notes/AddNotesToFolderDialog.tsx": ["auto"],
   "src/components/notes/MeetingSpeakerControls.tsx": ["auto", "auto"],
@@ -143,7 +131,6 @@ const EXPECTED_NATIVE_FIELD_DIRECTIONS = {
   "src/components/onboarding/LanguageSelectionStep.tsx": ["auto"],
   "src/components/onboarding/UseCaseStep.tsx": ["auto"],
   "src/components/settings/billing/AddSeatsDialog.tsx": ["inherit"],
-  "src/components/settings/ChatAgentSettings.tsx": ["auto"],
   // Feedback is prose in any script; the screenshot file picker is hidden.
   "src/components/settings/FeedbackForm.tsx": ["auto", "inherit"],
   "src/components/settings/ProfileSection.tsx": ["inherit"],
@@ -153,12 +140,9 @@ const EXPECTED_NATIVE_FIELD_DIRECTIONS = {
   // Email addresses are Latin-script identifiers.
   "src/components/workspace/InvitePeopleView.tsx": ["ltr"],
   // A skill's description is prose; the file pickers are hidden.
-  "src/components/skills/CreateSkillScreen.tsx": ["auto", "inherit"],
-  "src/components/skills/UploadSkillsScreen.tsx": ["inherit"],
   "src/components/ui/EmojiPicker.tsx": ["auto"],
   "src/components/ui/LanguageSelector.tsx": ["auto"],
   // A skill's instructions: Markdown prose in any script.
-  "src/components/ui/LineNumberedTextarea.tsx": ["auto"],
   // Find and replace terms are user text in any script.
   "src/components/ui/editorBlocks/FindReplacePanel.tsx": ["auto", "auto"],
 };

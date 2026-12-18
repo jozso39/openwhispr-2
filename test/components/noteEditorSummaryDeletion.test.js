@@ -197,27 +197,9 @@ async function loadNoteEditor(t, permission, options = {}) {
         export function MeetingTranscriptChat() { return null; }
         export function SelectionBar() { return null; }
       `,
-      "/EmbeddedChat": `export default function EmbeddedChat() { return null; }`,
       "/useAuth": `
         export function useAuth() {
           return globalThis.__noteEditorAuth ?? { isSignedIn: false, user: null };
-        }
-      `,
-      "/hooks/useEmbeddedChat": `
-        export function useEmbeddedChat(options) {
-          globalThis.__embeddedChatOptions = options;
-          return {
-            messages: globalThis.__embeddedChatMessages ?? [],
-            noteConversations: globalThis.__embeddedChatConversations,
-            switchConversation() {},
-            agentState: globalThis.__embeddedChatAgentState ?? "idle",
-            sendMessage: (...args) => globalThis.__embeddedChatSent?.push(args),
-            sendInNewChat: (...args) => globalThis.__embeddedChatSent?.push(["new chat", ...args]),
-            send() {},
-            reset() {},
-            isStreaming: false,
-            containerRef: { current: null },
-          };
         }
       `,
       "/services/NoteSharingService": `
@@ -282,7 +264,7 @@ export function useSpaceRoster(cloudSpaceId) {
 function summaryCallout(tree) {
   let callout = null;
   walk(tree, (node) => {
-    if (!callout && "onAskSubmit" in node.props) callout = node.props.callout;
+    if (!callout && "answerPanel" in node.props) callout = node.props.callout;
   });
   return callout;
 }
@@ -524,7 +506,7 @@ test("a typed note without a summary offers one with the default template", asyn
   await render(undefined, { onRunNoteAction: (action) => ran.push(action.client_id) });
   let callout = null;
   walk(latest(), (node) => {
-    if (!callout && "onAskSubmit" in node.props) callout = node.props.callout;
+    if (!callout && "answerPanel" in node.props) callout = node.props.callout;
   });
   assert.ok(callout, "notes with no transcript still offer a summary");
   callout.props.onClick();
@@ -553,100 +535,17 @@ test("the summary callout makes way for the transcript selection bar", async (t)
   });
   findSegmentStrip(latest()).props.ref.current = measurableStrip(["transcript", "raw"]);
   await click("transcript");
-  assert.ok(propsWith("onAskSubmit").callout, "a transcript without a summary offers one");
+  assert.ok(propsWith("answerPanel").callout, "a transcript without a summary offers one");
 
   const transcript = propsWith("onToggleSelect");
   await React.act(async () => transcript.onToggleSelect(transcript.segments[0].id));
   assert.ok(propsWith("onAssignName"), "selecting a segment shows the selection bar");
   // Both float in the same bottom strip; the callout would cover the bar's buttons.
   assert.ok(
-    !propsWith("onAskSubmit").callout,
+    !propsWith("answerPanel").callout,
     "the callout steps aside while segments are selected"
   );
 
-  await unmount();
-});
-
-test("the note's chat gets the note's participants, parsed once", async (t) => {
-  t.after(() => {
-    delete globalThis.__embeddedChatOptions;
-  });
-  const { render, unmount } = await loadNoteEditor(t);
-
-  await render(ENHANCEMENT);
-
-  assert.deepEqual(
-    globalThis.__embeddedChatOptions.noteParticipants,
-    JSON.parse(NOTE.participants)
-  );
-  assert.equal(globalThis.__embeddedChatOptions.noteId, NOTE.id);
-  await unmount();
-});
-
-test("the note's chat learns who is viewing the note and its calendar event", async (t) => {
-  t.after(() => {
-    delete globalThis.__embeddedChatOptions;
-    delete globalThis.__noteEditorAuth;
-  });
-  globalThis.__noteEditorAuth = {
-    isSignedIn: true,
-    user: { id: "user-chad", email: "chad@example.com" },
-  };
-  const { render, unmount } = await loadNoteEditor(t);
-  const options = () => globalThis.__embeddedChatOptions;
-
-  // A local note is the user's own.
-  await render(ENHANCEMENT, { note: { ...NOTE, calendar_event_id: "evt-1" } });
-  assert.equal(options().noteOwnedByUser, true);
-  assert.equal(options().selfEmail, "chad@example.com");
-  assert.equal(options().noteCalendarEventId, "evt-1");
-
-  // A team note someone else recorded is not.
-  await render(ENHANCEMENT, {
-    note: {
-      ...NOTE,
-      cloud_id: "cloud-1",
-      owner_user_id: "user-alice",
-      calendar_event_id: null,
-    },
-  });
-  assert.equal(options().noteOwnedByUser, false);
-  assert.equal(options().noteCalendarEventId, null);
-  await unmount();
-});
-
-test("the note's chat labels speakers as get_note does and leaves attendees to the attendee block", async (t) => {
-  t.after(() => {
-    delete globalThis.__embeddedChatOptions;
-    delete globalThis.__noteEditorAuth;
-  });
-  globalThis.__noteEditorAuth = {
-    isSignedIn: true,
-    user: { id: "user-chad", name: "Chad", email: "chad@example.com" },
-  };
-  const { render, unmount } = await loadNoteEditor(t);
-  const transcript = JSON.stringify([
-    { text: "I'll send the deck.", source: "mic", timestamp: 0 },
-    { text: "Thanks.", source: "system", timestamp: 3 },
-  ]);
-  const chatTranscript = () => globalThis.__embeddedChatOptions.noteTranscript;
-
-  const lines = "Note taker: I'll send the deck.\nOthers: Thanks.";
-  await render(ENHANCEMENT, { note: { ...NOTE, transcript } });
-  assert.equal(
-    chatTranscript(),
-    `## Meeting Context\nThe note taker ("Note taker" in the transcript) is Chad <chad@example.com>.\n\n${lines}`
-  );
-  assert.doesNotMatch(chatTranscript(), /Dana Wu|Invited participants/);
-
-  // A teammate's recording: its note taker is the teammate, so the user isn't named.
-  await render(ENHANCEMENT, {
-    note: { ...NOTE, transcript, cloud_id: "cloud-1", owner_user_id: "user-alice" },
-  });
-  assert.equal(
-    chatTranscript(),
-    `## Meeting Context\nSomeone other than the user took these notes ("Note taker" in the transcript).\n\n${lines}`
-  );
   await unmount();
 });
 
@@ -654,24 +553,9 @@ test("the note's chat labels speakers as get_note does and leaves attendees to t
 function findBottomBar(tree) {
   let bar = null;
   walk(tree, (node) => {
-    if (!bar && "onAskSubmit" in node.props) bar = node;
+    if (!bar && "answerPanel" in node.props) bar = node;
   });
   return bar;
-}
-
-test("the collapsed composer keeps its send button while the note has no actions", async (t) => {
-  const { render, latest, unmount } = await loadNoteEditor(t);
-  await render(ENHANCEMENT);
-  assert.ok(!findBottomBar(latest()).props.actionPicker);
-  await unmount();
-});
-
-function findDockedChat(tree) {
-  let chat = null;
-  walk(tree, (node) => {
-    if (!chat && "onSwitchConversation" in node.props) chat = node;
-  });
-  return chat;
 }
 
 const FOLLOW_UP = {
@@ -685,233 +569,6 @@ const FOLLOW_UP = {
   output: "chat",
   translation_key: null,
 };
-
-test("a question sent from the ask bar opens the docked chat in a new conversation", async (t) => {
-  globalThis.__embeddedChatSent = [];
-  t.after(() => delete globalThis.__embeddedChatSent);
-  const { render, latest, unmount } = await loadNoteEditor(t);
-
-  await render(ENHANCEMENT);
-  await React.act(async () => findBottomBar(latest()).props.onInputFocus());
-  assert.equal(findBottomBar(latest()).props.chatOpen, true, "focus still unfolds the bar");
-  assert.equal(findDockedChat(latest()), null);
-
-  await React.act(async () => findBottomBar(latest()).props.onAskSubmit("What did we decide?"));
-  const bar = findBottomBar(latest());
-  assert.equal(bar.props.chatOpen, false);
-  assert.equal(bar.props.hideInput, true, "the ask bar folds away");
-  assert.ok(findDockedChat(latest()), "the docked chat opens");
-  assert.deepEqual(globalThis.__embeddedChatSent, [["new chat", "What did we decide?"]]);
-  await unmount();
-});
-
-test("the docked chat holds the conversation and its history, and its chips continue it", async (t) => {
-  const messages = [{ id: "m1", role: "user", content: "Who owns the copy pass?" }];
-  const conversations = [{ id: 7, title: "Copy pass", updated_at: "2026-10-08" }];
-  globalThis.__noteActions = [FOLLOW_UP];
-  globalThis.__embeddedChatMessages = messages;
-  globalThis.__embeddedChatConversations = conversations;
-  globalThis.__embeddedChatSent = [];
-  t.after(() => {
-    delete globalThis.__noteActions;
-    delete globalThis.__embeddedChatMessages;
-    delete globalThis.__embeddedChatConversations;
-    delete globalThis.__embeddedChatSent;
-  });
-  const { render, latest, unmount } = await loadNoteEditor(t);
-
-  await render(ENHANCEMENT);
-  await React.act(async () => findBottomBar(latest()).props.onAskSubmit("And the deadline?"));
-  const docked = findDockedChat(latest()).props;
-  assert.equal(docked.messages, messages);
-  assert.equal(docked.noteConversations, conversations);
-
-  await React.act(async () => docked.actionChips.props.onRunAction(FOLLOW_UP));
-  const [cta, options] = globalThis.__embeddedChatSent.at(-1);
-  assert.equal(cta, "Follow-up", "the docked chat's own chip continues the open conversation");
-  assert.ok(options.requestText.includes("Draft a follow-up."));
-  assert.equal(options.keepNotesUnchanged, true, "and can't change the note");
-  await unmount();
-});
-
-test("a chat action from the collapsed picker opens the docked chat, with the actions", async (t) => {
-  globalThis.__noteActions = [FOLLOW_UP];
-  globalThis.__embeddedChatSent = [];
-  t.after(() => {
-    delete globalThis.__noteActions;
-    delete globalThis.__embeddedChatSent;
-  });
-  const { render, latest, unmount } = await loadNoteEditor(t);
-  const ran = [];
-
-  await render(ENHANCEMENT, { onRunNoteAction: (action) => ran.push(action.client_id) });
-  const bar = findBottomBar(latest());
-  await React.act(async () => bar.props.actionPicker.props.onRunAction(FOLLOW_UP));
-
-  const docked = findDockedChat(latest());
-  assert.ok(docked, "the docked chat opens without the bar ever unfolding");
-  const chips = docked.props.actionChips.props;
-  assert.equal(chips.docked, true);
-  assert.deepEqual(chips.actions, [FOLLOW_UP]);
-  assert.equal(docked.props.slashCommands.length, 1, "and offers the same / menu");
-  assert.deepEqual(ran, []);
-  const [[marker, shown, { requestText, keepNotesUnchanged }]] = globalThis.__embeddedChatSent;
-  assert.equal(marker, "new chat", "from the ask bar it starts a new conversation");
-  assert.equal(shown, "Follow-up");
-  assert.ok(requestText.includes("Draft a follow-up."));
-  assert.equal(keepNotesUnchanged, true, "its result goes in the chat, never into the note");
-  await unmount();
-});
-
-test("a summary action from the collapsed picker runs on the summary and leaves the chat closed", async (t) => {
-  const shorten = {
-    ...TEMPLATE,
-    id: 4,
-    client_id: "shorten",
-    kind: "action",
-    name: "Shorten",
-    prompt: "Shorten it.",
-    sections: null,
-    output: "summary",
-    translation_key: null,
-  };
-  globalThis.__noteActions = [shorten];
-  globalThis.__embeddedChatSent = [];
-  t.after(() => {
-    delete globalThis.__noteActions;
-    delete globalThis.__embeddedChatSent;
-  });
-  const { render, latest, unmount } = await loadNoteEditor(t);
-  const ran = [];
-
-  await render(ENHANCEMENT, { onRunNoteAction: (action) => ran.push(action.client_id) });
-  const bar = findBottomBar(latest());
-  await React.act(async () => bar.props.actionPicker.props.onRunAction(shorten));
-
-  assert.deepEqual(ran, ["shorten"]);
-  assert.equal(findDockedChat(latest()), null);
-  assert.deepEqual(globalThis.__embeddedChatSent, []);
-  await unmount();
-});
-
-test("a question sent while a reply is still coming waits as the docked chat's draft", async (t) => {
-  globalThis.__embeddedChatAgentState = "streaming";
-  globalThis.__embeddedChatSent = [];
-  t.after(() => {
-    delete globalThis.__embeddedChatAgentState;
-    delete globalThis.__embeddedChatSent;
-  });
-  const { render, latest, unmount } = await loadNoteEditor(t);
-
-  await render(ENHANCEMENT);
-  await React.act(async () => findBottomBar(latest()).props.onAskSubmit("And the budget?"));
-  assert.deepEqual(globalThis.__embeddedChatSent, []);
-  assert.equal(findDockedChat(latest()).props.draftText, "And the budget?");
-  await unmount();
-});
-
-for (const surface of ["picker", "floating", "sidebar", "slash"]) {
-  test(`${surface} dispatch, busy states and hints follow the destination`, async (t) => {
-    const rows = [
-      FOLLOW_UP,
-      {
-        ...FOLLOW_UP,
-        id: 4,
-        client_id: "tldr",
-        is_builtin: 1,
-        translation_key: "notes.actions.builtin.addTldr",
-      },
-      {
-        ...FOLLOW_UP,
-        id: 5,
-        client_id: "custom",
-        name: "Make notes shorter",
-        is_builtin: 0,
-        translation_key: null,
-      },
-      ...["shorten", "lengthen"].map((key, i) => ({
-        ...FOLLOW_UP,
-        id: 6 + i,
-        client_id: key,
-        is_builtin: 1,
-        translation_key: `notes.actions.builtin.${key}`,
-        output: "summary",
-      })),
-    ];
-    globalThis.__noteActions = rows;
-    globalThis.__embeddedChatSent = [];
-    t.after(() => {
-      delete globalThis.__noteActions;
-      delete globalThis.__embeddedChatSent;
-      delete globalThis.__embeddedChatAgentState;
-    });
-    let cleanup;
-    t.after(() => cleanup?.());
-    const { render, latest, unmount } = await loadNoteEditor(t);
-    const originalHTMLElement = globalThis.HTMLElement;
-    globalThis.HTMLElement = globalThis.window.HTMLElement;
-    cleanup = async () => {
-      await unmount();
-      if (originalHTMLElement === undefined) delete globalThis.HTMLElement;
-      else globalThis.HTMLElement = originalHTMLElement;
-    };
-    const written = [];
-    const overrides = { onRunNoteAction: (a) => written.push(a.client_id) };
-    await render(ENHANCEMENT, overrides);
-    if (surface === "floating")
-      await React.act(async () => findBottomBar(latest()).props.onInputFocus());
-    if (surface === "sidebar")
-      await React.act(async () => findBottomBar(latest()).props.onAskSubmit("open"));
-    const bar = findBottomBar(latest());
-    const commands =
-      surface === "sidebar"
-        ? findDockedChat(latest()).props.slashCommands
-        : bar.props.slashCommands;
-    const controls =
-      surface === "picker"
-        ? bar.props.actionPicker.props
-        : surface === "sidebar"
-          ? findDockedChat(latest()).props.actionChips.props
-          : bar.props.actionChips.props;
-    // The same dispatch callbacks feed the actual chips and All actions menu.
-    for (const row of rows) {
-      await React.act(async () =>
-        surface === "slash"
-          ? commands.find((c) => c.id === row.client_id).run()
-          : controls.onRunAction(row)
-      );
-    }
-    assert.deepEqual(written, ["shorten", "lengthen"]);
-    assert.equal(globalThis.__embeddedChatSent.length, surface === "sidebar" ? 4 : 3);
-    if (!findDockedChat(latest()))
-      await React.act(async () => findBottomBar(latest()).props.onAskSubmit("reopen"));
-    const currentCommands = findDockedChat(latest()).props.slashCommands;
-    assert.deepEqual(
-      currentCommands.map((c) => c.hint),
-      [
-        "notes.actions.output.chat",
-        "notes.actions.output.chat",
-        "notes.actions.output.chat",
-        "notes.actions.output.summary",
-        "notes.actions.output.summary",
-      ]
-    );
-    globalThis.__embeddedChatAgentState = "streaming";
-    await render(ENHANCEMENT, overrides);
-    assert.deepEqual(
-      findDockedChat(latest()).props.slashCommands.map((c) => c.disabled),
-      [true, true, true, false, false]
-    );
-    globalThis.__embeddedChatAgentState = "idle";
-    await render(ENHANCEMENT, { ...overrides, actionProcessingState: "processing" });
-    assert.deepEqual(
-      findDockedChat(latest()).props.slashCommands.map((c) => c.disabled),
-      [false, false, false, true, true]
-    );
-    await render(ENHANCEMENT, { ...overrides, isRecording: true });
-    assert.equal(findDockedChat(latest()).props.slashCommands, undefined);
-  });
-}
 
 test("a read-only shared note offers no action picker, chips, slash menu or summary generation", async (t) => {
   globalThis.__noteActions = [FOLLOW_UP];
@@ -965,7 +622,7 @@ test("the body editor sits under the bottom bar's parent, which the bar publishe
   let barParent = null;
   walk(latest(), (node) => {
     const children = React.Children.toArray(node.props.children);
-    if (!barParent && children.some((child) => child.props?.onAskSubmit)) barParent = node;
+    if (!barParent && children.some((child) => child.props && "answerPanel" in child.props)) barParent = node;
   });
   assert.ok(barParent, "the note renders its bottom bar");
   assert.ok(bodyEditor(barParent), "the body editor is inside the bar's parent");
@@ -1095,7 +752,6 @@ test("transcript exports name the recorder only when the creator, or else the ow
   t.after(() => {
     delete globalThis.__noteEditorAuth;
     delete globalThis.__noteEditorRosterId;
-    delete globalThis.__embeddedChatOptions;
   });
   let cleanup = () => {};
   t.after(() => cleanup());
@@ -1360,7 +1016,6 @@ test("the editor resolves the creator separately from custodian permissions and 
     delete globalThis.__noteEditorAuth;
     delete globalThis.__noteEditorRoster;
     delete globalThis.__noteEditorRosterId;
-    delete globalThis.__embeddedChatOptions;
   });
   const { render, click, latest, unmount, vite } = await loadNoteEditor(t, "editor");
   const { loadSpaces } = await vite.ssrLoadModule("/stores/noteStore.ts");
@@ -1394,11 +1049,6 @@ test("the editor resolves the creator separately from custodian permissions and 
     "custodians still load the recorder's roster"
   );
   assert.equal(dropdown.props.ownedByUser, true, "permission ownership remains the custodian's");
-  assert.equal(globalThis.__embeddedChatOptions.noteOwnedByUser, false);
-  assert.match(
-    globalThis.__embeddedChatOptions.noteTranscript,
-    /Someone other than the user took these notes/
-  );
   await React.act(async () => chat.props.onMapSpeaker("you", "You"));
   assert.equal(JSON.parse(saved.at(-1).transcript)[0].speakerName, "Bob Viewer");
 
@@ -1412,50 +1062,6 @@ test("the editor resolves the creator separately from custodian permissions and 
     null,
     "a cleared creator never uses the owner's roster"
   );
-  assert.equal(globalThis.__embeddedChatOptions.noteOwnedByUser, false);
-  await unmount();
-});
-
-test("diarization keeps stored recorder labels separate from viewer-local self mappings", async (t) => {
-  globalThis.__noteEditorAuth = {
-    isSignedIn: true,
-    user: { id: "bob", name: "Bob Viewer", email: "bob@example.com" },
-  };
-  t.after(() => {
-    delete globalThis.__noteEditorAuth;
-    delete globalThis.__embeddedChatOptions;
-  });
-  const { render, unmount, vite } = await loadNoteEditor(t, "editor");
-  globalThis.window.electronAPI.getSpeakerMappings = async () => [
-    { speaker_id: "speaker_2", display_name: "You" },
-  ];
-  const segments = [
-    { id: "original", source: "mic", speaker: "speaker_0", speakerName: "You", text: "Original" },
-    {
-      id: "appended",
-      source: "mic",
-      speaker: "speaker_1",
-      speakerName: "You",
-      recorderName: "Carol Recorder",
-      text: "Appended",
-    },
-    { id: "viewer", source: "mic", speaker: "speaker_2", text: "Viewer" },
-  ];
-  await render(undefined, {
-    note: {
-      ...NOTE,
-      cloud_id: "shared-note",
-      owner_user_id: "alice",
-      transcript: JSON.stringify(segments),
-    },
-  });
-  const before = globalThis.__embeddedChatOptions.noteTranscript;
-  assert.match(before, /Note taker: Original\nCarol Recorder: Appended\nYou: Viewer$/);
-  const { useMeetingRecordingStore } = await vite.ssrLoadModule("/stores/meetingRecordingStore.ts");
-  await React.act(async () =>
-    useMeetingRecordingStore.setState({ completedDiarization: { noteId: NOTE.id, segments } })
-  );
-  assert.equal(globalThis.__embeddedChatOptions.noteTranscript, before);
   await unmount();
 });
 
