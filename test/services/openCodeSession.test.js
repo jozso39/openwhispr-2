@@ -2,7 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 const loadSession = () => import("../../src/services/ai/openCodeSession.ts");
-const loadProviders = () => import("../../src/services/ai/providers.ts");
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -38,36 +37,3 @@ test("openCodeSessionHeaders mints one id per call and stays empty elsewhere", a
 });
 
 /** Drains an AI SDK stream and returns the headers the transport actually sent. */
-async function captureChatHeaders(t, baseUrl) {
-  const { getAIModel } = await loadProviders();
-  const originalFetch = globalThis.fetch;
-  t.after(() => {
-    globalThis.fetch = originalFetch;
-  });
-
-  let sent = null;
-  globalThis.fetch = async (input, init = {}) => {
-    sent = init.headers || {};
-    const chunk = (delta, finishReason = null) =>
-      `data: ${JSON.stringify({
-        id: "chatcmpl-opencode-session-test",
-        object: "chat.completion.chunk",
-        created: 1,
-        model: "kimi-k2.5",
-        choices: [{ index: 0, delta, finish_reason: finishReason }],
-      })}\n\n`;
-    return new Response(`${chunk({ content: "ok" })}${chunk({}, "stop")}data: [DONE]\n\n`, {
-      status: 200,
-      headers: { "content-type": "text/event-stream" },
-    });
-  };
-
-  const model = await getAIModel("custom", "kimi-k2.5", "test-key", baseUrl);
-  const { stream } = await model.doStream({
-    prompt: [{ role: "user", content: [{ type: "text", text: "hello" }] }],
-  });
-  for await (const _part of stream) {
-    // Drain so the request completes.
-  }
-  return sent;
-}

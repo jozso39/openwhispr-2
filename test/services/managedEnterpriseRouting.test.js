@@ -8,11 +8,6 @@ const REASONING_RESTRICTED = enTranslations.common.policyAiProcessingRestricted;
 
 const SCOPES = ["dictationCleanup", "noteFormatting"];
 
-const SCOPE_SETTINGS = [
-  ["dictationCleanup", "cleanup"],
-  ["noteFormatting", "noteFormatting"],
-];
-
 const MANAGED_MODEL = "anthropic.claude-sonnet-4-20250514-v1:0";
 
 function managedBedrockConfig() {

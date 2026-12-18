@@ -16,32 +16,6 @@ async function loadReasoningService(t, cachePrefix) {
 }
 
 /** Captures the headers of the streaming POST and answers with a one-chunk SSE body. */
-function installStreamRecorder(t, sent) {
-  const originalFetch = globalThis.fetch;
-  t.after(() => {
-    globalThis.fetch = originalFetch;
-  });
-  globalThis.fetch = async (input, init = {}) => {
-    sent.push({ endpoint: String(input), headers: init.headers || {} });
-    const event = `data: ${JSON.stringify({ choices: [{ delta: { content: "ok" } }] })}\n\n`;
-    return new Response(`${event}data: [DONE]\n\n`, {
-      status: 200,
-      headers: { "content-type": "text/event-stream" },
-    });
-  };
-}
-
-async function streamAgainst(reasoningService, lanUrl) {
-  const stream = reasoningService.processTextStreaming(
-    [{ role: "user", content: "hello" }],
-    "kimi-k2.5",
-    "lan",
-    { systemPrompt: "Answer the user.", lanUrl }
-  );
-  let output = "";
-  for await (const chunk of stream) output += chunk;
-  return output;
-}
 
 /** Captures the headers of the non-streaming POST and answers with a chat completion. */
 function installCompletionRecorder(t, sent) {
