@@ -173,6 +173,7 @@ import {
 import { providerSupportsImages } from "../services/ai/inferenceProviders";
 import { resolveDictationTranslationInference } from "./dictationTranslationInference";
 import { resolvePrompt, appendScreenContextSuffix } from "../config/prompts";
+import { decideDictationLanguage } from "../utils/dictationLanguage";
 import { resolveDictationToneStyle } from "../config/toneStyle";
 import { selectionEditToneSentence } from "../config/prompts/toneStyle";
 import { syncService } from "../services/SyncService.js";
@@ -4213,9 +4214,15 @@ class AudioManager {
       return normalizedText;
     }
     if (wasCancelled()) return normalizedText;
+    // Cleanup works in the language the transcript is written in when its text
+    // settles it; otherwise the setting, under "auto" the universal line.
+    if (transcriptLanguage === undefined && !this.translationRequested) {
+      transcriptLanguage = decideDictationLanguage(normalizedText);
+    }
 
     logger.logReasoning("TRANSCRIPTION_RECEIVED", {
       source,
+      transcriptLanguage: transcriptLanguage ?? null,
       textLength: normalizedText.length,
       textPreview: normalizedText.substring(0, 100) + (normalizedText.length > 100 ? "..." : ""),
       timestamp: new Date().toISOString(),

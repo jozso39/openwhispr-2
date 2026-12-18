@@ -311,6 +311,15 @@ test("neither the text nor the setting tells: the line names no language", async
   );
   assert.doesNotMatch(instruction, /expected to be|The material is in/);
   assert.equal(promptLocale, "en");
+  // The universal line: keep the material's language, Czech and Slovak never swapped.
+  assert.match(instruction, /never turn Slovak into Czech or Czech into Slovak/);
+  const known = resolveSummaryLanguage({
+    material:
+      "Posílám ti ty podklady, které jsme včera probírali. Můžeš se na ně podívat ještě dnes?",
+    language: "auto",
+    uiLanguage: "en",
+  });
+  assert.doesNotMatch(known.instruction, /never turn Slovak into Czech/);
 });
 
 const ENGLISH_NOTE_WITH_CZECH_NAMES =

@@ -175,7 +175,7 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
       assert.equal(await manager.processTranscription(clean, "local"), clean);
       assert.equal(conversions, 0);
       assert.match(prompt, /Simplified characters/);
-      assert.doesNotMatch(prompt, /Maintain consistent language/);
+      assert.doesNotMatch(prompt, /set to auto-detect/);
 
       // A model that echoes the Traditional transcript is converted like raw text.
       window.electronAPI.processLocalReasoning = async () => ({ success: true, text: raw });

@@ -8,7 +8,7 @@
       "whisper": false,
       "parakeet": false,
       "assemblyai": false,
-      "instruction": "LANGUAGE CONTEXT: The language preference is set to auto-detect. Detect the language of the transcribed text and write your entire output in that same language. Maintain consistent language throughout your output."
+      "instruction": "LANGUAGE CONTEXT: The language preference is set to auto-detect. Detect the language of the transcribed text and write your entire output in that same language. It may be Czech, Slovak or English, or a mix of them. Never translate: keep every sentence and every word in the language it was spoken in, including English words and technical terms inside Czech or Slovak speech. Czech and Slovak are different languages: never turn Slovak into Czech or Czech into Slovak."
     },
     {
       "code": "af",
