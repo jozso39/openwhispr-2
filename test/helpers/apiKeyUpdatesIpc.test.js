@@ -483,21 +483,16 @@ test("local-only device policy refuses direct remote IPC despite saved keys and 
   invoke("save-assemblyai-key", "saved-provider-key");
   assert.equal((await invoke("assemblyai-streaming-warmup", { mode: "byok" })).success, true);
   const warmed = target.assemblyAiStreaming;
-  const enterprise = new AbortController();
   const download = new AbortController();
-  target.enterpriseStreamAborts.set("policy-probe", enterprise);
   target.activeUrlDownloads.set("policy-probe", download);
   setDeviceValues({ RequireSignIn: false });
-  assert.equal(enterprise.signal.aborted, true);
   assert.equal(download.signal.aborted, true);
-  target.enterpriseStreamAborts.delete("policy-probe");
   target.activeUrlDownloads.delete("policy-probe");
   assert.ok(warmed.disconnects > 0);
   assert.equal(target.assemblyAiStreaming, null);
   for (const channel of [
     "assemblyai-streaming-start",
     "cloud-health-check",
-    "agent-web-search",
     "process-anthropic-reasoning",
     "process-enterprise-reasoning",
     "gcal-start-oauth",
@@ -2302,19 +2297,6 @@ test("valid inference restrictions retire active provider streams without disabl
       ).code,
       "DEVICE_POLICY_BLOCKED"
     );
-  const messages = [];
-  const sender = {
-    id: 1,
-    isDestroyed: () => false,
-    send: (...args) => messages.push(args),
-    once() {},
-    removeListener() {},
-  };
-  await eventHandlers.get("cloud-agent-stream-start")({ sender }, "blocked-agent", [
-    { role: "user", content: "private" },
-  ]);
-  assert.equal(messages[0][0], "cloud-agent-stream-error");
-  assert.equal(messages[0][1].code, "DEVICE_POLICY_BLOCKED");
 });
 
 // A token rotation leaves the verdict loading, and with a device policy the
@@ -2338,43 +2320,6 @@ test("a token rotation on a managed device lets a request already in flight fini
   assert.equal(target.effectivePolicyManager.getCurrent().managed, true);
   answer.resolve({ ok: true, status: 200 });
   assert.deepEqual(await pending, { ok: true, status: 200 });
-});
-
-test("a token rotation on a managed device doesn't cut off an agent answer", async (t) => {
-  withManagedApi(t);
-  t.after(() => {
-    authGeneration = 1;
-  });
-  setDeviceValues({ RequireSignIn: true });
-  const sent = deferred();
-  let body;
-  t.mock.method(electron.net, "fetch", async () => {
-    sent.resolve();
-    return new Response(
-      new ReadableStream({
-        start(controller) {
-          body = controller;
-        },
-      })
-    );
-  });
-  const messages = [];
-  const sender = {
-    id: 1,
-    isDestroyed: () => false,
-    send: (channel) => messages.push(channel),
-    once() {},
-    removeListener() {},
-  };
-  const streaming = eventHandlers.get("cloud-agent-stream-start")({ sender }, "rotating-agent", [
-    { role: "user", content: "hello" },
-  ]);
-  await sent.promise;
-  authGeneration++;
-  body.enqueue(new TextEncoder().encode('{"type":"text","text":"answer"}\n'));
-  body.close();
-  await streaming;
-  assert.deepEqual(messages, ["cloud-agent-stream-chunk", "cloud-agent-stream-end"]);
 });
 
 test("a local prepare cannot replace the policy identity of an active remote meeting", async (t) => {

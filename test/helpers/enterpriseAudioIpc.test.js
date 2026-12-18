@@ -341,334 +341,181 @@ test("token exchanges whose network Electron can express stay on Electron's stac
   );
 });
 
-test(
-  "changing the active workspace cancels managed Anthropic and rejects a stale tool turn",
-  { timeout: 5000 },
-  async (t) => {
-    const { EventEmitter } = require("node:events");
-    configSnapshot = snapshotFor();
-    const previousDatabase = fakeThis.databaseManager;
-    const previousPolicy = fakeThis.effectivePolicyManager;
-    const previousRefresh = fakeThis.refreshEffectivePolicy;
-    t.after(() => {
-      fakeThis.databaseManager = previousDatabase;
-      fakeThis.effectivePolicyManager = previousPolicy;
-      fakeThis.refreshEffectivePolicy = previousRefresh;
+test("changing the active workspace cancels managed Anthropic", { timeout: 5000 }, async (t) => {
+  const { EventEmitter } = require("node:events");
+  configSnapshot = snapshotFor();
+  const previousDatabase = fakeThis.databaseManager;
+  const previousPolicy = fakeThis.effectivePolicyManager;
+  const previousRefresh = fakeThis.refreshEffectivePolicy;
+  t.after(() => {
+    fakeThis.databaseManager = previousDatabase;
+    fakeThis.effectivePolicyManager = previousPolicy;
+    fakeThis.refreshEffectivePolicy = previousRefresh;
+  });
+  fakeThis.databaseManager = {
+    activeAccountId: "account-a",
+    activeWorkspaceId: "workspace-a",
+    setActiveWorkspaceScope({ activeWorkspaceId }) {
+      this.activeWorkspaceId = activeWorkspaceId;
+    },
+  };
+  const snapshot = unmanagedWorkspace({ accountId: "account-a", expectedAuthGeneration: 1 });
+  fakeThis.effectivePolicyManager = { getCurrent: () => snapshot };
+  fakeThis.refreshEffectivePolicy = async () => snapshot;
+  await selectWorkspace("workspace-a");
+  const entered = Promise.withResolvers();
+  const dispatch = t.mock.fn(async (_body, signal) => {
+    entered.resolve(signal);
+    await new Promise((_resolve, reject) =>
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true })
+    );
+  });
+  t.mock.method(fakeThis.enterpriseIdentityManager, "resolveProvider", async () => ({
+    managed: true,
+    provider: "anthropic",
+    model: "organization",
+    generation: 1,
+    version: 1,
+    config: { allowedModels: ["organization"] },
+    anthropicRelay: {
+      baseURL: "https://api.example.test/relay",
+      signal: new AbortController().signal,
+      send: dispatch,
+    },
+  }));
+  const sender = Object.assign(new EventEmitter(), {
+    id: 50,
+    isDestroyed: () => false,
+    send() {},
+  });
+  const config = {
+    provider: "anthropic",
+    inferenceScope: "dictationAgent",
+    managedContext: {
+      provider: "anthropic",
+      accountId: "account-a",
+      workspaceId: "workspace-a",
+      authGeneration: 1,
+      generation: 1,
+      providerVersion: 1,
+      inferenceScope: "dictationAgent",
+      setupMode: "managed",
+    },
+  };
+  const run = (overrides) =>
+    handlers.get("process-enterprise-reasoning")({ sender }, "Synthetic", "organization", null, {
+      ...config,
+      ...overrides,
     });
-    fakeThis.databaseManager = {
-      activeAccountId: "account-a",
-      activeWorkspaceId: "workspace-a",
-      setActiveWorkspaceScope({ activeWorkspaceId }) {
-        this.activeWorkspaceId = activeWorkspaceId;
-      },
-    };
-    const snapshot = unmanagedWorkspace({ accountId: "account-a", expectedAuthGeneration: 1 });
-    fakeThis.effectivePolicyManager = { getCurrent: () => snapshot };
-    fakeThis.refreshEffectivePolicy = async () => snapshot;
-    await selectWorkspace("workspace-a");
-    const entered = Promise.withResolvers();
-    const dispatch = t.mock.fn(async (_body, signal) => {
-      entered.resolve(signal);
-      await new Promise((_resolve, reject) =>
-        signal.addEventListener("abort", () => reject(signal.reason), { once: true })
-      );
-    });
+  assert.equal((await run({ managedContext: undefined })).success, false);
+  assert.equal(dispatch.mock.callCount(), 0);
+  // The workspace becomes Enterprise while the app runs: its personal-scope
+  // binding is retired, and managed requests still dispatch afterwards.
+  const scope = { accountId: "account-a", workspaceId: "workspace-a", authGeneration: 1 };
+  identityOptions.broadcast({ ...scope, config: null, code: "ENTERPRISE_REQUIRED" });
+  identityOptions.broadcast({ ...scope, config: { generation: 1, providers: [] }, code: null });
+  const pending = run({ requestId: "recording" });
+  const signal = await entered.promise;
+  const enteredNote = Promise.withResolvers();
+  dispatch.mock.mockImplementationOnce(async (_body, noteSignal) => {
+    enteredNote.resolve(noteSignal);
+    await new Promise((_resolve, reject) =>
+      noteSignal.addEventListener("abort", () => reject(noteSignal.reason), { once: true })
+    );
+  });
+  const note = run({ requestId: "note" });
+  const noteSignal = await enteredNote.promise;
+  listeners.get("enterprise-reasoning-cancel")({ sender: { id: 51 } }, "note");
+  assert.equal(noteSignal.aborted, false);
+  listeners.get("enterprise-reasoning-cancel")({ sender }, "note");
+  assert.equal(noteSignal.aborted, true);
+  assert.equal(signal.aborted, false, "cancelling a note leaves other requests running");
+  assert.equal((await note).success, false);
+
+  await t.test("single replies turn thinking off as the catalog says", async (t) => {
+    const bodies = [];
     t.mock.method(fakeThis.enterpriseIdentityManager, "resolveProvider", async () => ({
       managed: true,
       provider: "anthropic",
-      model: "organization",
+      model: "claude-haiku-5-5",
       generation: 1,
       version: 1,
-      config: { allowedModels: ["organization"] },
+      config: {
+        allowedModels: [
+          "claude-haiku-5-5",
+          "claude-sonnet-5-5",
+          "claude-haiku-4-5",
+          "claude-haiku-5-5-20261015",
+        ],
+      },
       anthropicRelay: {
         baseURL: "https://api.example.test/relay",
         signal: new AbortController().signal,
-        send: dispatch,
+        send: async (body) => {
+          bodies.push(body);
+          return Response.json({
+            id: "msg_1",
+            type: "message",
+            role: "assistant",
+            model: body.model,
+            content: [{ type: "text", text: "<thinking>Plan.</thinking>\nCleaned." }],
+            stop_reason: "end_turn",
+            stop_sequence: null,
+            usage: { input_tokens: 1, output_tokens: 1 },
+          });
+        },
       },
     }));
-    const sender = Object.assign(new EventEmitter(), {
-      id: 50,
-      isDestroyed: () => false,
-      send() {},
-    });
-    const config = {
-      provider: "anthropic",
-      inferenceScope: "dictationAgent",
-      managedContext: {
-        provider: "anthropic",
-        accountId: "account-a",
-        workspaceId: "workspace-a",
-        authGeneration: 1,
-        generation: 1,
-        providerVersion: 1,
-        inferenceScope: "dictationAgent",
-        setupMode: "managed",
-      },
+    const cleanup = {
+      ...config,
+      inferenceScope: "dictationCleanup",
+      managedContext: { ...config.managedContext, inferenceScope: "dictationCleanup" },
     };
-    const run = (overrides) =>
-      handlers.get("process-enterprise-reasoning")({ sender }, "Synthetic", "organization", null, {
-        ...config,
-        ...overrides,
-      });
-    assert.equal((await run({ managedContext: undefined })).success, false);
-    assert.equal(dispatch.mock.callCount(), 0);
-    // The workspace becomes Enterprise while the app runs: its personal-scope
-    // binding is retired, and managed requests still dispatch afterwards.
-    const scope = { accountId: "account-a", workspaceId: "workspace-a", authGeneration: 1 };
-    identityOptions.broadcast({ ...scope, config: null, code: "ENTERPRISE_REQUIRED" });
-    identityOptions.broadcast({ ...scope, config: { generation: 1, providers: [] }, code: null });
-    const pending = run({ requestId: "recording" });
-    const signal = await entered.promise;
-    const enteredNote = Promise.withResolvers();
-    dispatch.mock.mockImplementationOnce(async (_body, noteSignal) => {
-      enteredNote.resolve(noteSignal);
-      await new Promise((_resolve, reject) =>
-        noteSignal.addEventListener("abort", () => reject(noteSignal.reason), { once: true })
-      );
-    });
-    const note = run({ requestId: "note" });
-    const noteSignal = await enteredNote.promise;
-    listeners.get("enterprise-reasoning-cancel")({ sender: { id: 51 } }, "note");
-    assert.equal(noteSignal.aborted, false);
-    listeners.get("enterprise-reasoning-cancel")({ sender }, "note");
-    assert.equal(noteSignal.aborted, true);
-    assert.equal(signal.aborted, false, "cancelling a note leaves other requests running");
-    assert.equal((await note).success, false);
-
-    await t.test("managed chat renews its idle deadline as chunks arrive", async (t) => {
-      t.mock.timers.enable({ apis: ["setTimeout"] });
-      const open = Promise.withResolvers();
-      const textReceived = Promise.withResolvers();
-      dispatch.mock.mockImplementationOnce(async (_body, streamSignal) => {
-        let frames;
-        const response = new ReadableStream({
-          start(controller) {
-            frames = controller;
-            streamSignal.addEventListener("abort", () => controller.error(streamSignal.reason));
-          },
-        });
-        const write = (event) =>
-          frames.enqueue(
-            new TextEncoder().encode(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
-          );
-        open.resolve({ write, streamSignal });
-        return new Response(response, { headers: { "content-type": "text/event-stream" } });
-      });
-      t.mock.method(sender, "send", (_channel, { part }) => {
-        if (part?.type === "text-delta") textReceived.resolve();
-      });
-      const streaming = handlers.get("enterprise-stream-start")(
+    for (const [model, disableThinking, thinking] of [
+      ["claude-haiku-5-5", true, { type: "disabled" }],
+      ["claude-sonnet-5-5", true, { type: "between_tools" }],
+      ["claude-haiku-4-5", true, undefined],
+      ["claude-haiku-5-5", false, undefined],
+      // An administrator may approve a pinned revision of a catalog model.
+      ["claude-haiku-5-5-20261015", true, { type: "disabled" }],
+    ]) {
+      const result = await handlers.get("process-enterprise-reasoning")(
         { sender },
-        {
-          streamId: "long-chat",
-          provider: "anthropic",
-          modelId: "organization",
-          config,
-          options: { prompt: [{ role: "user", content: [{ type: "text", text: "Synthetic" }] }] },
-        }
+        "Synthetic",
+        model,
+        null,
+        { ...cleanup, disableThinking }
       );
-      const { write, streamSignal } = await open.promise;
-      t.mock.timers.tick(45_000);
-      write({ type: "content_block_start", index: 0, content_block: { type: "text", text: "" } });
-      write({
-        type: "content_block_delta",
-        index: 0,
-        delta: { type: "text_delta", text: "Progress" },
-      });
-      await textReceived.promise;
-      t.mock.timers.tick(59_999);
-      assert.equal(streamSignal.aborted, false, "a progressing stream survives the first minute");
-      t.mock.timers.tick(1);
-      assert.equal(streamSignal.aborted, true);
-      assert.equal((await streaming).success, false);
-    });
+      assert.deepEqual(bodies.at(-1).thinking, thinking, model);
+      // A leaked thinking block is removed only where thinking was turned off.
+      assert.equal(result.text, thinking ? "Cleaned." : "<thinking>Plan.</thinking>\nCleaned.");
+    }
+  });
 
-    await t.test("single replies turn thinking off as the catalog says", async (t) => {
-      const bodies = [];
-      t.mock.method(fakeThis.enterpriseIdentityManager, "resolveProvider", async () => ({
-        managed: true,
-        provider: "anthropic",
-        model: "claude-haiku-5-5",
-        generation: 1,
-        version: 1,
-        config: {
-          allowedModels: [
-            "claude-haiku-5-5",
-            "claude-sonnet-5-5",
-            "claude-haiku-4-5",
-            "claude-haiku-5-5-20261015",
-          ],
-        },
-        anthropicRelay: {
-          baseURL: "https://api.example.test/relay",
-          signal: new AbortController().signal,
-          send: async (body) => {
-            bodies.push(body);
-            return Response.json({
-              id: "msg_1",
-              type: "message",
-              role: "assistant",
-              model: body.model,
-              content: [{ type: "text", text: "<thinking>Plan.</thinking>\nCleaned." }],
-              stop_reason: "end_turn",
-              stop_sequence: null,
-              usage: { input_tokens: 1, output_tokens: 1 },
-            });
-          },
-        },
-      }));
-      const cleanup = {
-        ...config,
-        inferenceScope: "dictationCleanup",
-        managedContext: { ...config.managedContext, inferenceScope: "dictationCleanup" },
-      };
-      for (const [model, disableThinking, thinking] of [
-        ["claude-haiku-5-5", true, { type: "disabled" }],
-        ["claude-sonnet-5-5", true, { type: "between_tools" }],
-        ["claude-haiku-4-5", true, undefined],
-        ["claude-haiku-5-5", false, undefined],
-        // An administrator may approve a pinned revision of a catalog model.
-        ["claude-haiku-5-5-20261015", true, { type: "disabled" }],
-      ]) {
-        const result = await handlers.get("process-enterprise-reasoning")(
-          { sender },
-          "Synthetic",
-          model,
-          null,
-          { ...cleanup, disableThinking }
-        );
-        assert.deepEqual(bodies.at(-1).thinking, thinking, model);
-        // A leaked thinking block is removed only where thinking was turned off.
-        assert.equal(result.text, thinking ? "Cleaned." : "<thinking>Plan.</thinking>\nCleaned.");
-      }
-    });
+  const heldPolicy = Promise.withResolvers();
+  let loading = true;
+  fakeThis.effectivePolicyManager.getCurrent = () =>
+    loading ? { ...snapshot, status: "loading" } : snapshot;
+  fakeThis.refreshEffectivePolicy = () => heldPolicy.promise;
+  const heldNote = run({ requestId: "held-note" });
+  listeners.get("enterprise-reasoning-cancel")({ sender }, "held-note");
+  loading = false;
+  heldPolicy.resolve(snapshot);
+  assert.equal((await heldNote).success, false);
+  assert.equal(signal.aborted, false);
+  assert.equal(dispatch.mock.callCount(), 2, "the cancelled note never dispatches after admission");
 
-    await t.test(
-      "mid-stream Anthropic drop returns mapped error, not DEVICE_POLICY_BLOCKED",
-      async (t) => {
-        t.mock.method(fakeThis.enterpriseIdentityManager, "resolveProvider", async () => ({
-          managed: true,
-          provider: "anthropic",
-          model: "claude-haiku-4-5",
-          generation: 1,
-          version: 1,
-          config: { allowedModels: ["claude-haiku-4-5"] },
-          anthropicRelay: {
-            baseURL: "https://api.example.test/relay",
-            signal: new AbortController().signal,
-            send: async () =>
-              new Response(
-                `event: message_start\ndata: ${JSON.stringify({
-                  type: "message_start",
-                  message: {
-                    id: "msg_drop",
-                    type: "message",
-                    role: "assistant",
-                    model: "claude-haiku-4-5",
-                    content: [],
-                    stop_reason: null,
-                    stop_sequence: null,
-                    usage: { input_tokens: 1, output_tokens: 0 },
-                  },
-                })}\n\n`,
-                { status: 200, headers: { "Content-Type": "text/event-stream" } }
-              ),
-          },
-        }));
-        const dropped = await handlers.get("enterprise-stream-start")(
-          { sender },
-          {
-            streamId: "dropped-stream",
-            provider: "anthropic",
-            modelId: "claude-haiku-4-5",
-            config,
-            options: { prompt: [] },
-          }
-        );
-        assert.equal(dropped.success, false);
-        assert.notEqual(dropped.code, "DEVICE_POLICY_BLOCKED");
-        assert.equal(dropped.messageKey, "common.managedConfigUnavailable");
-      }
-    );
-
-    const heldPolicy = Promise.withResolvers();
-    let loading = true;
-    fakeThis.effectivePolicyManager.getCurrent = () =>
-      loading ? { ...snapshot, status: "loading" } : snapshot;
-    fakeThis.refreshEffectivePolicy = () => heldPolicy.promise;
-    const heldNote = run({ requestId: "held-note" });
-    listeners.get("enterprise-reasoning-cancel")({ sender }, "held-note");
-    loading = false;
-    heldPolicy.resolve(snapshot);
-    assert.equal((await heldNote).success, false);
-    assert.equal(signal.aborted, false);
-    assert.equal(
-      dispatch.mock.callCount(),
-      3,
-      "the cancelled note never dispatches after admission"
-    );
-
-    const heldStreamPolicy = Promise.withResolvers();
-    loading = true;
-    fakeThis.refreshEffectivePolicy = () => heldStreamPolicy.promise;
-    const heldStream = handlers.get("enterprise-stream-start")(
-      { sender },
-      {
-        streamId: "held-stream",
-        provider: "anthropic",
-        modelId: "organization",
-        config,
-        options: { prompt: [] },
-      }
-    );
-    await handlers.get("enterprise-stream-cancel")({ sender }, "held-stream");
-    loading = false;
-    heldStreamPolicy.resolve(snapshot);
-    assert.equal((await heldStream).success, false);
-    assert.equal(
-      dispatch.mock.callCount(),
-      3,
-      "a stream cancelled while policy is loading must not dispatch a relay call"
-    );
-
-    handlers.get("set-active-workspace-scope")(
-      { sender },
-      {
-        activeWorkspaceId: "workspace-b",
-        defaultWorkspaceId: "workspace-a",
-        accountId: "account-a",
-      }
-    );
-    assert.ok(signal.aborted);
-    assert.equal((await pending).success, false);
-    const followup = await handlers.get("enterprise-stream-start")(
-      { sender },
-      {
-        streamId: "followup",
-        provider: "anthropic",
-        modelId: "organization",
-        config,
-        options: { prompt: [] },
-      }
-    );
-    assert.equal(followup.success, false);
-    assert.equal(dispatch.mock.callCount(), 3);
-  }
-);
-
-test("enterprise stream cancellation belongs to the renderer that started it", async () => {
-  const first = new AbortController(),
-    second = new AbortController();
-  fakeThis.enterpriseStreamAborts.set("51:same-id", first);
-  fakeThis.enterpriseStreamAborts.set("52:same-id", second);
-  try {
-    await handlers.get("enterprise-stream-cancel")({ sender: { id: 52 } }, "same-id");
-    assert.equal(first.signal.aborted, false);
-    assert.equal(second.signal.aborted, true);
-  } finally {
-    fakeThis.enterpriseStreamAborts.delete("51:same-id");
-    fakeThis.enterpriseStreamAborts.delete("52:same-id");
-  }
+  handlers.get("set-active-workspace-scope")(
+    { sender },
+    {
+      activeWorkspaceId: "workspace-b",
+      defaultWorkspaceId: "workspace-a",
+      accountId: "account-a",
+    }
+  );
+  assert.ok(signal.aborted);
+  assert.equal((await pending).success, false);
+  assert.equal(dispatch.mock.callCount(), 2);
 });
 
 test(

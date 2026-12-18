@@ -15,7 +15,6 @@ const anything = () =>
     apply: () => anything(),
   });
 let target,
-  capture,
   token = null,
   policyBlocked = false;
 const electron = {
@@ -32,8 +31,6 @@ const electron = {
 test.before(() => {
   Module._load = function (request, parent, isMain) {
     if (request === "electron") return electron;
-    if (parent?.filename === handlersPath && request === "./screenContextCapture")
-      return { getAccessStatus() {}, captureActiveDisplay: (...args) => capture(...args) };
     if (parent?.filename === handlersPath && request === "./tokenStore")
       return { get: () => token, getState: () => ({ generation: 1 }) };
     if (parent?.filename === handlersPath && request === "./workspacePolicyManager")
@@ -144,109 +141,5 @@ test("a calendar connect cancelled after its account was saved reports it connec
     handlers.get("calendar-cancel-connect")(event(owner), "late");
     syncing.resolve();
     assert.deepEqual(await pending, { success: true, email: "calendar@test" }, channel);
-  }
-});
-
-test("Control Panel capture hides only its caller and restores its prior visibility and focus", async () => {
-  for (const outcome of ["success", "failure", "blocked", "closed", "unfocused", "other"]) {
-    const contents = sender(1);
-    const panel = Object.assign(new EventEmitter(), {
-      webContents: contents,
-      visible: true,
-      destroyed: false,
-      focused: outcome !== "unfocused",
-      focusedAgain: false,
-      isVisible() {
-        return this.visible;
-      },
-      isDestroyed() {
-        return this.destroyed;
-      },
-      isMinimized: () => false,
-      isFocused() {
-        return this.focused;
-      },
-      getBounds: () => ({ x: 10, y: 20, width: 600, height: 800 }),
-      hide() {
-        this.visible = false;
-      },
-      show() {
-        this.visible = true;
-      },
-      showInactive() {
-        this.visible = true;
-      },
-      focus() {
-        this.focusedAgain = true;
-      },
-    });
-    target.windowManager.controlPanelWindow = panel;
-    policyBlocked = outcome === "blocked";
-    token = policyBlocked ? "test" : null;
-    let visibleDuringCapture;
-    capture = async () => {
-      visibleDuringCapture = panel.visible;
-      if (outcome === "closed") panel.emit("close");
-      return outcome === "failure" ? null : { data: "image", mediaType: "image/jpeg" };
-    };
-    const result = await handlers.get("capture-screen-context")(
-      event(outcome === "other" ? sender(3) : contents)
-    );
-    // A denial held before the capture neither hides the panel nor takes a screenshot.
-    const captured = outcome !== "blocked";
-    assert.equal(visibleDuringCapture, captured ? outcome === "other" : undefined, outcome);
-    assert.equal(panel.visible, outcome !== "closed", outcome);
-    assert.equal(
-      panel.focusedAgain,
-      captured && !["closed", "unfocused", "other"].includes(outcome),
-      outcome
-    );
-    assert.equal(result === null, outcome === "failure" || outcome === "blocked", outcome);
-  }
-});
-
-test("onboarding demo screen capture targets the visible onboarding panel without hiding it", async () => {
-  const panelBounds = { x: 140, y: 80, width: 1000, height: 740 };
-  const panel = Object.assign(new EventEmitter(), {
-    webContents: sender(10),
-    visible: true,
-    destroyed: false,
-    focused: true,
-    isVisible() {
-      return this.visible;
-    },
-    isDestroyed() {
-      return this.destroyed;
-    },
-    isMinimized: () => false,
-    isFocused() {
-      return this.focused;
-    },
-    getBounds: () => panelBounds,
-    hide() {
-      this.visible = false;
-    },
-  });
-  target.windowManager.controlPanelWindow = panel;
-  target.windowManager.isOnboardingDemoActive = () => true;
-  policyBlocked = false;
-  token = null;
-
-  let capturedBounds;
-  let visibleDuringCapture;
-  capture = async (bounds) => {
-    capturedBounds = bounds;
-    visibleDuringCapture = panel.visible;
-    return { data: "demo-screen", mediaType: "image/jpeg" };
-  };
-
-  try {
-    const result = await handlers.get("capture-screen-context")(event(sender(11)));
-    assert.equal(visibleDuringCapture, true);
-    assert.equal(panel.visible, true);
-    assert.deepEqual(capturedBounds, panelBounds);
-    assert.deepEqual(result, { data: "demo-screen", mediaType: "image/jpeg" });
-  } finally {
-    delete target.windowManager.isOnboardingDemoActive;
   }
 });

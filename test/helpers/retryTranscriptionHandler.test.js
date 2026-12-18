@@ -1123,7 +1123,7 @@ test("retry: AssemblyAI Dictation goes to the Dictation API and hands back its r
   }
 });
 
-test("retry: the recorded route chooses the recognition language and forwards dictionary hints", async (t) => {
+test("retry: the dictation language is recognised, even for a row recorded as a translation, with dictionary hints", async (t) => {
   const db = fakeThis.databaseManager;
   const row = db.getTranscriptionById(7);
   const keyterms = ["Quetzalcóatl", "Amaya"];
@@ -1132,24 +1132,18 @@ test("retry: the recorded route chooses the recognition language and forwards di
     fetchResponse = defaultFetchResponse;
   });
   fetchResponse = dictationResponse({ text: "hola" });
-  for (const [kind, source, expected] of [
-    ["translation", "es-MX", ["es"]],
-    ["translation", "auto", undefined],
-    ["translation", undefined, undefined],
-    [null, "es-MX", ["en"]],
-  ]) {
+  for (const kind of ["translation", null]) {
     row.route_kind = kind;
     fetches.length = 0;
     const result = await invoke({
       ...ASSEMBLYAI_DICTATION,
       preferredLanguage: "en-US",
-      translationSourceLanguage: source,
       keyterms,
     });
     assert.equal(result.success, true);
     assert.equal(fetches.length, 1);
     const config = JSON.parse(await fetches[0].init.body.get("config").text());
-    assert.deepEqual(config.language_codes, expected);
+    assert.deepEqual(config.language_codes, ["en"]);
     assert.deepEqual(config.keyterms_prompt, keyterms);
   }
 });
@@ -1342,12 +1336,6 @@ test("Sarvam uploads and history retries use the selected output mode for each o
     transcriptionMode: "providers",
   };
   const upload = await invokeUpload(settings, wav);
-  const { path: filePath } = await handlers.get("save-temp-audio")({}, wav);
-  t.after(() => handlers.get("delete-temp-audio")({}, filePath));
-  const draft = await handlers.get("transcribe-audio-file-byok")(
-    { sender: { send() {} } },
-    { ...settings, filePath, purpose: "dictation" }
-  );
   const retry = await invoke({
     cloudTranscriptionProvider: "sarvam",
     cloudTranscriptionModel: "saaras:v3",
@@ -1358,9 +1346,8 @@ test("Sarvam uploads and history retries use the selected output mode for each o
     keyterms: ["OpenWhispr"],
   });
   assert.equal(upload.text, "कल meeting है");
-  assert.equal(draft.success, true);
   assert.equal(retry.success, true);
-  assert.equal(fetches.length, 3);
+  assert.equal(fetches.length, 2);
   for (const { url, init } of fetches) {
     assert.equal(url, "https://api.sarvam.ai/speech-to-text");
     assert.equal(init.headers["api-subscription-key"], "saved-sarvam-key");
@@ -1369,7 +1356,6 @@ test("Sarvam uploads and history retries use the selected output mode for each o
     ["model", "mode", "language_code", "keyterms"].map((field) => body.get(field));
   assert.deepEqual(fetches.map(fields), [
     ["saaras:v4", "codemix", null, '["OpenWhispr"]'],
-    ["saaras:v4", "codemix", "hi-IN", '["OpenWhispr"]'],
     ["saaras:v3", "verbatim", "ta-IN", null],
   ]);
 });
@@ -1437,42 +1423,6 @@ test("a partial Sarvam history retry saves the surviving text and reports the mi
   assert.equal(result.warning, "1 of 3 chunks failed");
 });
 
-test("silent Sarvam uploads and retries report no speech while a chat take returns empty text", async (t) => {
-  if (!require("../../src/helpers/ffmpegUtils").getFFmpegPath())
-    return t.skip("ffmpeg unavailable");
-  const { pcm16ToWav } = require("../../src/utils/audioUtils");
-  const wav = pcm16ToWav(Buffer.alloc(32000));
-  t.mock.method(fakeThis.audioStorageManager, "getAudioBuffer", () => wav);
-  const previousResponse = fetchResponse;
-  t.after(() => {
-    fetchResponse = previousResponse;
-  });
-  fetchResponse = () => Response.json({ transcript: " " });
-
-  progressEvents.length = 0;
-  const upload = await invokeUpload({ provider: "sarvam", transcriptionMode: "providers" }, wav);
-  assert.ok(progressEvents.some(({ channel }) => channel === "upload-transcription-progress"));
-  const { path: filePath } = await handlers.get("save-temp-audio")({}, wav);
-  t.after(() => handlers.get("delete-temp-audio")({}, filePath));
-  const draftEvents = [];
-  const draft = await handlers.get("transcribe-audio-file-byok")(
-    { sender: { send: (channel) => draftEvents.push(channel) } },
-    { filePath, provider: "sarvam", transcriptionMode: "providers", purpose: "dictation" }
-  );
-  assert.equal(draft.success, true);
-  assert.equal(draft.text, "");
-  assert.ok(!draftEvents.includes("upload-transcription-progress"));
-  assert.equal(upload.code, "NO_SPEECH_DETECTED");
-  assert.equal(upload.success, false);
-  const retry = await invoke({
-    cloudTranscriptionProvider: "sarvam",
-    cloudTranscriptionMode: "byok",
-    transcriptionMode: "providers",
-  });
-  assert.equal(retry.success, false);
-  assert.equal(retry.code, "NO_SPEECH_DETECTED");
-});
-
 const whisperResponse = {
   text: "Send the report today. Thanks!",
   segments: [
@@ -1508,56 +1458,6 @@ test("retry: Groq writes only the retained dictation to both history fields", as
     "Send the report today.",
     "Send the report today.",
   ]);
-});
-
-test("voice draft: Whisper filters the chat mic while ordinary uploads keep the provider text", async (t) => {
-  mockWhisperResponse(t);
-  const { path: filePath } = await handlers.get("save-temp-audio")({}, WAV_BUFFER);
-  t.after(() => handlers.get("delete-temp-audio")({}, filePath));
-  const settings = {
-    provider: "openai",
-    model: "whisper-1",
-    apiKey: "test-key",
-    transcriptionMode: "providers",
-  };
-  const draft = await handlers.get("transcribe-audio-file-byok")(
-    { sender: {} },
-    { ...settings, filePath, purpose: "dictation" }
-  );
-  assert.deepEqual(draft, { success: true, text: "Send the report today." });
-  assert.match(fetches.at(-1).init.body.toString(), /name="response_format"\r\n\r\nverbose_json/);
-  const upload = await invokeUpload({ ...settings, purpose: "dictation" });
-  assert.deepEqual(upload, { success: true, text: whisperResponse.text });
-  assert.doesNotMatch(fetches.at(-1).init.body.toString(), /name="response_format"/);
-});
-
-test("an all-silence Whisper response leaves history intact and the voice draft empty", async (t) => {
-  const noise = whisperResponse.segments.at(-1);
-  mockWhisperResponse(t, { text: noise.text, segments: [noise] });
-  const update = t.mock.method(fakeThis.databaseManager, "updateTranscriptionText");
-  const retry = await invoke({
-    cloudTranscriptionMode: "byok",
-    cloudTranscriptionProvider: "openai",
-    cloudTranscriptionModel: "whisper-1",
-    transcriptionMode: "providers",
-  });
-  assert.equal(retry.code, "NO_SPEECH_DETECTED");
-  assert.equal(update.mock.callCount(), 0);
-
-  const { path: filePath } = await handlers.get("save-temp-audio")({}, WAV_BUFFER);
-  t.after(() => handlers.get("delete-temp-audio")({}, filePath));
-  const draft = await handlers.get("transcribe-audio-file-byok")(
-    { sender: {} },
-    {
-      filePath,
-      purpose: "dictation",
-      provider: "groq",
-      model: "whisper-large-v3-turbo",
-      apiKey: "test-key",
-      transcriptionMode: "providers",
-    }
-  );
-  assert.deepEqual(draft, { success: true, text: "" });
 });
 
 test("upload: mistral sends x-api-key with a provider-validated model and no language on auto", async () => {
@@ -2830,18 +2730,14 @@ test("upload: an HTTP failure logs its status and a redacted body", async (t) =>
   assert.equal(failure.meta.body.includes("sk-proj-leakedKey12345"), false);
 });
 
-test("file IPCs preserve dictation when uploads are disabled, including cloud source metadata", async (t) => {
+test("file IPCs refuse every upload while uploads are disabled, whatever purpose it claims", async (t) => {
   const { createAudioFeaturePolicy } = require("../../src/helpers/audioFeaturePolicy");
   const originalPolicy = fakeThis._audioFeaturePolicy;
   const originalLocal = fakeThis.transcribeLocalFile;
-  const originalApiUrl = process.env.OPENWHISPR_API_URL;
   t.after(() => {
     fakeThis._audioFeaturePolicy = originalPolicy;
     fakeThis.transcribeLocalFile = originalLocal;
-    if (originalApiUrl === undefined) delete process.env.OPENWHISPR_API_URL;
-    else process.env.OPENWHISPR_API_URL = originalApiUrl;
   });
-  process.env.OPENWHISPR_API_URL = "https://api.openwhispr.test";
   fakeThis._audioFeaturePolicy = createAudioFeaturePolicy({
     getPolicy: async () => ({
       success: true,
@@ -2855,9 +2751,6 @@ test("file IPCs preserve dictation when uploads are disabled, including cloud so
     return { success: true, text: "dictation" };
   };
   fsNode.writeFileSync(uploadTempFile, WAV_BUFFER);
-  // Only a recording main saved as a voice draft may claim to be dictation.
-  const { path: draftFile } = await handlers.get("save-temp-audio")({}, WAV_BUFFER);
-  t.after(() => handlers.get("delete-temp-audio")({}, draftFile));
 
   for (const channel of [
     "transcribe-audio-file",
@@ -2877,105 +2770,13 @@ test("file IPCs preserve dictation when uploads are disabled, including cloud so
         : handlers.get(channel)({ sender: {} }, filePath, options);
     };
     fetches.length = 0;
-    assert.equal((await invokeFile(draftFile, "dictation")).success, true, channel);
-    if (channel.endsWith("-cloud")) {
-      assert.match(fetches[0].init.body.toString(), /name="source"\r\n\r\ndictation\r\n/);
-    }
-    const networkCalls = fetches.length;
-    for (const [filePath, purpose] of [
-      [uploadTempFile, undefined],
-      [uploadTempFile, "dictation"],
-    ]) {
-      const refused = await invokeFile(filePath, purpose);
+    for (const purpose of [undefined, "dictation"]) {
+      const refused = await invokeFile(uploadTempFile, purpose);
       assert.equal(refused.code, "POLICY_AUDIO_UPLOAD_DISABLED", channel);
     }
-    assert.equal(fetches.length, networkCalls, channel);
+    assert.equal(fetches.length, 0, channel);
   }
-  assert.equal(localCalls, 1);
-
-  // Revoke the exemption even if a lock prevents immediate cleanup.
-  const unlink = fs.unlinkSync;
-  let attempts = 0;
-  t.mock.method(fs, "unlinkSync", (file) => {
-    if (file === path.resolve(draftFile) && ++attempts <= 5) {
-      throw Object.assign(new Error("File busy"), { code: "EBUSY" });
-    }
-    unlink(file);
-  });
-  const remove = () => handlers.get("delete-temp-audio")({}, draftFile);
-  const pending = remove();
-  const refused = await handlers.get("transcribe-audio-file")({ sender: {} }, draftFile, {
-    purpose: "dictation",
-  });
-  assert.equal(refused.code, "POLICY_AUDIO_UPLOAD_DISABLED");
-  assert.deepEqual(await pending, { success: false, error: "File busy" });
-  assert.equal(attempts, 4);
-  assert.ok(fs.existsSync(draftFile));
-
-  // The next request survives a transient lock and finishes removal.
-  assert.deepEqual(await remove(), { success: true });
-  assert.equal(attempts, 6);
-  assert.equal(fs.existsSync(draftFile), false);
-  const deleted = await handlers.get("transcribe-audio-file")({ sender: {} }, draftFile, {
-    purpose: "dictation",
-  });
-  assert.equal(deleted.code, "POLICY_AUDIO_UPLOAD_DISABLED");
-});
-
-test("a failed draft write closes and removes the partial recording", async (t) => {
-  const open = fs.openSync;
-  const write = fs.writeSync;
-  let draft;
-  let draftFd;
-  t.mock.method(fs, "openSync", (file, ...args) => {
-    const fd = open(file, ...args);
-    if (path.basename(file).startsWith("ow-voice-draft-")) {
-      draft = file;
-      draftFd = fd;
-    }
-    return fd;
-  });
-  t.mock.method(fs, "writeSync", (fd, audio, ...args) => {
-    if (fd !== draftFd) return write(fd, audio, ...args);
-    write(fd, audio.subarray(0, 4));
-    throw Object.assign(new Error("Disk full"), { code: "ENOSPC" });
-  });
-  await assert.rejects(handlers.get("save-temp-audio")({}, WAV_BUFFER), { code: "ENOSPC" });
-  assert.ok(draft);
-  assert.throws(() => fs.fstatSync(draftFd), { code: "EBADF" });
-  assert.equal(fs.existsSync(draft), false);
-  assert.equal((await handlers.get("delete-temp-audio")({}, draft)).success, false);
-});
-
-test("a missing voice draft counts as removed", async () => {
-  const { path: draft } = await handlers.get("save-temp-audio")({}, WAV_BUFFER);
-  fs.unlinkSync(draft);
-  assert.deepEqual(await handlers.get("delete-temp-audio")({}, draft), { success: true });
-});
-
-test("only a voice draft owned by an opted-in account can request hosted Fourier", async (t) => {
-  const { path: draft } = await handlers.get("save-temp-audio")({}, WAV_BUFFER);
-  t.after(() => handlers.get("delete-temp-audio")({}, draft));
-  fsNode.writeFileSync(uploadTempFile, WAV_BUFFER);
-  const transcribe = handlers.get("transcribe-audio-file-cloud");
-  await answerSttConfig(FOURIER_OFFER, {});
-  for (const [file, account, language, expected] of [
-    [draft, "account-a", "en", true],
-    [draft, "account-b", "en", false],
-    [draft, "account-a", "fr", false],
-    [uploadTempFile, "account-a", "en", false],
-  ]) {
-    fetches.length = 0;
-    const response = await transcribe({ sender: {} }, file, {
-      purpose: "dictation",
-      fourierAccount: account,
-      language,
-    });
-    assert.equal(response.success, true);
-    const body = fetches[0].init.body.toString();
-    assert.equal(body.includes('name="model"\r\n\r\noruk-fourier-2b\r\n'), expected);
-    assert.equal(body.includes('name="language"\r\n\r\nen\r\n'), expected);
-  }
+  assert.equal(localCalls, 0);
 });
 
 test("transcribe-audio-file keeps a local model refusal's code", async (t) => {
@@ -3361,45 +3162,6 @@ test("a retry that turns remote doesn't upload on a verdict still on its way", a
   assert.equal(result.code, "DEVICE_POLICY_BLOCKED");
 });
 
-test("voice files cancelled before the product policy verdict send no audio", async (t) => {
-  const { deferred } = require("./harness/deferred");
-  const lookup = deferred();
-  const previousTokenState = tokenState;
-  t.after(async () => {
-    policyLookupGate = null;
-    lookup.resolve();
-    tokenState = previousTokenState;
-    await fakeThis.refreshEffectivePolicy();
-  });
-  policyLookupGate = lookup.promise;
-  tokenState = { ...tokenState, generation: tokenState.generation + 1 };
-  const { path: filePath } = await handlers.get("save-temp-audio")({}, WAV_BUFFER);
-  t.after(() => handlers.get("delete-temp-audio")({}, filePath));
-  fetches.length = 0;
-  const event = { sender: {} };
-  const cloud = handlers.get("transcribe-audio-file-cloud")(event, filePath, {
-    purpose: "dictation",
-    requestId: "voice-cloud",
-  });
-  const byok = handlers.get("transcribe-audio-file-byok")(event, {
-    filePath,
-    purpose: "dictation",
-    provider: "assemblyai",
-    model: "dictation",
-    apiKey: "fixture",
-    requestId: "voice-byok",
-  });
-  assert.equal(fakeThis.effectivePolicyManager.getCurrent().status, "loading");
-  for (const id of ["voice-cloud", "voice-byok"]) {
-    assert.equal((await handlers.get("cancel-upload-transcription")(event, id)).success, true);
-  }
-  lookup.resolve();
-  for (const result of await Promise.all([cloud, byok])) {
-    assert.equal(result.code, "UPLOAD_CANCELLED");
-  }
-  assert.equal(fetches.length, 0);
-});
-
 test("a local retry ignores a retained cloud preference when cloud inference is forbidden", async (t) => {
   t.after(async () => {
     policySnapshot = { success: true, managed: false };
@@ -3418,41 +3180,6 @@ test("a local retry ignores a retained cloud preference when cloud inference is 
   });
   assert.equal(result.success, true);
   assert.equal(fetches.length, 0);
-});
-
-test("agent-only revocation retires IPC requests and enterprise chat while retaining cleanup", () => {
-  const policy = require("../../src/helpers/managedDevicePolicy").defaultDevicePolicy();
-  policy.features.agentEnabled = false;
-  const snapshot = { success: true, managed: true, policy };
-  const agentRequests = [
-    { channel: "cloud-reason", args: ["private", { requestPurpose: "agent" }] },
-    {
-      channel: "process-anthropic-reasoning",
-      args: ["private", "model", null, { requiresAgent: true }],
-    },
-    {
-      channel: "process-enterprise-reasoning",
-      args: ["private", "model", null, { provider: "bedrock", requiresAgent: true }],
-    },
-  ].map((operation) => [new AbortController(), operation]);
-  const cleanup = new AbortController();
-  const stream = new AbortController();
-  try {
-    for (const [controller, operation] of agentRequests)
-      fakeThis._productRequests.set(controller, operation);
-    fakeThis._productRequests.set(cleanup, { channel: "cloud-reason", args: ["private", {}] });
-    fakeThis._enterpriseStreamProviders.set("agent-stream", "bedrock");
-    fakeThis.enterpriseStreamAborts.set("agent-stream", stream);
-    fakeThis._retireDisallowedProductWork(snapshot);
-    for (const [controller] of agentRequests) assert.equal(controller.signal.aborted, true);
-    assert.equal(stream.signal.aborted, true);
-    assert.equal(cleanup.signal.aborted, false);
-  } finally {
-    for (const [controller] of agentRequests) fakeThis._productRequests.delete(controller);
-    fakeThis._productRequests.delete(cleanup);
-    fakeThis._enterpriseStreamProviders.delete("agent-stream");
-    fakeThis.enterpriseStreamAborts.delete("agent-stream");
-  }
 });
 
 test("self-hosted Custom retries and uploads do not require BYOK permission", async (t) => {
@@ -3686,7 +3413,7 @@ test("self-hosted retry sends dictation's headers and keeps Orukeet authenticati
   assert.equal(new Headers(fetches[0].init.headers).get("x-api-key"), null);
 });
 
-test("a self-hosted upload sends the Upload tab's headers, a voice draft dictation's", async () => {
+test("a self-hosted upload sends the Upload tab's headers", async () => {
   fetches.length = 0;
   assert.equal((await invokeUpload(selfHostedUpload)).success, true);
   assert.equal(fetches[0].init.redirect, "error");
@@ -3694,23 +3421,10 @@ test("a self-hosted upload sends the Upload tab's headers, a voice draft dictati
   assert.equal(fetches[0].init.headers.authorization, "Bearer ck-custom");
   assert.match(fetches[0].init.headers["Content-Type"], /^multipart\/form-data; boundary=/);
 
-  // A renderer's word alone does not make a file a voice draft.
+  // A file claimed as dictation is still an upload.
   fetches.length = 0;
   assert.equal((await invokeUpload({ ...selfHostedUpload, purpose: "dictation" })).success, true);
   assert.equal(fetches[0].init.headers["x-api-key"], "upload-key");
-
-  const draft = await handlers.get("save-temp-audio")({}, Buffer.from([1, 2, 3, 4]));
-  try {
-    fetches.length = 0;
-    const result = await handlers.get("transcribe-audio-file-byok")(
-      { sender: { send: () => {} } },
-      { ...selfHostedUpload, filePath: draft.path, purpose: "dictation" }
-    );
-    assert.equal(result.success, true);
-    assert.equal(fetches[0].init.headers["x-api-key"], "dictation-key");
-  } finally {
-    await handlers.get("delete-temp-audio")({}, draft.path);
-  }
 });
 
 test("self-hosted retry and upload without effective custom headers keep redirect follow", async () => {

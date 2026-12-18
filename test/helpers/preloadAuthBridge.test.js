@@ -47,17 +47,6 @@ function loadPreloadApi() {
   return { api: exposedApi, invocations, listeners, sends };
 }
 
-test("conversation release subscribes with a real listener and forwards only its payload", () => {
-  const { api, listeners } = loadPreloadApi();
-  let received;
-  const unsubscribe = api.onAgentConversationReleased((payload) => (received = payload));
-  const payload = { conversationId: 42 };
-  listeners.get("agent-conversation-released")({ sender: {} }, payload);
-  assert.equal(received, payload);
-  unsubscribe();
-  assert.equal(listeners.has("agent-conversation-released"), false);
-});
-
 test("auth token-state listener strips the Electron event object", () => {
   const { api, listeners } = loadPreloadApi();
   const payload = { generation: 7, hasToken: true };
@@ -239,53 +228,11 @@ test("dictation lifecycle reports reach main", async () => {
   const { api, invocations } = loadPreloadApi();
 
   await api.dictationLifecycleStateChanged("preparing", "take-1");
-  await api.dictationLifecycleStateChanged("recording", "take-1", true);
+  await api.dictationLifecycleStateChanged("recording", "take-1");
 
   assert.deepEqual(invocations, [
-    ["dictation-lifecycle-state-changed", "preparing", "take-1", false],
-    ["dictation-lifecycle-state-changed", "recording", "take-1", true],
-  ]);
-});
-
-test("the agent window's bridges reach their channels and strip the Electron event", async () => {
-  const { api, invocations, listeners, sends } = loadPreloadApi();
-  const command = { text: "hi", attachment: null, selectedContext: null };
-
-  api.agentWindowReady();
-  await api.agentWindowSetLayout({ layout: "modal", focus: true });
-  await api.agentWindowHide();
-  await api.agentWindowSetVoiceState("recording", "take-1");
-  await api.openAgentWindow();
-  await api.submitAgentCommand(command);
-
-  assert.deepEqual(sends, [["agent-window-ready"]]);
-  assert.deepEqual(invocations, [
-    ["agent-window-set-layout", { layout: "modal", focus: true }],
-    ["agent-window-hide"],
-    ["agent-window-voice-state", "recording", "take-1"],
-    ["open-agent-window"],
-    ["agent-window-submit-command", command],
-  ]);
-
-  let received;
-  const unsubscribe = api.onAgentWindowHotkey((payload) => (received = payload));
-  listeners.get("agent-window-hotkey")({ sender: {} }, { external: true });
-  assert.deepEqual(received, { external: true });
-  unsubscribe();
-  assert.equal(listeners.has("agent-window-hotkey"), false);
-});
-
-test("agent streaming forwards correlated start and cancel messages", () => {
-  const { api, sends } = loadPreloadApi();
-  const messages = [{ role: "user", content: "hello" }];
-  const options = { systemPrompt: "Answer clearly." };
-
-  api.startAgentStream("request-a", messages, options);
-  api.cancelAgentStream("request-a");
-
-  assert.deepEqual(sends, [
-    ["cloud-agent-stream-start", "request-a", messages, options],
-    ["cloud-agent-stream-cancel", "request-a"],
+    ["dictation-lifecycle-state-changed", "preparing", "take-1"],
+    ["dictation-lifecycle-state-changed", "recording", "take-1"],
   ]);
 });
 
@@ -316,38 +263,6 @@ test("cloud transcription cancellation is forwarded to the main process", () => 
   api.cancelCloudTranscription();
 
   assert.deepEqual(sends, [["cloud-transcribe-cancel"]]);
-});
-
-test("agent streaming listeners strip Electron events and preserve correlation", () => {
-  const { api, listeners } = loadPreloadApi();
-  const received = {};
-  const cleanups = [
-    api.onAgentStreamChunk((payload) => {
-      received.chunk = payload;
-    }),
-    api.onAgentStreamError((payload) => {
-      received.error = payload;
-    }),
-    api.onAgentStreamEnd((payload) => {
-      received.end = payload;
-    }),
-  ];
-  const chunk = { requestId: "request-a", chunk: { type: "content", text: "hello" } };
-  const error = { requestId: "request-b", error: "failed", code: "SERVER_ERROR" };
-  const end = { requestId: "request-c" };
-
-  listeners.get("cloud-agent-stream-chunk")?.({ sender: "ipc" }, chunk);
-  listeners.get("cloud-agent-stream-error")?.({ sender: "ipc" }, error);
-  listeners.get("cloud-agent-stream-end")?.({ sender: "ipc" }, end);
-
-  assert.equal(received.chunk, chunk);
-  assert.equal(received.error, error);
-  assert.equal(received.end, end);
-
-  for (const cleanup of cleanups) cleanup();
-  assert.equal(listeners.has("cloud-agent-stream-chunk"), false);
-  assert.equal(listeners.has("cloud-agent-stream-error"), false);
-  assert.equal(listeners.has("cloud-agent-stream-end"), false);
 });
 
 test("prepare-dictation calls back without the Electron event", () => {

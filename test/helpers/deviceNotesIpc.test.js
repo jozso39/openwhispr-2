@@ -76,7 +76,7 @@ function anything() {
 }
 
 const MOVED_ROW = { id: 4, title: "Kept on this device" };
-const calls = { database: [], notesMoved: 0, vectors: 0 };
+const calls = { database: [], notesMoved: 0 };
 let activeAccountId = "account-1";
 let moveResult;
 let claimResult;
@@ -87,7 +87,6 @@ test.before(() => {
   const IPCHandlers = require(handlersModulePath);
   const Ctor = IPCHandlers.default || IPCHandlers;
   const target = {
-    notifyVectorChanges: () => calls.vectors++,
     noteFiles: {
       notesMoved: () => calls.notesMoved++,
     },
@@ -123,7 +122,6 @@ test.beforeEach(() => {
   sent.length = 0;
   calls.database.length = 0;
   calls.notesMoved = 0;
-  calls.vectors = 0;
   activeAccountId = "account-1";
 });
 
@@ -190,7 +188,6 @@ test("db-move-device-notes broadcasts after a move", async () => {
     ["device-notes-changed", undefined],
   ]);
   assert.equal(calls.notesMoved, 1);
-  assert.equal(calls.vectors, 1);
 });
 
 test("db-move-device-notes with nothing moved broadcasts nothing", async () => {
@@ -199,7 +196,6 @@ test("db-move-device-notes with nothing moved broadcasts nothing", async () => {
   assert.deepEqual(result, { success: true, moved: [], skipped: 2 });
   assert.deepEqual(sent, []);
   assert.equal(calls.notesMoved, 0);
-  assert.equal(calls.vectors, 0);
 });
 
 test("db-move-device-notes into a folder the account can't file in moves and broadcasts nothing", async () => {
@@ -231,7 +227,6 @@ test("db-resolve-stand-in-ownership broadcasts only when claimed", async () => {
     ["device-notes-changed", undefined],
   ]);
   assert.equal(calls.notesMoved, 1);
-  assert.equal(calls.vectors, 1);
 });
 
 test("db-resolve-stand-in-ownership keeps a claimed tombstone out of note-updated", async () => {
@@ -240,7 +235,6 @@ test("db-resolve-stand-in-ownership keeps a claimed tombstone out of note-update
   await invoke("db-resolve-stand-in-ownership", request);
   assert.deepEqual(sent, [["device-notes-changed", undefined]]);
   assert.equal(calls.notesMoved, 1);
-  assert.equal(calls.vectors, 1);
 });
 
 test("db-resolve-stand-in-ownership refuses another account and malformed arguments", async () => {
