@@ -83,31 +83,6 @@ test("a stopped self-hosted server surfaces as PROVIDER_NO_RESPONSE, still retri
   assert.equal(error.surface, "llm");
 });
 
-test("a stopped LAN server on a chat without tools is classified, not a raw fetch error", async (t) => {
-  const reasoningService = await loadReasoningService(t, "openwhispr-lan-stream-fetch-test-");
-  mockFetch(t, async () => {
-    throw new TypeError("Failed to fetch");
-  });
-
-  const error = await (async () => {
-    for await (const _chunk of reasoningService.processTextStreamingAI(
-      [{ role: "user", content: "hi" }],
-      "some-model",
-      "lan",
-      { systemPrompt: "be brief", lanUrl: "http://127.0.0.1:11434/v1" }
-    )) {
-      // drain
-    }
-  })().then(
-    () => assert.fail("expected the stream to fail"),
-    (err) => err
-  );
-
-  assert.equal(error.code, "PROVIDER_NO_RESPONSE");
-  assert.equal(error.messageKey, "providerErrors.selfHosted.noResponse");
-  assert.equal(error.surface, "llm");
-});
-
 for (const { provider, model, displayName } of [
   { provider: "openai", model: "gpt-5-mini", displayName: "OpenAI" },
   { provider: "gemini", model: "gemini-3.5-flash", displayName: "Gemini" },

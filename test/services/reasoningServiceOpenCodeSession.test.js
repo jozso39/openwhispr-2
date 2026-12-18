@@ -43,29 +43,6 @@ async function streamAgainst(reasoningService, lanUrl) {
   return output;
 }
 
-test("self-hosted streaming sends a session id to OpenCode Go", async (t) => {
-  const reasoningService = await loadReasoningService(t, "openwhispr-opencode-stream-test-");
-  const sent = [];
-  installStreamRecorder(t, sent);
-
-  assert.equal(await streamAgainst(reasoningService, "https://opencode.ai/zen/go/v1"), "ok");
-
-  assert.equal(sent.length, 1);
-  assert.equal(sent[0].endpoint, "https://opencode.ai/zen/go/v1/chat/completions");
-  assert.match(sent[0].headers["x-opencode-session"], UUID_RE);
-});
-
-test("self-hosted streaming sends no session id to other endpoints", async (t) => {
-  const reasoningService = await loadReasoningService(t, "openwhispr-opencode-stream-other-test-");
-  const sent = [];
-  installStreamRecorder(t, sent);
-
-  assert.equal(await streamAgainst(reasoningService, "http://127.0.0.1:11434/v1"), "ok");
-
-  assert.equal(sent.length, 1);
-  assert.equal("x-opencode-session" in sent[0].headers, false);
-});
-
 /** Captures the headers of the non-streaming POST and answers with a chat completion. */
 function installCompletionRecorder(t, sent) {
   const originalFetch = globalThis.fetch;

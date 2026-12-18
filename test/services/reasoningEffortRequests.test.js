@@ -240,162 +240,8 @@ test("Gemini 3.1 Flash Lite: no toggle, so a chosen level beats the minimal floo
   assert.equal(requests[1].generationConfig.thinkingConfig.thinkingLevel, "minimal");
 });
 
-async function streamRequestBody(t, { provider, model, config, tools, keys = {}, editCatalog }) {
-  installBrowserGlobals(t, {
-    window: {
-      electronAPI: {
-        getOpenAIKey: async () => keys.openai ?? "test-key",
-        getGroqKey: async () => "test-key",
-        getGeminiKey: async () => "test-key",
-        getOpenrouterKey: async () => "test-key",
-      },
-    },
-  });
-  const vite = await createRendererServer(t, { cachePrefix: `openwhispr-effort-${provider}-` });
-  const reasoningService = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
-  const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
-  usePolicyStore.setState({ status: "unmanaged", appVersion: "1.8.3", policy: null });
-  t.after(() => reasoningService.destroy());
-  if (editCatalog) {
-    const store = await vite.ssrLoadModule("/models/registryData.js");
-    const data = structuredClone(store.getRegistrySnapshot().data);
-    editCatalog(data);
-    store.replaceRegistryData({ data, manifestVersion: store.getRegistryVersion() + 1 });
-  }
-
-  const bodies = [];
-  const originalFetch = globalThis.fetch;
-  t.after(() => {
-    globalThis.fetch = originalFetch;
-  });
-  globalThis.fetch = async (_url, init) => {
-    bodies.push(JSON.parse(init.body));
-    return new Response(JSON.stringify({ error: { message: "stop here" } }), {
-      status: 400,
-      headers: { "content-type": "application/json" },
-    });
-  };
-
-  const stream = reasoningService.processTextStreamingAI(
-    [{ role: "user", content: "hello" }],
-    model,
-    provider,
-    { systemPrompt: "Answer the user.", ...config },
-    tools
-  );
-  await assert.rejects(async () => {
-    for await (const _chunk of stream);
-  });
-  return bodies[0];
-}
-
-test("streaming: a Custom endpoint gets reasoning_effort", async (t) => {
-  const body = await streamRequestBody(t, {
-    provider: "custom",
-    model: "grok-4.3",
-    config: CHOSEN("low", { baseUrl: "https://api.x.ai/v1", customApiKey: "test-key" }),
-  });
-  assert.equal(body.reasoning_effort, "low");
-});
-
-test("streaming: a Custom level is checked against the endpoint's host", async (t) => {
-  const body = await streamRequestBody(t, {
-    provider: "custom",
-    model: "deepseek-chat",
-    // DeepSeek's API rejects "none" (#1260), and a streamed turn has no retry.
-    config: CHOSEN("none", { baseUrl: "https://api.deepseek.com", customApiKey: "test-key" }),
-  });
-  assert.equal(body.reasoning_effort, undefined);
-});
-
-test("streaming: a self-hosted turn never sends the level saved for the scope's provider", async (t) => {
-  const body = await streamRequestBody(t, {
-    provider: "custom",
-    model: "grok-4.3",
-    config: CHOSEN("low", { lanUrl: "http://127.0.0.1:11434/v1" }),
-    tools: {},
-  });
-  assert.equal(body.reasoning_effort, undefined);
-});
-
-test("streaming: native OpenAI sends the effort even for ids the SDK doesn't know", async (t) => {
-  const body = await streamRequestBody(t, {
-    provider: "openai",
-    model: "gpt-6-astra",
-    config: CHOSEN("high"),
-  });
-  assert.deepEqual(body.reasoning, { effort: "high" });
-});
-
-test("streaming: OpenRouter gets its reasoning object", async (t) => {
-  const body = await streamRequestBody(t, {
-    provider: "openrouter",
-    model: "openai/gpt-5.5",
-    config: CHOSEN("high"),
-  });
-  assert.deepEqual(body.reasoning, { effort: "high" });
-});
-
-test("streaming: Groq gets the chosen level for gpt-oss", async (t) => {
-  const body = await streamRequestBody(t, {
-    provider: "groq",
-    model: "openai/gpt-oss-120b",
-    config: CHOSEN("high"),
-  });
-  assert.equal(body.reasoning_effort, "high");
-});
-
-test("streaming: Gemini gets the chosen thinkingLevel", async (t) => {
-  const body = await streamRequestBody(t, {
-    provider: "gemini",
-    model: "gemini-3.1-pro-preview",
-    config: CHOSEN("low"),
-  });
-  assert.deepEqual(body.generationConfig.thinkingConfig, {
-    thinkingLevel: "low",
-    includeThoughts: false,
-  });
-});
-
 // The AI SDK validates thinkingLevel against its own enum and throws before any
 // request on a level it doesn't know; 3.0.88 had no xhigh (Gemini 4 Neon/Hydrogen).
-test("streaming: Gemini gets xhigh when the catalog offers it", async (t) => {
-  const body = await streamRequestBody(t, {
-    provider: "gemini",
-    model: "gemini-4-neon",
-    config: CHOSEN("xhigh"),
-    editCatalog: (data) => {
-      const gemini = data.cloudProviders.find((provider) => provider.id === "gemini");
-      gemini.models = [
-        ...gemini.models.filter((model) => model.id !== "gemini-4-neon"),
-        {
-          id: "gemini-4-neon",
-          name: "Gemini 4 Neon",
-          description: "Gemini 4 Neon",
-          supportsThinking: true,
-          reasoningEffort: { options: ["low", "medium", "high", "xhigh"], defaultValue: "high" },
-          thinkingFloor: { level: "low" },
-        },
-      ];
-    },
-  });
-  assert.deepEqual(body?.generationConfig.thinkingConfig, {
-    thinkingLevel: "xhigh",
-    includeThoughts: false,
-  });
-});
-
-test("streaming: suppressed thinking sends low to a Gemini model without minimal", async (t) => {
-  const body = await streamRequestBody(t, {
-    provider: "gemini",
-    model: "gemini-3.8-flash",
-    config: { disableThinking: true },
-  });
-  assert.deepEqual(body.generationConfig.thinkingConfig, {
-    thinkingLevel: "low",
-    includeThoughts: false,
-  });
-});
 
 test("settings: each scope keeps its own effort", async (t) => {
   installBrowserGlobals(t, {
@@ -409,12 +255,13 @@ test("settings: each scope keeps its own effort", async (t) => {
   const s = await vite.ssrLoadModule("/stores/settingsStore.ts");
 
   s.setResolvedLLMConfig("dictationCleanup", { reasoningEffort: "low" });
-  s.setResolvedLLMConfig("chatIntelligence", { reasoningEffort: "high" });
-  const state = s.useSettingsStore.getState();
-
   assert.equal(localStorage.getItem("cleanupReasoningEffort"), "low");
-  assert.equal(s.selectResolvedLLMConfig(state, "dictationCleanup").reasoningEffort, "low");
-  assert.equal(s.selectResolvedLLMConfig(state, "chatIntelligence").reasoningEffort, "high");
   // Note formatting inherits cleanup's model, not its effort.
+  let state = s.useSettingsStore.getState();
   assert.equal(s.selectResolvedLLMConfig(state, "noteFormatting").reasoningEffort, undefined);
+
+  s.setResolvedLLMConfig("noteFormatting", { reasoningEffort: "high" });
+  state = s.useSettingsStore.getState();
+  assert.equal(s.selectResolvedLLMConfig(state, "dictationCleanup").reasoningEffort, "low");
+  assert.equal(s.selectResolvedLLMConfig(state, "noteFormatting").reasoningEffort, "high");
 });

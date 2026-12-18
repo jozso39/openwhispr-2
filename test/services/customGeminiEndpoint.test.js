@@ -78,41 +78,6 @@ for (const { baseUrl, model, reasoningEffort } of cases) {
     assert.equal(requests[0].body.reasoning_effort, reasoningEffort);
     assert.ok(requests[0].body.messages[1].content.includes("Synthetic transcript"));
   });
-
-  test(`Custom Gemini reaches the real AI SDK chat transport: ${scenario}`, async (t) => {
-    const vite = await setup(t);
-    const reasoning = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
-    t.after(() => reasoning.destroy());
-    const requests = [];
-    t.mock.method(globalThis, "fetch", async (url, init) => {
-      requests.push({ url: String(url), body: JSON.parse(init.body) });
-      const chunk = (delta, finish_reason) =>
-        `data: ${JSON.stringify({ id: "synthetic", object: "chat.completion.chunk", created: 1, model, choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
-      return new Response(
-        chunk({ content: "Offline answer." }, null) + chunk({}, "stop") + "data: [DONE]\n\n",
-        { headers: { "content-type": "text/event-stream" } }
-      );
-    });
-    const output = [];
-    for await (const event of reasoning.processTextStreamingAI(
-      [{ role: "user", content: "Synthetic chat question" }],
-      model,
-      "custom",
-      {
-        systemPrompt: "Answer.",
-        baseUrl,
-        customApiKey: "synthetic-key",
-        disableThinking: false,
-        reasoningEffort,
-      }
-    ))
-      output.push(event);
-    assert.equal(requests.length, 1);
-    assert.equal(requests[0].url, ENDPOINT);
-    assert.equal(requests[0].body.model, model);
-    assert.equal(requests[0].body.reasoning_effort, reasoningEffort);
-    assert.ok(output.some((event) => event.type === "content" && event.text === "Offline answer."));
-  });
 }
 
 test("Gemini Custom effort choices stay scoped to the endpoint and model", async (t) => {

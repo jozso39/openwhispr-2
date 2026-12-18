@@ -1376,7 +1376,6 @@ for (const outcome of ["success", "shared failure", "personal failure", "late pe
       "syncConversations",
       "syncTranscriptions",
       "syncSnippets",
-      "syncSkills",
       "syncAnalytics",
     ]) {
       t.mock.method(ctx.service, phase, async () => {

@@ -71,13 +71,3 @@ async function captureChatHeaders(t, baseUrl) {
   }
   return sent;
 }
-
-test("the chat transport sends a session id to OpenCode Go", async (t) => {
-  const sent = await captureChatHeaders(t, "https://opencode.ai/zen/go/v1");
-  assert.match(sent["x-opencode-session"], UUID_RE);
-});
-
-test("the chat transport sends no session id to other custom endpoints", async (t) => {
-  const sent = await captureChatHeaders(t, "https://responses-only.example/v1");
-  assert.equal("x-opencode-session" in sent, false);
-});

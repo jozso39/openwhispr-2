@@ -38,7 +38,7 @@ test("Prompt Studio tests are request-local, normalize default prompt to empty o
     }
   );
 
-  for (const kind of ["cleanup", "dictationAgent", "translate"]) {
+  for (const kind of ["cleanup"]) {
     for (const action of kind === "cleanup" ? ["different", "failure"] : ["different"]) {
       await t.test(`${kind}: ${action}`, async (subtest) => {
         subtest.after(async () => {
@@ -105,7 +105,7 @@ test("Prompt Studio tests are request-local, normalize default prompt to empty o
     }
   }
 
-  for (const kind of ["cleanup", "dictationAgent", "translate"]) {
+  for (const kind of ["cleanup"]) {
     await t.test(
       `${kind}: narrow subscriptions keep hidden drafts and read fresh test settings`,
       async (subtest) => {

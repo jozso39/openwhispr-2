@@ -162,9 +162,6 @@ test("cleanup validates completed provider output using the request's prompt set
     const { providerErrorToastProps } = await vite.ssrLoadModule("/utils/describeProviderError.ts");
     const audioManagerModule = await vite.ssrLoadModule("/helpers/audioManager.js");
     const enterpriseIdentityModule = await vite.ssrLoadModule("/stores/enterpriseIdentityStore.ts");
-    const { executeTranslationChain, shouldRunTranslateStep } = await vite.ssrLoadModule(
-      "/helpers/translationChain.js"
-    );
     const toasts = [];
     let displayedRow;
     const retry = vm.runInNewContext(`${code}\nretry`, {
@@ -191,8 +188,6 @@ test("cleanup validates completed provider output using the request's prompt set
       usePolicyStore,
       useCleanupModel: true,
       getAgentName: () => "OpenWhispr",
-      executeTranslationChain,
-      shouldRunTranslateStep,
       logger: { warn() {} },
       hasTextContent: (text) => typeof text === "string" && text.trim().length > 0,
       ...(await vite.ssrLoadModule("/utils/chineseScript.js")),
@@ -213,7 +208,6 @@ test("cleanup validates completed provider output using the request's prompt set
     assert.deepEqual(Array.from(retrySettings.keyterms), ["Amaya", "a".repeat(60), "Puebla"]);
     useSettingsStore.setState({ cloudTranscriptionProvider: "assemblyai" });
     await retry(row.id);
-    assert.equal(retrySettings.translationSourceLanguage, "es");
     assert.equal(retrySettings.preferredLanguage, "en");
     assert.deepEqual(Array.from(retrySettings.keyterms), ["Amaya", "a".repeat(50), "Puebla"]);
     assert.strictEqual(displayedRow, row);

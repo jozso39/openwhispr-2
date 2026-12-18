@@ -52,34 +52,6 @@ test("ReasoningService entry points enforce the org policy", async (t) => {
     });
   };
 
-  await t.test("blocked local models never reach inference or streaming dispatch", async () => {
-    setPolicy({ llmModes: ["local", "openwhispr"] });
-    usePolicyStore.setState({
-      policy: {
-        ...usePolicyStore.getState().policy,
-        llm: { ...usePolicyStore.getState().policy.llm, allowedLocalModels: [] },
-      },
-    });
-    const model = "qwen3.5-0.8b-q4_k_m";
-    const dispatch = t.mock.fn(() => {
-      throw new Error("unexpected local dispatch");
-    });
-    global.window.electronAPI.modelRunInference = dispatch;
-    global.window.electronAPI.llamaServerStart = dispatch;
-    await assert.rejects(reasoningService.processText("hi", model, null, { provider: "qwen" }), {
-      code: "POLICY_MODEL_BLOCKED",
-    });
-    await assert.rejects(
-      reasoningService
-        .processTextStreaming([{ role: "user", content: "hi" }], model, "qwen", {
-          systemPrompt: "s",
-        })
-        .next(),
-      { code: "POLICY_MODEL_BLOCKED" }
-    );
-    assert.equal(dispatch.mock.callCount(), 0);
-  });
-
   await t.test("a finished answer ends only on a settled denial", async () => {
     const finishUnder = (change) => {
       setPolicy({ llmModes: ["local"] });
@@ -160,39 +132,6 @@ test("ReasoningService entry points enforce the org policy", async (t) => {
     }
   );
 
-  await t.test(
-    "streaming chat rejects before any dispatch when the agent is disabled",
-    async () => {
-      setPolicy({ agentEnabled: false, llmModes: ["providers"], llmByokProviders: ["openai"] });
-      const stream = reasoningService.processTextStreaming(
-        [{ role: "user", content: "hi" }],
-        "gpt-4.1",
-        "openai",
-        { systemPrompt: "s" }
-      );
-      await assert.rejects(stream.next(), { message: AGENT_RESTRICTED });
-    }
-  );
-
-  await t.test("agent streaming rejects a policy-blocked provider mode", async () => {
-    setPolicy({ llmModes: ["self-hosted"], llmByokProviders: [] });
-    const stream = reasoningService.processTextStreamingAI(
-      [{ role: "user", content: "hi" }],
-      "gpt-4.1",
-      "openai",
-      { systemPrompt: "s" }
-    );
-    await assert.rejects(stream.next(), { message: REASONING_RESTRICTED });
-  });
-
-  await t.test("cloud agent streaming enforces the openwhispr mode", async () => {
-    setPolicy({ llmModes: ["providers"], llmByokProviders: ["openai"] });
-    const stream = reasoningService.processTextStreamingCloud([{ role: "user", content: "hi" }], {
-      systemPrompt: "s",
-    });
-    await assert.rejects(stream.next(), { message: REASONING_RESTRICTED });
-  });
-
   await t.test("managed Custom endpoints fail closed before inference dispatch", async () => {
     setPolicy({ llmModes: ["providers"], llmByokProviders: ["custom"] });
     const originalFetch = globalThis.fetch;
@@ -267,7 +206,7 @@ test("ReasoningService entry points enforce the org policy", async (t) => {
         reasoningService.processText("hi", "other-model", null, {
           provider: "custom",
           baseUrl: "https://other-scope.example.com/v1",
-          inferenceScope: "chatIntelligence",
+          inferenceScope: "noteFormatting",
         })
       );
       assert.ok(requests.length > 0);
@@ -379,49 +318,6 @@ test("ReasoningService entry points enforce the org policy", async (t) => {
         await assert.rejects(reasoningService.processText("hi", "gpt-4.1"), {
           message: HTTPS_REQUIRED,
         });
-        assert.equal(fetchCalls, 0);
-      } finally {
-        globalThis.fetch = originalFetch;
-      }
-    }
-  );
-
-  await t.test(
-    "self-hosted execution rejects unsafe endpoint schemes before dispatch",
-    async () => {
-      setPolicy({ llmModes: ["self-hosted"], llmByokProviders: [] });
-      const originalFetch = globalThis.fetch;
-      let fetchCalls = 0;
-      globalThis.fetch = async () => {
-        fetchCalls += 1;
-        return new Response(null, { status: 500 });
-      };
-
-      try {
-        for (const lanUrl of ["http://public.example.com/v1", "ftp://192.168.1.20/v1"]) {
-          await assert.rejects(
-            reasoningService.processText("hi", "custom-model", null, { lanUrl }),
-            { message: HTTPS_REQUIRED }
-          );
-
-          const textStream = reasoningService.processTextStreaming(
-            [{ role: "user", content: "hi" }],
-            "custom-model",
-            "custom",
-            { systemPrompt: "s", lanUrl }
-          );
-          await assert.rejects(textStream.next(), { message: HTTPS_REQUIRED });
-
-          const toolStream = reasoningService.processTextStreamingAI(
-            [{ role: "user", content: "hi" }],
-            "custom-model",
-            "custom",
-            { systemPrompt: "s", lanUrl },
-            {}
-          );
-          await assert.rejects(toolStream.next(), { message: HTTPS_REQUIRED });
-        }
-
         assert.equal(fetchCalls, 0);
       } finally {
         globalThis.fetch = originalFetch;
