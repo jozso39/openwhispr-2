@@ -22925,18 +22925,22 @@ class IPCHandlers {
     }
   }
 
+  _meetingRetranscribeDir(...parts) {
+    return path.join(app.getPath("userData"), "meeting-retranscribe", ...parts);
+  }
+
   _meetingRetranscriber() {
     if (this._retranscriber) return this._retranscriber;
     const { MeetingRetranscriber } = require("./meetingRetranscribe");
     const { convertToWav } = require("./ffmpegUtils");
     const { diarizeWithVoices } = require("./diarizeWithVoices");
     const speakerEmbeddings = require("./speakerEmbeddings");
-    const dir = path.join(app.getPath("userData"), "meeting-retranscribe");
+    const dir = this._meetingRetranscribeDir();
     // A saved meeting is 48 kbps Opus: about 6 KB a second.
     const OGG_BYTES_PER_SECOND = 6000;
     this._retranscriber = new MeetingRetranscriber({
       stateFile: path.join(dir, "jobs.json"),
-      backupDir: path.join(dir, "live-transcripts"),
+      backupDir: this._meetingRetranscribeDir("live-transcripts"),
       tempDir: getSafeTempDir(),
       listNoteAudio: (noteId) =>
         this.audioStorageManager.listNoteAudio(noteId).map((recording) => ({
@@ -22959,7 +22963,8 @@ class IPCHandlers {
       transcribe: (wav, options) => this.transcribeLocalAudio(wav, options),
       detectLanguage: loadSpokenLanguageDetector(),
       readNote: (noteId) => this.databaseManager.getNote(noteId),
-      writeTranscript: async (noteId, transcript) => this._writeRetranscribedNote(noteId, transcript),
+      writeTranscript: async (noteId, transcript) =>
+        this._writeRetranscribedNote(noteId, transcript),
       getNoteVoices: (noteId) =>
         this.databaseManager
           .getNoteSpeakerEmbeddings(noteId)
@@ -23044,6 +23049,14 @@ class IPCHandlers {
     }
   }
 
+  // The live transcript kept for "Restore live transcript" goes with its note.
+  _deleteLiveTranscriptBackup(noteId) {
+    const { liveBackupFile } = require("./meetingRetranscribe");
+    fs.rmSync(liveBackupFile(this._meetingRetranscribeDir("live-transcripts"), noteId), {
+      force: true,
+    });
+  }
+
   _deleteNoteAudio(noteId) {
     const { deleted } = this.audioStorageManager.deleteNoteAudio(noteId, {
       exceptPaths: this._meetingAudioInUse(),
@@ -23057,6 +23070,7 @@ class IPCHandlers {
     if (result?.success) {
       this._diarizationClusterDurationsByNote?.delete(id);
       this._meetingRetranscriberIfStarted()?.cancel(id);
+      this._deleteLiveTranscriptBackup(id);
       this._deleteNoteAudio(id);
       setImmediate(() => broadcastToWindows("note-deleted", { id }));
       this.notifyVectorChanges();
