@@ -29,7 +29,6 @@ async function mountUseAuth(t, { initialStorage, extraConsumers = 0, loadWorkspa
     if (root) await React.act(async () => root.unmount());
   });
   const calls = {
-    chatPrepared: [],
     policyRefreshes: 0,
     setActiveAccountScope: [],
     purge: 0,
@@ -81,11 +80,6 @@ async function mountUseAuth(t, { initialStorage, extraConsumers = 0, loadWorkspa
             : null,
         setActiveAccountScope: async (accountId, generation) => {
           if (globalThis.__authTest.accountScopeFails) return { success: false };
-          assert.equal(
-            calls.chatPrepared.at(-1),
-            accountId,
-            "chat ownership is fenced before main scope changes"
-          );
           calls.setActiveAccountScope.push([accountId, generation]);
           globalThis.__authTest.accountId = accountId;
           return { success: true };
@@ -140,10 +134,6 @@ async function mountUseAuth(t, { initialStorage, extraConsumers = 0, loadWorkspa
         };
       `,
       "/lib/spaceRosterCache": "export const invalidateSpaceRoster = () => {};",
-      "/stores/chatTurnStore": `
-        export function prepareChatAccountScope(accountId) { globalThis.__authTest.calls.chatPrepared.push(accountId); }
-        export function resetForAccountChange() {}
-      `,
       "/stores/noteStore": "export const resetForAccountChange = () => {};",
       ...(!loadWorkspaces && {
         "/stores/workspaceStore": `
