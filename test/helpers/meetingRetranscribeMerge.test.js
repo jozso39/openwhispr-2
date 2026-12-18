@@ -479,3 +479,90 @@ test("a hand-assigned row with no end of its own is cut at the next row, not by 
     ]
   );
 });
+
+test("a locked row survives a re-run that heard nothing there, or split it between two turns", () => {
+  const T0 = 1_765_000_000_000;
+  const sessions = [{ startedAtMs: T0, durationMs: 60_000 }];
+  const live = () => [
+    {
+      id: "a",
+      text: "good morning everyone today we start",
+      source: "mic",
+      timestamp: 0,
+      endTimestamp: 6,
+      speaker: "speaker_0",
+      speakerName: "Zuzana",
+      speakerNameFromUser: true,
+    },
+    {
+      id: "b",
+      text: "locked words here",
+      source: "mic",
+      timestamp: 10,
+      endTimestamp: 12,
+      speaker: "speaker_1",
+      speakerName: "Laura",
+      speakerNameFromUser: true,
+      speakerLocked: true,
+      speakerStatus: "locked",
+      speakerLockSource: "user",
+    },
+    {
+      id: "c",
+      text: "and then we finish the meeting now ok",
+      source: "mic",
+      timestamp: 14,
+      endTimestamp: 20,
+      speaker: "speaker_0",
+    },
+  ];
+  const take = (turns) => ({ startedAtMs: T0, durationMs: 60_000, turns });
+  const around = [
+    {
+      channel: "mic",
+      cluster: "x",
+      start: 0,
+      end: 6,
+      text: "Good morning everyone today we start.",
+    },
+    {
+      channel: "mic",
+      cluster: "x",
+      start: 14,
+      end: 20,
+      text: "And then we finish the meeting now ok.",
+    },
+  ];
+
+  const silent = buildRetranscribedTranscript({ oldRows: live(), sessions, takes: [take(around)] });
+  assert.deepEqual(
+    silent.rows.map((row) => [row.text, row.speakerName ?? null, row.speakerLocked ?? false]),
+    [
+      ["Good morning everyone today we start.", "Zuzana", false],
+      ["locked words here", "Laura", true],
+      ["And then we finish the meeting now ok.", "Zuzana", false],
+    ]
+  );
+  const backup = addToLiveBackup(null, [take(around)], silent.replacedRows, silent.replacedTimes);
+  assert.deepEqual(
+    restoreLiveRows(silent.rows, backup, sessions).map((row) => row.id),
+    ["a", "b", "c"]
+  );
+
+  const split = buildRetranscribedTranscript({
+    oldRows: live(),
+    sessions,
+    takes: [
+      take([
+        around[0],
+        { channel: "mic", cluster: "y", start: 9, end: 10.9, text: "locked" },
+        { channel: "mic", cluster: "y", start: 11.1, end: 13, text: "words here" },
+        around[1],
+      ]),
+    ],
+  });
+  const locked = split.rows.filter((row) => row.speakerLocked);
+  assert.equal(locked.length, 1);
+  assert.equal(locked[0].speakerName, "Laura");
+  assert.equal(split.rows.length, 4);
+});

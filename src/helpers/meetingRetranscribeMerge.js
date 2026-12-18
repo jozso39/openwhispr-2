@@ -438,6 +438,7 @@ function buildRetranscribedTranscript({
     return id;
   };
   const freshVoices = [];
+  const appliedLocks = new Set();
   const speakerByCluster = new Map();
   const newRows = [];
 
@@ -485,15 +486,8 @@ function buildRetranscribedTranscript({
         .filter(({ cover }) => cover >= LOCK_COVER_SHARE)
         .sort((a, b) => b.cover - a.cover)[0];
       if (lock) {
-        Object.assign(row, {
-          speaker: lock.row.speaker,
-          ...(lock.row.speakerName ? { speakerName: lock.row.speakerName } : {}),
-          ...(lock.row.speakerNameFromUser ? { speakerNameFromUser: true } : {}),
-          speakerIsPlaceholder: false,
-          speakerStatus: "locked",
-          speakerLocked: true,
-          speakerLockSource: lock.row.speakerLockSource ?? "user",
-        });
+        applyLock(row, lock.row);
+        appliedLocks.add(lock.row);
       } else if (speaker && speaker !== SELF) {
         Object.assign(row, {
           speaker,
@@ -506,6 +500,22 @@ function buildRetranscribedTranscript({
     });
   }
 
+  // A lock no single turn took goes to the new row that overlaps it most. When
+  // the re-run heard nothing there, the locked live row stays as it was.
+  for (const { row: old, range } of lockedRows) {
+    if (appliedLocks.has(old)) continue;
+    const best = newRows
+      .filter((row) => row.source === old.source)
+      .map((row) => ({
+        row,
+        shared: overlapMs({ start: row.timestamp, end: row.endTimestamp }, range),
+      }))
+      .filter(({ shared }) => shared > 0)
+      .sort((a, b) => b.shared - a.shared)[0];
+    if (best) applyLock(best.row, old);
+    else kept.push(old);
+  }
+
   return {
     rows: orderOnTimeline(kept, newRows).map((row) => toStored(row, inSeconds)),
     replacedRows: replacedRows.map((row) => row[STORED]),
@@ -514,6 +524,19 @@ function buildRetranscribedTranscript({
     speakerByCluster,
     newSpeakerIds: newSpeakerIds.filter((id) => newRows.some((row) => row.speaker === id)),
   };
+}
+
+// A new row takes the speaker, name and lock of the row the user locked.
+function applyLock(row, locked) {
+  Object.assign(row, {
+    speaker: locked.speaker,
+    ...(locked.speakerName ? { speakerName: locked.speakerName } : {}),
+    ...(locked.speakerNameFromUser ? { speakerNameFromUser: true } : {}),
+    speakerIsPlaceholder: false,
+    speakerStatus: "locked",
+    speakerLocked: true,
+    speakerLockSource: locked.speakerLockSource ?? "user",
+  });
 }
 
 function mostCommon(values) {
