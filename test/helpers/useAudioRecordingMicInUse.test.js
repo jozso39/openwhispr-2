@@ -14,8 +14,6 @@ const {
 const FAKE_AUDIO_MANAGER_SOURCE = `
 export default class FakeAudioManager {
   constructor() {
-    this.voiceAgentRequested = false;
-    this.translationRequested = false;
     this.sttConfig = {};
     globalThis.__micInUseManager = this;
   }

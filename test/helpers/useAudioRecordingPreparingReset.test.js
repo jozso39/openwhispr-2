@@ -30,18 +30,12 @@ function arbitration() {
     return loaded.exports;
   };
   const WindowManager = load("windowManager");
-  const { AgentWindowManager } = load("agentWindowManager");
   const main = Object.assign(Object.create(WindowManager.prototype), {
     _dictationLifecycleState: "idle",
     _dictationAttempt: null,
     _isDictatingToggle: false,
   });
-  const agent = new AgentWindowManager(main);
-  const frame = {};
-  agent.window = { isDestroyed: () => false, webContents: { mainFrame: frame } };
-  main.agentWindow = agent;
-  const sender = { sender: agent.window.webContents, senderFrame: frame };
-  return { main, agent, sender };
+  return { main };
 }
 
 const FAKE_AUDIO_MANAGER_SOURCE = `
@@ -60,9 +54,8 @@ export default class FakeAudioManager {
   getState() { return { ...this.state, isPreparing: this.preparedMicCapture.active }; }
   emit() { this.callbacks?.onStateChange(this.getState()); }
   setCallbacks(callbacks) { this.callbacks = callbacks; }
-  setVoiceAgentRequested(value) { this.voiceAgentRequested = value; }
+  resetRecordingState() {}
   beginSelectionCapture() {}
-  setTranslationRequested(value) { this.translationRequested = value; }
   shouldUseStreaming() { return false; }
   isSttConfigStale() { return false; }
   getRecordingAudioLevel() { return 0; }
@@ -98,13 +91,13 @@ const deferred = () => {
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 // Mounts useAudioRecording over the fake AudioManager and returns its API, the
-// lifecycle reports made after mount, and the agent-recording listener.
+// lifecycle reports made after mount, and the event listeners.
 async function mountRecording(t, fixture = {}) {
   fixture.starts = 0;
   fixture.startResult ??= false;
   globalThis.__ownershipFixture = fixture;
   t.after(() => delete globalThis.__ownershipFixture);
-  const { main, agent, sender } = arbitration();
+  const { main } = arbitration();
   // t.after hooks run in registration order, so this unmount must be
   // registered before installBrowserGlobals/installHookDom's own cleanup —
   // otherwise window/document are already torn down when unmount runs.
@@ -127,24 +120,18 @@ async function mountRecording(t, fixture = {}) {
         // without "?.", so it must exist even though these tests drive
         // startRecording() directly rather than through any of these events.
         onToggleDictation: listen("ToggleDictation"),
-        onToggleVoiceAgent: listen("ToggleVoiceAgent"),
-        onToggleTranslation: listen("ToggleTranslation"),
         onStartDictation: listen("StartDictation"),
         onPrepareDictation: listen("PrepareDictation"),
         onCancelDictationPreparation: listen("CancelDictationPreparation"),
         onStopDictation: listen("StopDictation"),
         onActiveAccountScopeChanged: listen("ActiveAccountScopeChanged"),
-        onAgentRecordingChanged: (callback) => {
-          listeners.agentRecording = callback;
-          return () => {};
-        },
         dictationLifecycleStateChanged:
           fixture.admission ??
-          (async (state, attempt, voiceAgentRequested) => {
+          (async (state, attempt) => {
             reported.push(state);
             // 9425 used a one-way send. Transporting its real state mutation must
             // not fail the base probe merely because that method returned void.
-            const result = main.setDictationLifecycleState(state, attempt, voiceAgentRequested);
+            const result = main.setDictationLifecycleState(state, attempt);
             return result === undefined ? true : result;
           }),
       },
@@ -182,7 +169,7 @@ async function mountRecording(t, fixture = {}) {
   main.mainWindow = {
     isDestroyed: () => false,
     webContents: {
-      send: (_channel, value) => listeners.agentRecording?.(value),
+      send: () => {},
     },
   };
   return {
@@ -193,47 +180,14 @@ async function mountRecording(t, fixture = {}) {
     listeners,
     fixture,
     main,
-    agent,
-    admitAgent: (id = "agent-1") => agent.setVoiceState(sender, "recording", id),
-    releaseAgent: (id = "agent-1") => agent.setVoiceState(sender, "idle", id),
+    // Whether another recorder could take the microphone now.
+    micFree: () => !main.isDictationActive(),
     unmount: async () => {
       await React.act(async () => root.unmount());
       root = null;
     },
   };
 }
-
-test("only dictation and translation warm cleanup across successive assistant and plain takes", async (t) => {
-  const h = await mountRecording(t, { startResult: true });
-  const { createLocalCleanupPrewarm } = require(
-    path.join(sourceRoot, "src/helpers/localCleanupPrewarm")
-  );
-  const starts = [];
-  const prewarm = createLocalCleanupPrewarm({
-    prewarmServer: async (id, signal) => starts.push({ id, signal }),
-  });
-  h.main.onDictationStateChanged = prewarm.setLifecycleState;
-  prewarm.setModel("cleanup");
-
-  for (const [start, expectedStarts] of [
-    [() => h.listeners.ToggleVoiceAgent(), 0],
-    [() => h.api().startRecording({ translationRequested: true }), 1],
-    [() => h.api().startRecording({ voiceAgentRequested: true }), 1],
-    [() => h.listeners.ToggleDictation(), 2],
-  ]) {
-    await React.act(async () => {
-      await start();
-      await flush();
-    });
-    assert.equal(h.main._dictationLifecycleState, "recording");
-    assert.equal(starts.length, expectedStarts);
-    await React.act(async () => {
-      await h.api().cancelRecording();
-    });
-    assert.equal(h.main._dictationLifecycleState, "idle");
-    assert.ok(starts.every(({ signal }) => signal.aborted));
-  }
-});
 
 test("a failed dictation start reports the lifecycle back to idle instead of sticking on preparing", async (t) => {
   const { api, reported } = await mountRecording(t);
@@ -245,55 +199,6 @@ test("a failed dictation start reports the lifecycle back to idle instead of sti
 
   assert.equal(started, false);
   assert.deepEqual(reported, ["preparing", "idle"]);
-});
-
-// A pill click or the pill menu starts dictation without main's hotkey guard;
-// while the agent window records, both would hold the microphone.
-test("no dictation starts while the agent window records", async (t) => {
-  const { api, reported, listeners } = await mountRecording(t);
-
-  listeners.agentRecording(true);
-  let started;
-  await React.act(async () => {
-    started = await api().startRecording();
-  });
-  assert.equal(started, false);
-  assert.deepEqual(reported, [], "nothing prepares");
-
-  listeners.agentRecording(false);
-  await React.act(async () => {
-    await api().startRecording();
-  });
-  assert.deepEqual(reported, ["preparing", "idle"]);
-});
-
-test("main admits only one microphone owner in either start order", () => {
-  for (const first of ["dictation", "agent"]) {
-    const { main, agent, sender } = arbitration();
-    if (first === "dictation") {
-      main.setDictationLifecycleState("preparing", "d1");
-      agent.setVoiceState(sender, "recording", "a1");
-    } else {
-      agent.setVoiceState(sender, "recording", "a1");
-      main.setDictationLifecycleState("preparing", "d1");
-    }
-    assert.equal(main.isDictationActive() && agent.isRecording(), false, first);
-  }
-});
-
-test("stale lifecycle releases cannot revoke a newer owner", () => {
-  const { main, agent, sender } = arbitration();
-  main.setDictationLifecycleState("preparing", "d1");
-  main.setDictationLifecycleState("idle", "d1");
-  main.setDictationLifecycleState("preparing", "d2");
-  main.setDictationLifecycleState("idle", "d1");
-  assert.equal(main.isDictationActive(), true);
-  main.setDictationLifecycleState("idle", "d2");
-  agent.setVoiceState(sender, "recording", "a1");
-  agent.setVoiceState(sender, "idle", "a1");
-  agent.setVoiceState(sender, "recording", "a2");
-  agent.setVoiceState(sender, "idle", "a1");
-  assert.equal(agent.isRecording(), true);
 });
 
 test("managed route changes stop an active recording and invalidate a pending microphone admission", async (t) => {
@@ -427,7 +332,7 @@ test("a held dictation target reserves ownership before real AudioManager captur
   await React.act(async () => {
     starting = h.api().startRecording();
   });
-  const admittedAgent = h.admitAgent();
+  const micFreeDuringStart = h.micFree();
   await React.act(async () => {
     target.resolve();
     await starting;
@@ -435,7 +340,7 @@ test("a held dictation target reserves ownership before real AudioManager captur
   assert.equal(captures, 1);
   assert.equal(recorders, 1);
   assert.equal(real.isRecording, true);
-  assert.equal(admittedAgent && real.isRecording, false, "two recording pipelines must not run");
+  assert.equal(micFreeDuringStart, false, "a held target already owns the microphone");
   await h.unmount();
   assert.equal(stopped, 1, "unmount stops tracks before the deferred recorder event");
   assert.equal(h.main.isDictationActive(), false);
@@ -470,7 +375,7 @@ for (const phase of ["admission", "target", "microphone"]) {
     await React.act(async () => {
       await h.api().cancelRecording();
     });
-    if (phase === "microphone") assert.equal(h.admitAgent(), false, "opening still owns the mic");
+    if (phase === "microphone") assert.equal(h.micFree(), false, "opening still owns the mic");
     await React.act(async () => {
       gate.resolve();
       if (phase === "microphone") {
@@ -478,7 +383,7 @@ for (const phase of ["admission", "target", "microphone"]) {
         // The device opened after Esc. Releasing Fn now reads the manager's snapshot
         // while its stale start is still finishing microphone recovery.
         h.listeners.CancelDictationPreparation();
-        assert.equal(h.admitAgent(), false);
+        assert.equal(h.micFree(), false);
         recovery.resolve();
       }
       await starting;
@@ -486,7 +391,7 @@ for (const phase of ["admission", "target", "microphone"]) {
     assert.equal(h.fixture.manager.getState().isRecording ?? false, false);
     assert.equal(h.main.isDictationActive(), false);
     assert.ok(!acceptedStates.includes("recording"), "a discarded start never confirms recording");
-    assert.equal(h.admitAgent(), true);
+    assert.equal(h.micFree(), true);
   });
 }
 
@@ -519,7 +424,7 @@ test("an abandoned prewarm keeps ownership until its held microphone is disposed
   await React.act(async () => {
     h.listeners.CancelDictationPreparation();
   });
-  assert.equal(h.admitAgent(), false);
+  assert.equal(h.micFree(), false);
   await React.act(async () => {
     media.resolve({
       stream: {
@@ -536,7 +441,7 @@ test("an abandoned prewarm keeps ownership until its held microphone is disposed
   });
   assert.equal(stopped, 1);
   assert.equal(h.main.isDictationActive(), false);
-  assert.equal(h.admitAgent(), true);
+  assert.equal(h.micFree(), true);
 });
 
 test("prewarm transfers one admitted capture to PTT and an unused capture expires", async (t) => {
@@ -586,17 +491,6 @@ test("PTT release during microphone opening stops the take and frees ownership",
     await starting;
   });
   assert.equal(h.fixture.manager.getState().isRecording, false);
-  assert.equal(h.main.isDictationActive(), false);
-});
-
-test("Agent ownership refuses dictation even before its broadcast is received", async (t) => {
-  const h = await mountRecording(t, { startResult: true });
-  h.listeners.agentRecording = () => {};
-  assert.equal(h.admitAgent(), true);
-  await React.act(async () => {
-    await h.api().startRecording();
-  });
-  assert.equal(h.fixture.starts, 0);
   assert.equal(h.main.isDictationActive(), false);
 });
 

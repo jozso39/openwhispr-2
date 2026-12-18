@@ -65,13 +65,12 @@ async function mount(t) {
       "/utils/logger": "export default { debug() {}, info() {}, warn() {}, error() {} };",
       "/utils/visualFrame": "export async function waitForVisualFrames() {}",
       "/helpers/audioManager": `export default class FakeAudioManager {
-      constructor() { this.voiceAgentRequested=false; this.sttConfig={success:true}; this.streamingFinalText="raw words"; this.starts=0; this.saves=0; globalThis.__pasteRecoveryManager=this; }
+      constructor() { this.sttConfig={success:true}; this.streamingFinalText="raw words"; this.starts=0; this.saves=0; globalThis.__pasteRecoveryManager=this; }
       setCallbacks(callbacks) { this.callbacks=callbacks; }
       getState() { return { isRecording:false, isProcessing:false }; }
       shouldUseStreaming() { return false; }
       isSttConfigStale() { return false; }
-      setVoiceAgentRequested(value) { this.voiceAgentRequested=value; }
-      setTranslationRequested() {}
+      resetRecordingState() {}
       async startRecording() { this.starts+=1; return true; }
       async safePaste(text) { this.callbacks.onError({title:"Paste Error",code:"ACCESSIBILITY_PERMISSION_REQUIRED",clipboardCopied:true,transcript:text}); return { pasted:false }; }
       async saveTranscription() { this.saves+=1; return true; }

@@ -26,9 +26,7 @@ export default class FakeAudioManager {
   setCallbacks(callbacks) {
     this.callbacks = callbacks;
   }
-  setVoiceAgentRequested() {}
-  setAssistantSelectionContext() {}
-  setTranslationRequested() {}
+  resetRecordingState() {}
   shouldUseStreaming() {
     return false;
   }

@@ -12,8 +12,6 @@ const FAKE_AUDIO_MANAGER_SOURCE = `
 export default class FakeAudioManager {
   constructor() {
     this.state = {};
-    this.voiceAgentRequested = false;
-    this.translationRequested = false;
     this.sttConfig = {};
     globalThis.__forceStopAudioManager = this;
   }
@@ -23,8 +21,7 @@ export default class FakeAudioManager {
   setCallbacks(callbacks) {
     this.callbacks = callbacks;
   }
-  setVoiceAgentRequested() {}
-  setTranslationRequested() {}
+  resetRecordingState() {}
   startRecording() {
     globalThis.__forceStopStarts += 1;
     this.state.isRecording = true;
@@ -331,35 +328,6 @@ test("a clipboard-only fallback without a reason raises no error", async (t) => 
 // A selection edit is blocked by held keys at two points (revalidation and
 // the paste itself); both arrive as `modifiers_held`, which must not read as a
 // permissions problem, and the edit must be kept like any held-back paste.
-test("a selection edit held back for still-held modifiers keeps the edit and says why", async (t) => {
-  const harness = await mountHarness(t, {
-    replaceOutcome: { success: false, code: "modifiers_held" },
-  });
-
-  await harness.complete({ selectionEdit: { sessionId: "selection-1" } });
-
-  assert.equal(harness.replacements.length, 1);
-  assert.deepEqual(harness.pastes, [], "the edit is not pasted blindly");
-  assert.deepEqual(harness.clipboardWrites, ["held too long"]);
-  const [toast] = errorToasts(harness);
-  assert.equal(toast.title, "hooks.audioRecording.selectionEditing.notAppliedTitle");
-  assert.equal(toast.description, "hooks.audioRecording.selectionEditing.modifiersHeld");
-});
-
-test("a held-back selection edit whose clipboard write fails is not described as a success", async (t) => {
-  const harness = await mountHarness(t, {
-    writeClipboard: () => ({ success: false }),
-    replaceOutcome: { success: false, code: "modifiers_held" },
-  });
-
-  await harness.complete({ selectionEdit: { sessionId: "selection-1" } });
-
-  const [toast] = errorToasts(harness);
-  assert.equal(
-    toast.description,
-    "hooks.audioRecording.selectionEditing.modifiersHeldClipboardFailed"
-  );
-});
 
 // The transcript is already on the clipboard; what the user wants back is the
 // paste, not another recording.

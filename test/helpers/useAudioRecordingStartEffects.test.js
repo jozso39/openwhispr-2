@@ -13,8 +13,6 @@ const {
 const FAKE_AUDIO_MANAGER_SOURCE = `
 export default class FakeAudioManager {
   constructor() {
-    this.voiceAgentRequested = false;
-    this.translationRequested = false;
     this.sttConfig = { success: true };
     this.callbacks = {};
     this.state = {};
@@ -25,13 +23,7 @@ export default class FakeAudioManager {
   setCallbacks(callbacks) {
     this.callbacks = callbacks;
   }
-  setVoiceAgentRequested(value) {
-    this.voiceAgentRequested = value;
-  }
-  setAssistantSelectionContext() {}
-  setTranslationRequested(value) {
-    this.translationRequested = value;
-  }
+  resetRecordingState() {}
   shouldUseStreaming() {
     return globalThis.__startRoute.streaming;
   }

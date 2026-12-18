@@ -13,15 +13,11 @@ export default class FakeAudioManager {
   constructor() {
     this.state = { isRecording: false, isProcessing: false, isStreaming: false };
     this.sttConfig = {};
-    this.voiceAgentRequested = false;
-    this.translationRequested = false;
     globalThis.__mediaSessionAudioManager = this;
   }
   getState() { return this.state; }
   setCallbacks(callbacks) { this.callbacks = callbacks; }
-  setVoiceAgentRequested(value) { this.voiceAgentRequested = value; }
-  setAssistantSelectionContext() {}
-  setTranslationRequested(value) { this.translationRequested = value; }
+  resetRecordingState() {}
   setSttConfig(config) { this.sttConfig = config; }
   isSttConfigStale() { return false; }
   cacheMicrophoneDeviceId() {}

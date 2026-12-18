@@ -119,159 +119,12 @@ const voiceCommandResult = {
   assistantConversation: { transcript: "what's on my calendar" },
 };
 
-for (const [surface, onboarded] of [
-  ["agent window", true],
-  ["onboarding demo", false],
-]) {
-  test(`a voice command spoken before an account switch never reaches the next account's ${surface}`, async (t) => {
-    const { manager, commands, checkedTimes } = await renderHook(t, true, { onboarded });
-
-    await React.act(async () => {
-      await manager.callbacks.onTranscriptionComplete({ ...voiceCommandResult });
-    });
-
-    assert.deepEqual(checkedTimes, [voiceCommandResult.analyticsOccurredAt]);
-    assert.deepEqual(commands, []);
-  });
-
-  test(`a voice command dropped from the ${surface} says so in the dictation pill`, async (t) => {
-    const { manager, toasts } = await renderHook(t, true, { onboarded });
-    // What a streamed command leaves behind, which other pills offer as the transcript.
-    manager.streamingFinalText = voiceCommandResult.text;
-
-    await React.act(async () => {
-      await manager.callbacks.onTranscriptionComplete({ ...voiceCommandResult });
-    });
-
-    const copy = en.hooks.audioRecording.commandAccountChanged;
-    assert.equal(toasts.length, 1);
-    assert.equal(toasts[0].presentation, "dictation-error");
-    assert.equal(toasts[0].title, copy.title);
-    assert.equal(toasts[0].description, copy.description, "it points to that account's history");
-    assert.deepEqual(
-      toasts[0].actions.map((action) => action.label),
-      [en.common.retry],
-      "the departed account's transcript isn't offered to the one signed in now"
-    );
-  });
-
-  test(`a voice command reaching the ${surface} shows no account notice`, async (t) => {
-    const { manager, toasts } = await renderHook(t, false, { onboarded });
-
-    await React.act(async () => {
-      await manager.callbacks.onTranscriptionComplete({ ...voiceCommandResult });
-    });
-
-    assert.deepEqual(toasts, []);
-  });
-
-  test(`a voice command reaches the ${surface} when the account is unchanged`, async (t) => {
-    const { manager, commands } = await renderHook(t, false, { onboarded });
-
-    await React.act(async () => {
-      await manager.callbacks.onTranscriptionComplete({ ...voiceCommandResult });
-    });
-
-    assert.equal(commands.length, 1);
-    assert.equal(commands[0].text, "what's on my calendar");
-  });
-}
-
 const managedIdentity = {
   accountId: "member",
   workspaceId: "workspace-a",
   authGeneration: 1,
   managedScopes: ["dictationAgent"],
 };
-const personalIdentity = { accountId: "member", workspaceId: "workspace-a", authGeneration: 1 };
-
-test("a managed command carries the time, route and workspace it was spoken under", async (t) => {
-  const { manager, commands, useEnterpriseIdentityStore, captureInferenceOwner } = await renderHook(
-    t,
-    false
-  );
-  useEnterpriseIdentityStore.setState(managedIdentity);
-
-  await React.act(async () => {
-    await manager.callbacks.onTranscriptionComplete(
-      { ...voiceCommandResult },
-      captureInferenceOwner(["dictationCleanup", "dictationAgent", "dictationTranslation"])
-    );
-  });
-
-  assert.equal(commands[0].spokenAt, voiceCommandResult.analyticsOccurredAt);
-  assert.equal(commands[0].inferenceRoute, "managed:member:workspace-a");
-  assert.equal(commands[0].workspaceId, "workspace-a");
-});
-
-test("a personal command carries its route and originating workspace", async (t) => {
-  const { manager, commands, useEnterpriseIdentityStore, captureInferenceOwner } = await renderHook(
-    t,
-    false
-  );
-  useEnterpriseIdentityStore.setState(personalIdentity);
-
-  await React.act(async () => {
-    await manager.callbacks.onTranscriptionComplete(
-      { ...voiceCommandResult },
-      captureInferenceOwner(["dictationCleanup", "dictationAgent", "dictationTranslation"])
-    );
-  });
-
-  assert.equal(commands[0].inferenceRoute, "personal");
-  assert.equal(commands[0].workspaceId, "workspace-a");
-});
-
-for (const [route, identity, kept] of [
-  ["managed", managedIdentity, false],
-  ["personal", personalIdentity, true],
-]) {
-  test(`a workspace switch during the account check ${kept ? "keeps" : "drops"} a ${route} spoken command`, async (t) => {
-    let switchWorkspace;
-    const { manager, commands, toasts, useEnterpriseIdentityStore, captureInferenceOwner } =
-      await renderHook(t, () => {
-        switchWorkspace();
-        return false;
-      });
-    useEnterpriseIdentityStore.setState(identity);
-    switchWorkspace = () => useEnterpriseIdentityStore.setState({ workspaceId: "workspace-b" });
-    await React.act(async () => {
-      await manager.callbacks.onTranscriptionComplete(
-        { ...voiceCommandResult },
-        captureInferenceOwner(["dictationCleanup", "dictationAgent", "dictationTranslation"])
-      );
-    });
-    assert.equal(commands.length, kept ? 1 : 0);
-    assert.deepEqual(
-      toasts.map((toast) => toast.title),
-      kept ? [] : [en.hooks.audioRecording.workspaceChanged.title]
-    );
-  });
-}
-
-test("a command main refuses says so instead of vanishing", async (t) => {
-  const { manager, commands, toasts } = await renderHook(t, false, { delivered: false });
-
-  await React.act(async () => {
-    await manager.callbacks.onTranscriptionComplete({ ...voiceCommandResult });
-  });
-
-  const copy = en.hooks.audioRecording.commandWorkspaceChanged;
-  assert.equal(commands.length, 1);
-  assert.equal(toasts.length, 1);
-  assert.equal(toasts[0].title, copy.title);
-  assert.equal(toasts[0].description, copy.description);
-});
-
-test("a dropped onboarding command ends the demo's processing state", async (t) => {
-  const { manager, demoEvents } = await renderHook(t, true, { onboarded: false });
-
-  await React.act(async () => {
-    await manager.callbacks.onTranscriptionComplete({ ...voiceCommandResult });
-  });
-
-  assert.equal(demoEvents.at(-1).status, "error");
-});
 
 for (const [label, accountChanged, expected] of [
   ["the next account's snippets never expand into", true, "send my addr"],
@@ -303,20 +156,6 @@ for (const [label, accountChanged, expected] of [
   });
 }
 
-test("with local history off, the dropped command's notice doesn't promise a saved transcript", async (t) => {
-  const { manager, toasts } = await renderHook(t, true, { keepHistory: false });
-
-  await React.act(async () => {
-    await manager.callbacks.onTranscriptionComplete({ ...voiceCommandResult });
-  });
-
-  assert.equal(toasts.length, 1);
-  assert.equal(
-    toasts[0].description,
-    en.hooks.audioRecording.commandAccountChanged.descriptionNotSaved
-  );
-});
-
 for (const keepHistory of [true, false]) {
   test(`a dictation whose managed route was left is ${keepHistory ? "kept in history" : "not saved"}, never pasted`, async (t) => {
     const { manager, commands, toasts, useEnterpriseIdentityStore, captureInferenceOwner } =
@@ -325,11 +164,7 @@ for (const keepHistory of [true, false]) {
       ...managedIdentity,
       managedScopes: ["dictationCleanup"],
     });
-    const sameOwner = captureInferenceOwner([
-      "dictationCleanup",
-      "dictationAgent",
-      "dictationTranslation",
-    ]);
+    const sameOwner = captureInferenceOwner(["dictationCleanup"]);
     useEnterpriseIdentityStore.setState({ workspaceId: "workspace-b", managedScopes: [] });
     await React.act(async () => {
       await manager.callbacks.onTranscriptionComplete(

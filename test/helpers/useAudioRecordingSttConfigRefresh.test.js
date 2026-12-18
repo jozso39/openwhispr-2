@@ -14,8 +14,6 @@ const {
 const FAKE_AUDIO_MANAGER_SOURCE = `
 export default class FakeAudioManager {
   constructor() {
-    this.voiceAgentRequested = false;
-    this.translationRequested = false;
     this.sttConfig = null;
     globalThis.__sttRefreshManager = this;
   }
@@ -25,8 +23,7 @@ export default class FakeAudioManager {
   setSttConfig(config) { this.sttConfig = config; }
   shouldUseStreaming() { return false; }
   prepareMicCapture() {}
-  setVoiceAgentRequested() {}
-  setTranslationRequested() {}
+  resetRecordingState() {}
   async startRecording() { globalThis.__sttRefreshStarts.push(globalThis.__sttRefreshFetches); return true; }
   cleanup() {}
 }
@@ -127,8 +124,6 @@ test("a recording start refreshes a stale STT config in the background", async (
 const ACCOUNT_SWITCH_MANAGER_SOURCE = `
 export default class FakeAudioManager {
   constructor() {
-    this.voiceAgentRequested = false;
-    this.translationRequested = false;
     this.sttConfig = null;
     this.sttConfigGeneration = 0;
     globalThis.__sttSwitchManager = this;
@@ -144,8 +139,7 @@ export default class FakeAudioManager {
   shouldUseStreaming() { return true; }
   warmupStreamingConnection(options) { globalThis.__sttSwitchWarms.push(options); }
   prepareMicCapture() {}
-  setVoiceAgentRequested() {}
-  setTranslationRequested() {}
+  resetRecordingState() {}
   async startStreamingRecording() { globalThis.__sttSwitchRecording = true; return true; }
   cleanup() {}
 }

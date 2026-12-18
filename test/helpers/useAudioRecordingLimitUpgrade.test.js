@@ -15,8 +15,6 @@ const {
 const FAKE_AUDIO_MANAGER_SOURCE = `
 export default class FakeAudioManager {
   constructor() {
-    this.voiceAgentRequested = false;
-    this.translationRequested = false;
     globalThis.__limitUpgradeManager = this;
   }
   getState() { return {}; }
@@ -205,15 +203,12 @@ test("a cloud dictation under the limit raises no notice", async (t) => {
 const START_MANAGER_SOURCE = `
 export default class FakeAudioManager {
   constructor() {
-    this.voiceAgentRequested = false;
-    this.translationRequested = false;
     this.sttConfig = { success: true };
     globalThis.__limitGateManager = this;
   }
   getState() { return { isRecording: false, isProcessing: false, isStreaming: false }; }
   setCallbacks(callbacks) { this.callbacks = callbacks; }
-  setVoiceAgentRequested() {}
-  setTranslationRequested() {}
+  resetRecordingState() {}
   shouldUseStreaming() { return globalThis.__limitGateStreaming === true; }
   getStreamingProviderName() { return "hosted-stt"; }
   isSttConfigStale() { return false; }
