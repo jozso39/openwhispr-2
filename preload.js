@@ -1264,43 +1264,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
   hideDictationPreview: () => ipcRenderer.invoke("hide-dictation-preview"),
   sendDictationPreviewAudio: (data) => ipcRenderer.send("dictation-preview-audio", data),
 
-
   agentOpenNote: (noteId) => ipcRenderer.invoke("agent-open-note", noteId),
 
-  createAgentConversation: (title, noteId, spaceId, folderId) =>
-    ipcRenderer.invoke("db-create-agent-conversation", title, noteId, spaceId, folderId),
-  getAgentConversations: (limit) => ipcRenderer.invoke("db-get-agent-conversations", limit),
-  protectConversation: (id, notes, deviceOnly, expectedAccountId) =>
-    ipcRenderer.invoke("db-protect-conversation", id, notes, deviceOnly, expectedAccountId),
   getAgentConversation: (id) => ipcRenderer.invoke("db-get-agent-conversation", id),
-  deleteAgentConversation: (id) => ipcRenderer.invoke("db-delete-agent-conversation", id),
-  updateAgentConversationTitle: (id, title) =>
-    ipcRenderer.invoke("db-update-agent-conversation-title", id, title),
-  addAgentMessage: (conversationId, role, content, metadata) =>
-    ipcRenderer.invoke("db-add-agent-message", conversationId, role, content, metadata),
-  updateAgentMessage: (id, content, metadata) =>
-    ipcRenderer.invoke("db-update-agent-message", id, content, metadata),
-  forkAgentConversation: (conversationId, throughMessageId, forkContext) =>
-    ipcRenderer.invoke("db-fork-agent-conversation", conversationId, throughMessageId, forkContext),
-  getAgentMessages: (conversationId) => ipcRenderer.invoke("db-get-agent-messages", conversationId),
-  getAgentConversationsWithPreview: (limit, offset, includeArchived, spaceIds) =>
-    ipcRenderer.invoke(
-      "db-get-agent-conversations-with-preview",
-      limit,
-      offset,
-      includeArchived,
-      spaceIds
-    ),
-  searchAgentConversations: (query, limit, spaceIds) =>
-    ipcRenderer.invoke("db-search-agent-conversations", query, limit, spaceIds),
-  getConversationsForNote: (noteId, limit) =>
-    ipcRenderer.invoke("db-get-conversations-for-note", noteId, limit),
-  getConversationsForContainer: (spaceId, folderId, limit) =>
-    ipcRenderer.invoke("db-get-conversations-for-container", spaceId, folderId, limit),
-  archiveAgentConversation: (id) => ipcRenderer.invoke("db-archive-agent-conversation", id),
-  unarchiveAgentConversation: (id) => ipcRenderer.invoke("db-unarchive-agent-conversation", id),
-  updateAgentConversationCloudId: (id, cloudId) =>
-    ipcRenderer.invoke("db-update-agent-conversation-cloud-id", id, cloudId),
 
   // Sync operations
   getPendingNotes: (spaceKind) => ipcRenderer.invoke("db-get-pending-notes", spaceKind),

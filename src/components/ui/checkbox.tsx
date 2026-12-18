@@ -31,7 +31,7 @@ export function Checkbox({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "flex w-full items-center gap-3 rounded-md py-1.5 text-start text-[14px] text-primary outline-none focus-visible:ring-1 focus-visible:ring-focus/40 disabled:cursor-not-allowed disabled:opacity-50 agent:min-h-10 agent:gap-3.5 agent:px-1.5 agent:py-2 agent:text-[15px] agent:font-medium",
+        "flex w-full items-center gap-3 rounded-md py-1.5 text-start text-[14px] text-primary outline-none focus-visible:ring-1 focus-visible:ring-focus/40 disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
     >

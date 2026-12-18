@@ -72,9 +72,7 @@ const { MetaActivation } = require("./metaActivation");
 const { ProductEvents, createFileStore: createProductEventsStore } = require("./productEvents");
 const { decodeLeaderboardPngDataUrl, leaderboardImageFilename } = require("./leaderboardImage");
 const { withPolicyRequestHeaders, withWorkspaceHeader } = require("./policyRequestHeaders");
-const {
-  createWorkspacePolicyManager,
-} = require("./workspacePolicyManager");
+const { createWorkspacePolicyManager } = require("./workspacePolicyManager");
 const {
   createEnterpriseIdentityManager,
   CONFIG_REFRESH_MS,
@@ -4680,117 +4678,10 @@ class IPCHandlers {
       return result;
     });
 
-    // One renderer owns a running turn or a recoverable question. Process lifecycle
-    // events release it even when the renderer cannot run its effect cleanup.
-    const conversationOwners = new Map();
-    const conversationScope = () =>
-      `${this.databaseManager.activeAccountId ?? ""}:${tokenStore.getState().generation}`;
-
-    // Agent conversation handlers
-    ipcMain.handle(
-      "db-create-agent-conversation",
-      async (event, title, noteId, spaceId, folderId) => {
-        return this.databaseManager.createAgentConversation(title, noteId, spaceId, folderId);
-      }
+    // Cloud Backup still reads saved chats to push them; nothing else opens them.
+    ipcMain.handle("db-get-agent-conversation", (_event, id) =>
+      this.databaseManager.getAgentConversation(id)
     );
-
-    ipcMain.handle("db-get-conversations-for-note", async (event, noteId, limit) => {
-      return this.databaseManager.getConversationsForNote(noteId, limit);
-    });
-
-    ipcMain.handle(
-      "db-get-conversations-for-container",
-      async (event, spaceId, folderId, limit) => {
-        return this.databaseManager.getConversationsForContainer(spaceId, folderId, limit);
-      }
-    );
-
-    ipcMain.handle("db-protect-conversation", (_, id, notes, deviceOnly, expectedAccountId) =>
-      this.databaseManager.protectConversation(id, notes, deviceOnly, expectedAccountId)
-    );
-
-    ipcMain.handle("db-get-agent-conversations", async (event, limit) => {
-      return this.databaseManager.getAgentConversations(limit);
-    });
-
-    ipcMain.handle("db-get-agent-conversation", async (event, id) => {
-      const conversation = this.databaseManager.getAgentConversation(id);
-      return conversation
-        ? {
-            ...conversation,
-            has_active_turn: conversationOwners.get(id)?.scope === conversationScope(),
-          }
-        : null;
-    });
-
-    ipcMain.handle("db-delete-agent-conversation", async (event, id) => {
-      return this.databaseManager.deleteAgentConversation(id);
-    });
-
-    ipcMain.handle("db-update-agent-conversation-title", async (event, id, title) => {
-      return this.databaseManager.updateAgentConversationTitle(id, title);
-    });
-
-    ipcMain.handle(
-      "db-add-agent-message",
-      async (event, conversationId, role, content, metadata) => {
-        return this.databaseManager.addAgentMessage(conversationId, role, content, metadata);
-      }
-    );
-
-    ipcMain.handle("db-update-agent-message", async (event, id, content, metadata) => {
-      return this.databaseManager.updateAgentMessage(id, content, metadata);
-    });
-
-    ipcMain.handle(
-      "db-fork-agent-conversation",
-      async (event, conversationId, throughMessageId, forkContext) => {
-        return this.databaseManager.forkAgentConversation(
-          conversationId,
-          throughMessageId,
-          forkContext
-        );
-      }
-    );
-
-    ipcMain.handle("db-get-agent-messages", async (event, conversationId) => {
-      return this.databaseManager.getAgentMessages(conversationId);
-    });
-
-    ipcMain.handle(
-      "db-get-agent-conversations-with-preview",
-      async (event, limit, offset, includeArchived, spaceIds = null) => {
-        return this.databaseManager.getAgentConversationsWithPreview(
-          limit,
-          offset,
-          includeArchived,
-          spaceIdsArgument(spaceIds)
-        );
-      }
-    );
-
-    ipcMain.handle(
-      "db-search-agent-conversations",
-      async (event, query, limit, spaceIds = null) => {
-        return this.databaseManager.searchAgentConversations(
-          query,
-          limit,
-          spaceIdsArgument(spaceIds)
-        );
-      }
-    );
-
-    ipcMain.handle("db-archive-agent-conversation", async (event, id) => {
-      return this.databaseManager.archiveAgentConversation(id);
-    });
-
-    ipcMain.handle("db-unarchive-agent-conversation", async (event, id) => {
-      return this.databaseManager.unarchiveAgentConversation(id);
-    });
-
-    ipcMain.handle("db-update-agent-conversation-cloud-id", async (event, id, cloudId) => {
-      return this.databaseManager.updateAgentConversationCloudId(id, cloudId);
-    });
 
     // Notes sync
     // Full Backup reads personal rows too; SyncService applies the current consent.
@@ -6840,9 +6731,8 @@ class IPCHandlers {
       } catch (error) {
         errors.push(`Enterprise audio credentials: ${error.message}`);
       }
-      // "connectors" holds encrypted connector logins (Slack, Gmail), all
-      // revoked above. "skills" holds the user's assistant skills, and
-      // "skill-versions" the copies Undo restores.
+      // "connectors", "skills" and "skill-versions" are left by the removed
+      // connectors and assistant skills; a reset clears them with the rest.
       for (const directoryName of ["bin", "llama-cpp", "connectors", "skills", "skill-versions"]) {
         try {
           fs.rmSync(path.join(app.getPath("userData"), directoryName), {
@@ -17064,51 +16954,51 @@ class IPCHandlers {
         );
 
         const response = await proxyFetch(`${apiUrl}/api/reason`, {
-            method: "POST",
-            signal: controller.signal,
-            headers: withPolicyHeaders({
-              "Content-Type": "application/json",
-              ...authHeader,
-            }),
-            body: JSON.stringify({
-              text,
-              model: opts.model,
-              agentName: opts.agentName,
-              customDictionary: opts.customDictionary,
-              // Teammates' words, which the API quotes as data; absent when none.
-              sharedDictionary: opts.sharedDictionary,
-              customPrompt: opts.customPrompt,
-              systemPrompt: opts.systemPrompt,
-              requestPurpose: opts.requestPurpose,
-              promptMode: opts.promptMode,
-              purpose: opts.purpose,
-              cleanupScript: opts.cleanupScript,
-              tone: opts.tone,
-              appCategory: opts.appCategory,
-              language: opts.language,
-              locale: opts.locale,
-              sessionId: this.sessionId,
-              clientType: "desktop",
-              appVersion: app.getVersion(),
-              clientVersion: app.getVersion(),
-              streamingFallbackReason: opts.streamingFallbackReason,
-              sttProvider: wireSttProvider(opts.sttProvider),
-              sttModel: opts.sttModel,
-              sttProcessingMs: opts.sttProcessingMs,
-              sttWordCount: opts.sttWordCount,
-              sttLanguage: opts.sttLanguage,
-              sttDetectedLanguage: opts.sttDetectedLanguage,
-              sttDetectedLanguageConfidence: opts.sttDetectedLanguageConfidence,
-              sttDetectedLanguageAudioSeconds: opts.sttDetectedLanguageAudioSeconds,
-              sttDetectedLanguageStatus: opts.sttDetectedLanguageStatus,
-              [HOSTED_STT_WIRE_LANGUAGE_ROUTING_FIELD]: opts.hostedSttLanguageRouting,
-              [HOSTED_STT_WIRE_CLEANUP_FIELD]: opts.hostedSttCleanup,
-              audioDurationMs: opts.audioDurationMs,
-              audioSizeBytes: opts.audioSizeBytes,
-              audioFormat: opts.audioFormat,
-              clientTotalMs: opts.clientTotalMs,
-            }),
-          });
+          method: "POST",
+          signal: controller.signal,
+          headers: withPolicyHeaders({
+            "Content-Type": "application/json",
+            ...authHeader,
+          }),
+          body: JSON.stringify({
+            text,
+            model: opts.model,
+            agentName: opts.agentName,
+            customDictionary: opts.customDictionary,
+            // Teammates' words, which the API quotes as data; absent when none.
+            sharedDictionary: opts.sharedDictionary,
+            customPrompt: opts.customPrompt,
+            systemPrompt: opts.systemPrompt,
+            requestPurpose: opts.requestPurpose,
+            promptMode: opts.promptMode,
+            purpose: opts.purpose,
+            cleanupScript: opts.cleanupScript,
+            tone: opts.tone,
+            appCategory: opts.appCategory,
+            language: opts.language,
+            locale: opts.locale,
+            sessionId: this.sessionId,
+            clientType: "desktop",
+            appVersion: app.getVersion(),
+            clientVersion: app.getVersion(),
+            streamingFallbackReason: opts.streamingFallbackReason,
+            sttProvider: wireSttProvider(opts.sttProvider),
+            sttModel: opts.sttModel,
+            sttProcessingMs: opts.sttProcessingMs,
+            sttWordCount: opts.sttWordCount,
+            sttLanguage: opts.sttLanguage,
+            sttDetectedLanguage: opts.sttDetectedLanguage,
+            sttDetectedLanguageConfidence: opts.sttDetectedLanguageConfidence,
+            sttDetectedLanguageAudioSeconds: opts.sttDetectedLanguageAudioSeconds,
+            sttDetectedLanguageStatus: opts.sttDetectedLanguageStatus,
+            [HOSTED_STT_WIRE_LANGUAGE_ROUTING_FIELD]: opts.hostedSttLanguageRouting,
+            [HOSTED_STT_WIRE_CLEANUP_FIELD]: opts.hostedSttCleanup,
+            audioDurationMs: opts.audioDurationMs,
+            audioSizeBytes: opts.audioSizeBytes,
+            audioFormat: opts.audioFormat,
+            clientTotalMs: opts.clientTotalMs,
+          }),
+        });
 
         if (!response.ok) {
           if (response.status === 401) {

@@ -3,14 +3,8 @@
 @import "./styles/dictation-panel.css";
 /* Color tokens generated from the Figma Colors collection (design/tokens/colors.json). */
 @import "./styles/theme-tokens.css";
-/* The assistant's own window (pill, composer, modal). */
-@import "./styles/agent-window.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
-/* Inside the assistant's own window, whose chat cards are a step larger than
-   the same cards in the Control Panel and note chats. The window is its own
-   page, so this also reaches the menus that portal out of .agent-window. */
-@custom-variant agent (&:where(:root:has(.agent-window) *));
 
 :root {
   color-scheme: light;

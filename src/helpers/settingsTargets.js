@@ -1,6 +1,6 @@
-// ESM like providerHttpErrors.js: the destinations the agent's open_settings
-// tool offers. open-settings-section accepts these and the provider error
-// targets (isProviderSettingsTarget), which add noteFormatting.
+// ESM like providerHttpErrors.js: the settings destinations a link may open.
+// open-settings-section accepts these and the provider error targets
+// (isProviderSettingsTarget), which add noteFormatting.
 export const SETTINGS_TARGETS = Object.freeze(
   /** @type {const} */ ([
     "llms",
@@ -9,9 +9,7 @@ export const SETTINGS_TARGETS = Object.freeze(
     "privacyData",
     "dictionary",
     "snippets",
-    "integrations.connectors",
     "integrations.calendars",
-    "integrations.skills",
   ])
 );
 

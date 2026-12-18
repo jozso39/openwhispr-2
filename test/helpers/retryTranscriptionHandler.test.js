@@ -3328,7 +3328,7 @@ test("a revoked retry aborts the provider and cannot save an ignored late result
 });
 
 test("a retry that turns remote doesn't upload on a verdict still on its way", async (t) => {
-  const { POLICY_TIMEOUT_MS } = require("../../src/helpers/connectors/connectorIpc");
+  const POLICY_TIMEOUT_MS = 1500; // ipcHandlers.js waits this long for a policy verdict
   const { deferred } = require("./harness/deferred");
   const lookup = deferred();
   const previousTokenState = tokenState;

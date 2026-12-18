@@ -307,17 +307,10 @@ test("a failed lookup with nothing held leaves an unmanaged user every local fea
   policyFetch = async () => {
     throw new Error("offline");
   };
-  app.target.windowManager = { controlPanelWindow: null };
-  app.target.textEditMonitor = null;
-  const screen = { data: "image", mediaType: "image/jpeg" };
-  t.mock.method(require("../../src/helpers/screenContextCapture"), "captureActiveDisplay", () =>
-    Promise.resolve(screen)
-  );
 
   app.gate.release(await app.gate.authorize("transcription", "base"));
   assert.equal(await app.target._audioFeaturePolicy.resolve("meeting"), null);
   assert.equal(await app.target._audioFeaturePolicy.resolve("upload"), null);
-  assert.equal(await handlers.get("capture-screen-context")({ sender: {} }), screen);
 });
 
 test("switching accounts cancels old-account work before the new verdict, which then decides", async (t) => {
