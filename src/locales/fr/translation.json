@@ -3157,7 +3157,7 @@
       "usageAnalytics": "Analyse d'utilisation",
       "usageAnalyticsDescription": "Aidez-nous à améliorer JožinWispr en partageant des métriques de performance anonymes. Nous n'envoyons jamais le contenu de vos transcriptions — uniquement des données de performance et d'erreurs.",
       "modelListUpdates": "Mises à jour de la liste des modèles",
-      "modelListUpdatesDescription": "Consulte toutes les 15 minutes la liste publique des modèles de JožinWispr sur GitHub pour repérer les modèles nouveaux et retirés. Les changements prennent pleinement effet après un redémarrage.",
+      "modelListUpdatesDescription": "Consulte toutes les 15 minutes la liste publique des modèles de OpenWhispr sur GitHub pour repérer les modèles nouveaux et retirés. Les changements prennent pleinement effet après un redémarrage.",
       "audioRetention": "Conservation de l'audio",
       "audioRetentionDescription": "Stocke l'audio des dictées et des réunions localement pour la retranscription et le téléchargement. Les fichiers audio de cet appareil sont automatiquement supprimés après la période de conservation, quel que soit le compte qui les a enregistrés. Supprimer une note supprime ses enregistrements.",
       "audioRetentionDisabled": "Désactivé",

@@ -3,18 +3,18 @@ const path = require("node:path");
 const { verifyEnvelope, MAX_ENVELOPE_BYTES } = require("../models/registryEnvelope.cjs");
 const { validateManifest, acceptCatalog } = require("../models/registrySchema.cjs");
 
-// JožinWispr is a hard fork: it never reads upstream OpenWhispr's published catalog.
-// The bundled catalog is used unless the user turns Model list updates on, and then
-// the list comes from this fork's own model-registry-published branch.
+// JožinWispr publishes no catalog of its own, so it reads the one upstream OpenWhispr
+// signs and publishes. This is data only, checked against the trusted keys and this
+// app's own download rules; the fork still takes no code from upstream.
 const REGISTRY_URL =
-  "https://raw.githubusercontent.com/jozso39/openwhispr-2/model-registry-published/v2/manifest.json";
-// OPENWHISPR_MODEL_REGISTRY_MODE: "live" turns updates on; anything else, unset
-// included, keeps the bundled catalog.
-const LIVE_REGISTRY_MODE = "live";
-const BUNDLED_REGISTRY_MODE = "bundled";
+  "https://raw.githubusercontent.com/OpenWhispr/openwhispr/model-registry-published/v2/manifest.json";
+// OPENWHISPR_MODEL_REGISTRY_MODE: "off" keeps the bundled catalog; anything else, unset
+// included, turns updates on. Builds from before updates were the default saved "bundled"
+// for everyone, chosen or not, so that value doesn't count as a choice.
+const REGISTRY_UPDATES_OFF = "off";
 
 function modelRegistryUpdatesEnabled(env = process.env) {
-  return env.OPENWHISPR_MODEL_REGISTRY_MODE === LIVE_REGISTRY_MODE;
+  return env.OPENWHISPR_MODEL_REGISTRY_MODE !== REGISTRY_UPDATES_OFF;
 }
 // A stolen signing key could otherwise publish the largest possible version once and
 // lock every app out of all later corrections.
@@ -286,7 +286,6 @@ module.exports = {
   createRegistryLoader,
   modelRegistryUpdatesEnabled,
   REGISTRY_URL,
-  LIVE_REGISTRY_MODE,
-  BUNDLED_REGISTRY_MODE,
+  REGISTRY_UPDATES_OFF,
   MAX_VERSION_STEP,
 };

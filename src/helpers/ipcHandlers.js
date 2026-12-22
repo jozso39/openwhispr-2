@@ -51,6 +51,7 @@ function loadSpokenLanguageDetector() {
   }
 }
 const { AsyncLocalStorage } = require("node:async_hooks");
+const { modelRegistryUpdatesEnabled } = require("./registryLoader");
 const debugLogger = require("./debugLogger");
 const { ANALYTICS_HISTORY_BACKFILL_VERSION } = require("./analytics");
 const { PARAKEET_UNSUPPORTED_OS_CODE } = require("./parakeetCapability");
@@ -19515,10 +19516,7 @@ class IPCHandlers {
       }
     });
 
-    ipcMain.handle(
-      "get-model-registry-updates",
-      () => process.env.OPENWHISPR_MODEL_REGISTRY_MODE !== "bundled"
-    );
+    ipcMain.handle("get-model-registry-updates", () => modelRegistryUpdatesEnabled());
 
     ipcMain.handle("set-model-registry-updates", async (event, enabled) => {
       try {

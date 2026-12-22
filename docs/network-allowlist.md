@@ -1,32 +1,30 @@
 # Network Allowlist
 
-Outbound hosts the OpenWhispr desktop app contacts. For firewall, proxy, and
+Outbound hosts the JožinWispr desktop app contacts. For firewall, proxy, and
 DNS filter configuration.
 
 Destination connections are client-initiated over TLS. A configured HTTP proxy
 uses an unencrypted CONNECT hop; use an HTTPS proxy when that hop also requires
 TLS. No inbound ports.
 
-## Required by default
+JožinWispr has no account and no cloud of its own. By default it contacts only
+the two hosts below; blocking them is safe.
 
-Contacted by every install using OpenWhispr Cloud (the default after
-onboarding).
+## Application updates
 
 | Host                                          | Protocol | Port | Purpose                                                                            |
 | --------------------------------------------- | -------- | ---- | ---------------------------------------------------------------------------------- |
-| `api.openwhispr.com`                          | HTTPS    | 443  | Cloud API: transcription, sync, agent reasoning, settings, usage.                  |
-| `auth.openwhispr.com`                         | HTTPS    | 443  | Account sign-in and session refresh (Better Auth).                                 |
 | `github.com`, `objects.githubusercontent.com` | HTTPS    | 443  | Application auto-update (release artifacts via electron-updater, GitHub provider). |
 
 ## Model catalog updates (on by default)
 
 Contacted by every install unless turned off in Settings → Privacy → Model list
-updates, or with `OPENWHISPR_MODEL_REGISTRY_MODE=bundled` in the app's `.env`.
+updates, or with `OPENWHISPR_MODEL_REGISTRY_MODE=off` in the app's `.env`.
 Blocking it is safe: the app keeps its bundled and last verified model list.
 
-| Host                        | Protocol | Port | Purpose                                                                                                                                                                                                                                                                                          |
-| --------------------------- | -------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `raw.githubusercontent.com` | HTTPS    | 443  | Signed model list (the `model-registry-published` branch of `OpenWhispr/openwhispr`; apps released before the list moved there read `OpenWhispr/model-registry`), fetched at launch and checked every 15 minutes; later checks in a session answer 304 with no body while the list is unchanged. |
+| Host                        | Protocol | Port | Purpose                                                                                                                                                                                                                                                                   |
+| --------------------------- | -------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `raw.githubusercontent.com` | HTTPS    | 443  | Signed model list that OpenWhispr publishes (the `model-registry-published` branch of `OpenWhispr/openwhispr`; JožinWispr publishes none), fetched at launch and checked every 15 minutes; later checks in a session answer 304 with no body while the list is unchanged. |
 
 ## Required for streaming transcription
 

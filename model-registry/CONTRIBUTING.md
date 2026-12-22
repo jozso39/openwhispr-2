@@ -20,7 +20,7 @@ Commit the files `model-registry:sync` changes under `src/models/` with your cha
 
 ## Trying a change in the app
 
-A build made from a branch (`npm run dev`, or the build CI attaches to a pull request) bundles your catalog as version 0 and still reads the live publication. A model you add shows up, but for a model that is already published the published values win until your change is published too: a retirement, a corrected field or a new provider default does not show. To try those, turn the live list off first: Settings → Privacy → Model list updates, then restart the app (or put `OPENWHISPR_MODEL_REGISTRY_MODE=bundled` in the app's `.env`).
+A build made from a branch (`npm run dev`, or the build CI attaches to a pull request) bundles your catalog as version 0 and still reads the live publication. A model you add shows up, but for a model that is already published the published values win until your change is published too: a retirement, a corrected field or a new provider default does not show. To try those, turn the live list off first: Settings → Privacy → Model list updates, then restart the app (or put `OPENWHISPR_MODEL_REGISTRY_MODE=off` in the app's `.env`).
 
 ## Adding a model
 
@@ -31,7 +31,7 @@ A build made from a branch (`npm run dev`, or the build CI attaches to a pull re
    - a `sha256` for every file, including a draft file if there is one;
    - for GGUF models, the full 40-character Hugging Face commit in `revision` (and `draftRevision`);
    - for Whisper or Parakeet, a download URL pinned to a commit, i.e. `/resolve/<commit>/`.
-   CI checks these against the real files.
+     CI checks these against the real files.
 4. Files from a Hugging Face organisation not yet in `registry/trusted-publishers.json` need a maintainer to add the organisation, in its own pull request.
 5. If the model only works with a newer app (for example it needs a new setting the app must understand), set `minAppVersion` to the first app version that supports it.
 

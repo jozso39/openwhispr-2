@@ -134,13 +134,6 @@ require("dotenv").config({
   override: false,
 });
 
-// Model list updates are off unless the user turned them on ("live", see
-// src/helpers/registryLoader.js). Setting the mode this early means everything that
-// reads it, Settings included, sees the off default.
-if (process.env.OPENWHISPR_MODEL_REGISTRY_MODE !== "live") {
-  process.env.OPENWHISPR_MODEL_REGISTRY_MODE = "bundled";
-}
-
 // Chromium's Windows-only occlusion tracker misclassifies the always-on-top
 // transparent pill as occluded, throttling its renderer and jittering animations.
 if (process.platform === "win32") {
