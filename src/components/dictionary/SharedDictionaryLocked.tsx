@@ -1,21 +1,19 @@
 import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Building2, Lock, Users } from "../icons";
+import { Building2, Lock, Sparkles, Users } from "../icons";
 import { SettingsPanel, SettingsPanelRow } from "../ui/SettingsSection";
-import { UpsellBar } from "../integrations/IntegrationsPane";
 import type { SharedScope } from "../../types/sharedDictionary";
 import { workspaceListLabel, type SharedAccessState } from "./dictionaryViewModel";
 
 export type LockedAccessState = Exclude<SharedAccessState, "available" | "unavailable">;
 
-interface SharedDictionaryUpsellProps {
+interface SharedDictionaryNoticeProps {
   access: LockedAccessState;
   workspaceName: string;
   // The lists the last pass read; empty when none were read for this workspace.
   scopes: SharedScope[];
-  // Whether the member's role can buy a plan; only those who can get View plans.
+  // Whether the member's role can buy a plan; the others are told who can.
   canManage: boolean;
-  onUpgrade: () => void;
 }
 
 interface LockedRow {
@@ -33,22 +31,31 @@ const workspaceFirst = (scopes: SharedScope[]): SharedScope[] => [
 const WORKSPACE_ICON = <Building2 className="h-4 w-4 text-brand-solid/80" aria-hidden="true" />;
 const SPACE_ICON = <Users className="h-4 w-4 text-brand-solid/80" aria-hidden="true" />;
 
-// A sign-in or lost access isn't fixed by a plan: no lists, no button.
+// A sign-in or lost access isn't fixed by a plan: no lists.
 const ACCESS_BLOCKED = new Set<LockedAccessState>(["ssoRequired", "noAccess"]);
+
+function NoticeBar({ message, icon }: { message: string; icon?: ReactNode }): ReactElement {
+  return (
+    <div className="flex items-center gap-3 rounded-lg border border-brand-solid/20 dark:border-brand-solid/30 bg-brand-solid/5 dark:bg-brand-solid/10 px-3.5 py-2">
+      {icon ?? <Sparkles size={15} className="shrink-0 text-brand-solid" />}
+      <p className="flex-1 min-w-0 text-xs text-primary/85 leading-relaxed">{message}</p>
+    </div>
+  );
+}
+
 const LOCK_ICON = <Lock size={15} className="shrink-0 text-brand-solid" aria-hidden="true" />;
 
-/** The upsell for a Shared list the member can't use; a member can't buy, so gets no button. */
-export function SharedDictionaryUpsell({
+/** Says why the member can't use a Shared list. */
+export function SharedDictionaryNotice({
   access,
   workspaceName,
   scopes,
   canManage,
-  onUpgrade,
-}: SharedDictionaryUpsellProps): ReactElement {
+}: SharedDictionaryNoticeProps): ReactElement {
   const { t } = useTranslation();
   if (ACCESS_BLOCKED.has(access)) {
     return (
-      <UpsellBar
+      <NoticeBar
         icon={LOCK_ICON}
         message={t(`dictionary.shared.locked.${access}`, { workspace: workspaceName })}
       />
@@ -56,7 +63,7 @@ export function SharedDictionaryUpsell({
   }
   if (access === "upgradeMember") {
     return (
-      <UpsellBar
+      <NoticeBar
         message={t("dictionary.shared.locked.upgradeMember", { workspace: workspaceName })}
       />
     );
@@ -64,12 +71,11 @@ export function SharedDictionaryUpsell({
   if (access === "paused") {
     const count = scopes.reduce((total, scope) => total + scope.word_count, 0);
     return canManage ? (
-      <UpsellBar
+      <NoticeBar
         message={t("dictionary.shared.locked.paused", { workspace: workspaceName, count })}
-        onUpgrade={onUpgrade}
       />
     ) : (
-      <UpsellBar
+      <NoticeBar
         message={t("dictionary.shared.locked.pausedMember", { workspace: workspaceName, count })}
       />
     );
@@ -78,11 +84,11 @@ export function SharedDictionaryUpsell({
     access === "noWorkspace"
       ? t("dictionary.shared.locked.noWorkspace")
       : t("dictionary.shared.locked.upgradeAdmin", { workspace: workspaceName });
-  return <UpsellBar message={message} onUpgrade={onUpgrade} />;
+  return <NoticeBar message={message} />;
 }
 
-/** The upsell above the lists Business would give, or keeps paused, dimmed and locked. */
-export function SharedDictionaryLocked(props: SharedDictionaryUpsellProps): ReactElement {
+/** The notice above the lists Business would give, or keeps paused, dimmed and locked. */
+export function SharedDictionaryLocked(props: SharedDictionaryNoticeProps): ReactElement {
   const { access, workspaceName, scopes } = props;
   const { t } = useTranslation();
 
@@ -102,7 +108,7 @@ export function SharedDictionaryLocked(props: SharedDictionaryUpsellProps): Reac
     },
   ];
 
-  if (ACCESS_BLOCKED.has(access)) return <SharedDictionaryUpsell {...props} />;
+  if (ACCESS_BLOCKED.has(access)) return <SharedDictionaryNotice {...props} />;
 
   const rows: LockedRow[] =
     access === "noWorkspace"
@@ -122,7 +128,7 @@ export function SharedDictionaryLocked(props: SharedDictionaryUpsellProps): Reac
 
   return (
     <div className="space-y-3">
-      <SharedDictionaryUpsell {...props} />
+      <SharedDictionaryNotice {...props} />
       <SettingsPanel>
         {rows.map((row) => (
           <SettingsPanelRow key={row.key}>

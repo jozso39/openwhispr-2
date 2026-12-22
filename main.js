@@ -928,12 +928,6 @@ function handleEnterpriseAudioLink(url) {
 app.on("open-url", (event, url) => {
   event.preventDefault();
   if (!url.startsWith(`${OAUTH_PROTOCOL}://`)) return;
-  if (handleAffiliateDeepLink(url)) return;
-
-  if (url.includes("upgrade-success")) {
-    handleUpgradeDeepLink();
-    return;
-  }
 
   if (handleEnterpriseAudioLink(url)) return;
 
@@ -942,66 +936,7 @@ app.on("open-url", (event, url) => {
     return;
   }
 
-  if (isInvitationDeepLink(url)) {
-    handleInvitationDeepLink(url);
-    return;
-  }
-
   void handleOAuthDeepLink(url);
-});
-
-const pendingAffiliateDeepLinks = [];
-let affiliateWindowReady = false;
-
-async function flushPendingAffiliateDeepLink() {
-  if (!pendingAffiliateDeepLinks.length || !affiliateWindowReady || !windowManager) return;
-  const urls = pendingAffiliateDeepLinks.splice(0);
-  try {
-    const affiliateLinks = require("./src/helpers/affiliateLinks");
-    let captured = false;
-    for (const url of urls) {
-      if (affiliateLinks.capture(url, OAUTH_PROTOCOL)) captured = true;
-    }
-    if (!captured) return;
-    await windowManager.createControlPanelWindow();
-    windowManager.showControlPanel();
-    if (isLiveWindow(windowManager.controlPanelWindow)) {
-      windowManager.controlPanelWindow.webContents.send("affiliate-link");
-    }
-  } catch (error) {
-    debugLogger?.error("Creator link window could not be opened", { error: error.message });
-  }
-}
-
-function handleAffiliateDeepLink(url) {
-  try {
-    if (url.length > 4096) return false;
-    const parsed = new URL(url);
-    if (parsed.protocol !== `${OAUTH_PROTOCOL}:` || parsed.hostname !== "affiliate") return false;
-    // Packaged configuration may not be loaded when macOS first delivers open-url.
-    pendingAffiliateDeepLinks.push(url);
-    void flushPendingAffiliateDeepLink();
-    return true;
-  } catch {
-    debugLogger?.error("Creator link could not be saved");
-    return false;
-  }
-}
-
-function isInvitationDeepLink(url) {
-  return url.slice(`${OAUTH_PROTOCOL}://`.length).startsWith("invitations/");
-}
-
-// Deep links can arrive before windowManager exists (cold start) or before the
-// renderer has mounted its listener. The token is stashed here and the renderer
-// pulls it via `get-pending-invitation-token` on mount; the push below is a
-// best-effort fast path for an already-running app.
-let pendingInvitationDeepLinkToken = null;
-
-ipcMain.handle("get-pending-invitation-token", () => {
-  const token = pendingInvitationDeepLinkToken;
-  pendingInvitationDeepLinkToken = null;
-  return token;
 });
 
 // A blocked Windows key listener is usually found while the dictation window is
@@ -1102,25 +1037,6 @@ async function handleNoteDeepLink(deepLinkUrl) {
   clearPendingNoteDeepLink();
   pendingNoteCloudId = cloudId;
   await flushPendingNoteDeepLink();
-}
-
-function handleInvitationDeepLink(deepLinkUrl) {
-  try {
-    const match = deepLinkUrl.match(/invitations\/([^/?#]+)/);
-    const token = match?.[1];
-    if (!token) return;
-    pendingInvitationDeepLinkToken = token;
-    if (!windowManager) return;
-    if (isLiveWindow(windowManager.controlPanelWindow)) {
-      windowManager.showControlPanel();
-      // Best-effort fast path — the get-pending-invitation-token pull is the reliable path.
-      windowManager.controlPanelWindow.webContents.send("workspace-invitation-token", token);
-    } else {
-      windowManager.createControlPanelWindow();
-    }
-  } catch (error) {
-    console.error("Invitation deep link parse failed:", error);
-  }
 }
 
 function resolveAuthUrl() {
@@ -1392,15 +1308,6 @@ async function handleOAuthDeepLink(deepLinkUrl) {
     });
   } catch (err) {
     if (debugLogger) debugLogger.error("Failed to handle OAuth deep link:", err);
-  }
-}
-
-function handleUpgradeDeepLink() {
-  if (isLiveWindow(windowManager?.controlPanelWindow)) {
-    windowManager.controlPanelWindow.webContents.executeJavaScript(
-      'window.dispatchEvent(new Event("upgrade-success"))'
-    );
-    windowManager.showControlPanel();
   }
 }
 
@@ -1759,27 +1666,17 @@ async function startApp() {
   if (!startMinimized) {
     await windowManager.createControlPanelWindow();
   }
-  affiliateWindowReady = true;
-  await flushPendingAffiliateDeepLink();
 
   // Windows/Linux cold start delivers protocol URLs via argv (macOS uses
   // open-url); without this scan a deep link that launches the app is lost.
   const initialProtocolUrl = process.argv.find((arg) => arg.startsWith(`${OAUTH_PROTOCOL}://`));
-  if (initialProtocolUrl && handleAffiliateDeepLink(initialProtocolUrl)) {
-    await flushPendingNoteDeepLink();
-  } else if (initialProtocolUrl && handleEnterpriseAudioLink(initialProtocolUrl)) {
+  if (initialProtocolUrl && handleEnterpriseAudioLink(initialProtocolUrl)) {
     // The renderer consumes the saved setup request after settings mount.
   } else if (initialProtocolUrl && isNoteDeepLink(initialProtocolUrl)) {
     await handleNoteDeepLink(initialProtocolUrl);
   } else {
     if (initialProtocolUrl && process.platform !== "darwin") {
-      if (initialProtocolUrl.includes("upgrade-success")) {
-        handleUpgradeDeepLink();
-      } else if (isInvitationDeepLink(initialProtocolUrl)) {
-        handleInvitationDeepLink(initialProtocolUrl);
-      } else {
-        void handleOAuthDeepLink(initialProtocolUrl);
-      }
+      void handleOAuthDeepLink(initialProtocolUrl);
     }
     await flushPendingNoteDeepLink();
   }
@@ -2523,13 +2420,6 @@ ipcMain.on("mac-accessibility-features-ready", (_event, expectedAccountScope) =>
   startMacAccessibilityFeatures?.();
 });
 
-// Listen for usage limit reached from dictation overlay, forward to control panel
-ipcMain.on("limit-reached", (_event, data) => {
-  if (isLiveWindow(windowManager?.controlPanelWindow)) {
-    windowManager.controlPanelWindow.webContents.send("limit-reached", data);
-  }
-});
-
 // App event handlers
 if (gotSingleInstanceLock) {
   app.on("second-instance", async (_event, commandLine) => {
@@ -2563,14 +2453,9 @@ if (gotSingleInstanceLock) {
     // Check for OAuth protocol URL in command line arguments (Windows/Linux)
     const url = commandLine.find((arg) => arg.startsWith(`${OAUTH_PROTOCOL}://`));
     if (url) {
-      if (handleAffiliateDeepLink(url)) return;
       if (handleEnterpriseAudioLink(url)) return;
-      if (url.includes("upgrade-success")) {
-        handleUpgradeDeepLink();
-      } else if (isNoteDeepLink(url)) {
+      if (isNoteDeepLink(url)) {
         await handleNoteDeepLink(url);
-      } else if (isInvitationDeepLink(url)) {
-        handleInvitationDeepLink(url);
       } else {
         void handleOAuthDeepLink(url);
       }
@@ -2700,10 +2585,6 @@ if (gotSingleInstanceLock) {
       // A live meeting's audio: the last seconds the encoder still holds.
       Promise.race([
         ipcHandlers?.finishMeetingAudioForQuit?.(),
-        new Promise((resolve) => setTimeout(resolve, 1500)),
-      ]),
-      Promise.race([
-        ipcHandlers?.metaActivation?.shutdown(),
         new Promise((resolve) => setTimeout(resolve, 1500)),
       ]),
       // A teamspace delete still in its Undo window, which the toast already reported as done.

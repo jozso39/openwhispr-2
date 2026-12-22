@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { getValidatedAuthGeneration, subscribeAuthRequestContext } from "../lib/authRequestContext";
 import { workspaceCan } from "../lib/capabilities";
-import { billsPerMember } from "../lib/workspacePlanCard";
+import { billsPerMember } from "../lib/workspaceBillingModel";
 import { WorkspacesService, type SeatPreview } from "../services/WorkspacesService";
 import { useWorkspaceStore } from "../stores/workspaceStore";
 import type { Workspace } from "../types/electron";

@@ -7575,8 +7575,7 @@
     "managedByOrg": "تتم إدارة بعض الإعدادات بواسطة مؤسستك.",
     "managedAccount": "حساب مُدار",
     "groups": {
-      "account": "الحساب",
-      "workspace": "مساحة العمل",
+      "general": "عام",
       "aiModels": "نماذج الذكاء الاصطناعي",
       "system": "النظام"
     },

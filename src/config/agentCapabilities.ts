@@ -31,8 +31,6 @@ export interface UnavailableCapability {
 
 /** Where each fix lives, as the UI labels it (localized by the caller). */
 export interface CapabilityLocations {
-  account: string;
-  plans: string;
   calendars: string;
   connectors: string;
   models: string;
@@ -119,7 +117,7 @@ export function resolveUnavailableCapabilities(
     input.connectionTargets?.includes(target) ? { connectTarget: target } : {};
 
   if (!input.isSignedIn) {
-    unavailable.push({ name: "Web search", reason: "signedOut", where: locations.account });
+    unavailable.push({ name: "Web search", reason: "signedOut" });
   } else if (!input.webSearch.allowed) {
     unavailable.push({
       name: "Web search",
@@ -156,12 +154,12 @@ export function resolveUnavailableCapabilities(
   };
 
   if (!input.isSignedIn) {
-    unavailableConnector(CONNECTORS_NAME, "signedOut", locations.account);
+    unavailableConnector(CONNECTORS_NAME, "signedOut");
   } else if (connectors.blockedByOrg) {
     // Before the plan: paying wouldn't help while the organization keeps them off.
     unavailableConnector(CONNECTORS_NAME, "policyOff");
   } else if (!connectors.hasPlan) {
-    unavailableConnector(CONNECTORS_NAME, "planRequired", locations.plans);
+    unavailableConnector(CONNECTORS_NAME, "planRequired");
   } else if (!connectors.allowed) {
     unavailableConnector(CONNECTORS_NAME, "policyLoading");
   } else {
@@ -190,13 +188,13 @@ function describeOne({ name, reason, where }: UnavailableCapability): string {
   const at = where ? ` in ${where}` : "";
   switch (reason) {
     case "signedOut":
-      return `${name}: needs the user to sign in to JožinWispr${at}.`;
+      return `${name}: not available in JožinWispr, which has no sign-in.`;
     case "policyOff":
       return `${name}: turned off by the user's organization; only their admin can turn it back on.`;
     case "policyLoading":
       return `${name}: not available right now; the user can try again in a moment.`;
     case "planRequired":
-      return `${name}: needs a paid JožinWispr plan${at}.`;
+      return `${name}: not available in JožinWispr, which has no paid plans.`;
     case "notConnected":
       return `${name}: not connected; the user can connect it${at}.`;
     case "needsReconnect":
@@ -237,7 +235,7 @@ export function describeUnavailable(unavailable: ReadonlyArray<UnavailableCapabi
   }
   if (delivering.length > 0) {
     // Writing the text never needed a connector: only sending it does. Connecting helps only a
-    // connector that isn't connected; one that needs a paid plan or a sign-in can't be connected yet.
+    // connector that isn't connected; one that needs an account can't be connected here.
     const canConnect = delivering.every(
       (item) => item.reason === "notConnected" || item.reason === "needsReconnect"
     );
@@ -248,9 +246,8 @@ export function describeUnavailable(unavailable: ReadonlyArray<UnavailableCapabi
         (canConnect
           ? 'on how they can have you send it for them (for example: "Connect Slack and I can ' +
             'post this for you.")'
-          : "on what sending it needs, as its line below says, never on connecting it, which " +
-            "they can't do yet (on a free plan, for example: \"Sending Slack messages needs a " +
-            "paid JožinWispr plan, so I've written it here for you to copy.\")") +
+          : "saying that you can't send it from here (for example: \"I can't send Slack messages " +
+            "from JožinWispr, so I've written it here for you to copy.\")") +
         "; leave that sentence out when only their admin can turn it on. For anything else, " +
         "briefly tell them how to enable it:\n" +
         describeList(delivering)

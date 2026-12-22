@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { hasValidatedAuthContext } from "../lib/authRequestContext";
 import { isSpaceInWorkspaceScope } from "../lib/workspaceSelection";
 import { getRunnableSpeechModel, isCatalogPending } from "../models/registryData";
 import { getManagedTranscriptionResolution } from "../services/managedTranscription";
@@ -10,7 +9,7 @@ import {
 import type { MeetingRecordingStartOperation } from "../helpers/meetingRecordingSession";
 import type { LocalTranscriptionProvider, NoteItem } from "../types/electron";
 import { getSettings, selectMeetingLocalModel } from "./settingsStore";
-import { isAudioFeatureAllowed, isModeAllowedByPolicy } from "./policyRules";
+import { isAudioFeatureAllowed } from "./policyRules";
 import { usePolicyStore } from "./policyStore";
 import { useWorkspaceStore } from "./workspaceStore";
 
@@ -27,7 +26,8 @@ export interface MeetingModelRecoveryRequest extends MeetingModelIssue {
 
 type RecoveryChoice =
   | { kind: "local"; provider: LocalTranscriptionProvider; modelId: string }
-  | { kind: "cloud" | "retry" | "cancel" };
+  | { kind: "retry" }
+  | { kind: "cancel" };
 
 export const useMeetingModelRecovery = create<{ request: MeetingModelRecoveryRequest | null }>(
   () => ({
@@ -50,19 +50,6 @@ export function answerMeetingModelRecovery(sessionId: string, choice: RecoveryCh
   resolveChoice = null;
   useMeetingModelRecovery.setState({ request: null });
   resolve?.(choice);
-}
-
-export function canUseMeetingRecoveryCloud(): boolean {
-  const policy = usePolicyStore.getState();
-  return (
-    getSettings().isSignedIn &&
-    hasValidatedAuthContext() &&
-    !policy.localOnly &&
-    navigator.onLine !== false &&
-    isAudioFeatureAllowed(policy, "meeting") &&
-    isModeAllowedByPolicy(policy, "transcription", "openwhispr") &&
-    !getManagedTranscriptionResolution("realtime")
-  );
 }
 
 export async function checkMeetingModel(
@@ -93,7 +80,7 @@ export async function recoverMeetingModel(
   provider: LocalTranscriptionProvider | undefined,
   background: boolean,
   { noteId, canAutoStart }: { noteId: number | null; canAutoStart?: () => boolean }
-): Promise<{ mode: "local" | "cloud"; note: NoteItem | null } | null> {
+): Promise<{ note: NoteItem | null } | null> {
   const { sessionId } = operation;
   const accountId = usePolicyStore.getState().accountId;
   const workspaceId = useWorkspaceStore.getState().activeWorkspaceId;
@@ -122,15 +109,13 @@ export async function recoverMeetingModel(
       continue;
     }
     let capability: Awaited<ReturnType<typeof checkMeetingRecoveryInstallation>> = null;
-    if (choice.kind === "local") {
-      try {
-        capability = await checkMeetingRecoveryInstallation(choice.provider, choice.modelId);
-      } catch {
-        issue = { ...issue, inventoryError: true };
-        continue;
-      }
-      if (!current()) break;
+    try {
+      capability = await checkMeetingRecoveryInstallation(choice.provider, choice.modelId);
+    } catch {
+      issue = { ...issue, inventoryError: true };
+      continue;
     }
+    if (!current()) break;
     let note: NoteItem | null = null;
     if (noteId != null) {
       const spaces = await window.electronAPI.getSpaces?.();
@@ -147,13 +132,9 @@ export async function recoverMeetingModel(
         break;
     }
     if (!current()) break;
-    if (choice.kind === "cloud" && canUseMeetingRecoveryCloud()) return { mode: "cloud", note };
-    if (
-      choice.kind === "local" &&
-      isMeetingRecoveryCandidateEligible(choice.provider, choice.modelId, capability)
-    ) {
+    if (isMeetingRecoveryCandidateEligible(choice.provider, choice.modelId, capability)) {
       selectMeetingLocalModel(choice.modelId, choice.provider);
-      return { mode: "local", note };
+      return { note };
     }
     // Refresh the options when the inventory changes under the user's click.
     issue = { ...issue, inventoryError: false };

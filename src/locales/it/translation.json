@@ -1748,8 +1748,7 @@
     "managedByOrg": "Alcune impostazioni sono gestite dalla tua organizzazione.",
     "managedAccount": "Account gestito",
     "groups": {
-      "account": "Account",
-      "workspace": "Area di lavoro",
+      "general": "Generali",
       "aiModels": "Modelli IA",
       "system": "Sistema"
     },

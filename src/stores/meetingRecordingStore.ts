@@ -3,7 +3,6 @@ import { getManagedTranscriptionResolution } from "../services/managedTranscript
 import { create } from "zustand";
 import {
   answerMeetingModelRecovery,
-  canUseMeetingRecoveryCloud,
   checkMeetingModel,
   recoverMeetingModel,
   showMeetingModelRecovery,
@@ -257,7 +256,6 @@ const describeMeetingSetupError = (err: unknown): string => {
     messageParams?: Record<string, string | number>;
   };
   if (code === "AUTH_EXPIRED" || code === "AUTH_REQUIRED") return "signInRequired";
-  if (code === "MEETING_LIMIT_REACHED") return "meetingLimitReached";
   if (code && MEETING_POLICY_REFUSALS.has(code)) return code;
   if (code === "MEETING_CONNECTION_RETRIES_EXHAUSTED" && !messageKey)
     return "connectionStartFailed";
@@ -867,11 +865,11 @@ function isMeetingAllowedByPolicy(policy: PolicyDecisionSnapshot): boolean {
 
 const PROVIDER_FETCH_DEADLINE_MS = 1_500;
 
-async function ensureCloudMeetingProvidersLoaded(cloudForThisRecording = false): Promise<void> {
+async function ensureCloudMeetingProvidersLoaded(): Promise<void> {
   if (useStreamingProvidersStore.getState().providers !== null) return;
   if (!window.electronAPI?.getNoteRecordingConfig) return;
   const resolved = selectResolvedMeetingTranscription(getSettings());
-  if (!cloudForThisRecording && resolved.transcriptionMode !== "openwhispr") return;
+  if (resolved.transcriptionMode !== "openwhispr") return;
   let timer: ReturnType<typeof setTimeout> | null = null;
   try {
     await Promise.race([
@@ -895,7 +893,7 @@ async function resolveReadyMeetingStart(
   args: StartRecordingArgs;
 } | null> {
   const { args } = pending;
-  await ensureCloudMeetingProvidersLoaded(false);
+  await ensureCloudMeetingProvidersLoaded();
   if (!operation.isCurrent()) return null;
   const options = getMeetingTranscriptionOptions(false, args.attendeeNames);
   const start = { args, options };
@@ -930,18 +928,12 @@ async function resolveReadyMeetingStart(
     return null;
   });
   if (!choice) return null;
-  const cloud = choice.mode === "cloud";
-  if (cloud ? !canUseMeetingRecoveryCloud() : !isMeetingAllowedByPolicy(usePolicyStore.getState()))
-    return null;
+  if (!isMeetingAllowedByPolicy(usePolicyStore.getState())) return null;
   const nextArgs = choice.note
     ? { ...args, seedSegments: undefined, ...getMeetingNoteRecordingArgs(choice.note) }
     : args;
-  if (cloud) {
-    await ensureCloudMeetingProvidersLoaded(true);
-    if (!operation.isCurrent()) return null;
-  }
-  const confirmed = getMeetingTranscriptionOptions(cloud, nextArgs.attendeeNames);
-  if (cloud ? confirmed.mode !== "openwhispr" : confirmed.provider !== "local") return null;
+  const confirmed = getMeetingTranscriptionOptions(false, nextArgs.attendeeNames);
+  if (confirmed.provider !== "local") return null;
   return {
     options: confirmed,
     args: nextArgs,
@@ -1468,7 +1460,7 @@ export function prepareTranscription(
         if (isRecordingFlag || isStoppingFlag) return requestGen;
       }
 
-      await ensureCloudMeetingProvidersLoaded(false);
+      await ensureCloudMeetingProvidersLoaded();
       if (generation !== prepareGeneration) return requestGen;
       if (isRecordingFlag || isStoppingFlag) return requestGen;
 
@@ -1715,7 +1707,6 @@ async function startRecordingAttempt(
     // When retrying after a mid-start missing-model failure (#3502), let the user pick
     // a replacement model before re-prompting for a fresh participant notice.
     const isRecoveryRetry = Boolean(previousIssue);
-    let recoveredCloud = false;
     const meetingsPolicy = (): OrgPolicy["meetings"] => usePolicyStore.getState().policy?.meetings;
     // Avoid prematurely posting a public chat notice when a local model is already
     // missing on initial start (skip preflight if externalAttendees is blocked so
@@ -1767,9 +1758,6 @@ async function startRecordingAttempt(
           automaticStartCancelled = true;
           return;
         }
-        recoveredCloud =
-          recovered.options.mode === "openwhispr" &&
-          getSettings().meetingTranscriptionMode === "local";
         pending.args = recovered.args;
         args = recovered.args;
         previousIssue = undefined;
@@ -2008,21 +1996,12 @@ async function startRecordingAttempt(
         if (requested !== policyCheckedRequest && refuseBlockedMeeting()) break;
         pending.choosingModel = false;
         const isCurrent = (): boolean => startOperation.isCurrent() && pending.args === requested;
-        const confirmedCloud =
-          recoveredCloud && canUseMeetingRecoveryCloud()
-            ? getMeetingTranscriptionOptions(true)
-            : null;
-        const resolved = recoveredCloud
-          ? confirmedCloud?.mode === "openwhispr"
-            ? { options: confirmedCloud, args: requested }
-            : null
-          : await resolveReadyMeetingStart(
-              { ...startOperation, isCurrent },
-              pending,
-              previousIssue
-            );
+        const resolved = await resolveReadyMeetingStart(
+          { ...startOperation, isCurrent },
+          pending,
+          previousIssue
+        );
         if (!isCurrent()) {
-          recoveredCloud = false;
           previousIssue = undefined;
           continue;
         }

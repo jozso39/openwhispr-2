@@ -69,7 +69,6 @@ export interface LocalSetupPlan {
   /** The organization keeps AI models off this device, so chat and notes run where it chose. */
   organizationRunsText: boolean;
   /** False under a policy that keeps AI on this device, where recommending Cloud would be a dead end. */
-  cloudAllowed: boolean;
 }
 export type LocalSetupSwitches = { cleanup: boolean; assistant: boolean };
 
@@ -436,10 +435,9 @@ export function buildLocalSetupPlan(input: {
       ? { kind: "llamaVulkan", id: "llama-vulkan", bytes: packBytes }
       : null;
 
-  const cloudAllowed = TEXT_MODES_OFF_DEVICE.some((mode) =>
-    isModeAllowedByPolicy(policy, "llm", mode)
-  );
-  const organizationRunsText = !localTextAllowed && cloudAllowed;
+  const organizationRunsText =
+    !localTextAllowed &&
+    TEXT_MODES_OFF_DEVICE.some((mode) => isModeAllowedByPolicy(policy, "llm", mode));
 
   return {
     machineType,
@@ -455,7 +453,6 @@ export function buildLocalSetupPlan(input: {
     graphicsPack,
     startingSwitches: { cleanup: machine.cleanup.startsOn !== false, assistant: true },
     organizationRunsText,
-    cloudAllowed,
   };
 }
 

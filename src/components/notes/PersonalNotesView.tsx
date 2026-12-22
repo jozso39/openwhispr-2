@@ -112,7 +112,6 @@ import { getMeetingNoteRecordingArgs } from "../../helpers/meetingRecordingNote"
 import { handleMeetingRecordingRequest } from "../../helpers/meetingRecordingRequest";
 import { markIntroSeen, NOTES_STRUCTURE_INTRO, shouldShowIntro } from "../../lib/versionedIntro";
 import { useModalGate } from "../../stores/modalGateStore";
-import type { InvitationNotesEntry } from "../../hooks/useInvitationNotesEntry";
 import {
   applyNoteDraftMutation,
   collectPendingNoteWrites,
@@ -187,8 +186,6 @@ interface PersonalNotesViewProps {
     noteSessionId?: string;
   } | null;
   onMeetingRecordingRequestHandled?: () => void;
-  invitationEntry?: InvitationNotesEntry | null;
-  onInvitationEntryHandled?: () => void;
   canAutoStartMeeting: () => boolean;
   /** ControlPanel holds the workspace intro until this view has mounted after a join. */
   notesHandOff?: boolean;
@@ -205,8 +202,6 @@ export default function PersonalNotesView({
   onOpenSettings,
   meetingRecordingRequest,
   onMeetingRecordingRequestHandled,
-  invitationEntry,
-  onInvitationEntryHandled,
   canAutoStartMeeting,
   notesHandOff = false,
   onNotesHandOffDone,
@@ -572,60 +567,17 @@ export default function PersonalNotesView({
     isSignedIn &&
     teamSpacesAvailable &&
     !isSidePanelLayout;
-  // Arriving via an accepted invitation reopens the structure intro even when
-  // this device has already seen it, and even before notes onboarding is done
-  // (the dialog also renders in the onboarding branch below). It opens once per
-  // invitation, when no side panel is in the way, and holds the gate until then.
-  const [invitationIntroShownFor, setInvitationIntroShownFor] =
-    useState<PersonalNotesViewProps["invitationEntry"]>(null);
-  const invitationIntroDue =
-    invitationEntry != null && !isSidePanelLayout && invitationIntroShownFor !== invitationEntry;
-  useModalGate("notesStructureIntroPending", structureIntroDue || invitationIntroDue);
+  useModalGate("notesStructureIntroPending", structureIntroDue);
 
   useEffect(() => {
     if (structureIntroDue && !isTreeLoading) setShowStructureIntro(true);
   }, [structureIntroDue, isTreeLoading]);
-
-  useEffect(() => {
-    if (!invitationIntroDue) return;
-    setShowStructureIntro(true);
-    setInvitationIntroShownFor(invitationEntry);
-  }, [invitationIntroDue, invitationEntry]);
 
   // Releases ControlPanel's hand-off gate in the same render that opens the structure intro just
   // above; a due intro already holds its own gate, so the workspace intro never slips in between.
   useEffect(() => {
     if (notesHandOff) onNotesHandOffDone?.();
   }, [notesHandOff, onNotesHandOffDone]);
-
-  // The acceptance modal starts a sync before navigating here. Once the first
-  // space the invitation granted (directly or via a team) appears in the local
-  // mirror, take the user to it instead of leaving the newly shared content
-  // hidden behind Personal.
-  useEffect(() => {
-    if (!invitationEntry) return;
-    const invitedTeamIds = new Set(invitationEntry.teamIds);
-    const invitedSpaceIds = new Set(invitationEntry.spaceIds);
-    // Workspace owners/admins receive implicit access, so their invitation
-    // may enumerate no grants at all. In that case, open the first accessible
-    // team space belonging to the accepted workspace.
-    const anyGrant = invitedTeamIds.size === 0 && invitedSpaceIds.size === 0;
-    const invitedSpace = spaces.find(
-      (space) =>
-        space.kind === "team" &&
-        space.workspace_id === invitationEntry.workspaceId &&
-        space.cloud_space_id != null &&
-        (anyGrant ||
-          invitedSpaceIds.has(space.cloud_space_id) ||
-          space.teams.some((team) => invitedTeamIds.has(team.id)))
-    );
-    if (!invitedSpace) return;
-
-    setActiveNoteId(null);
-    revealContainer(invitedSpace.id, null);
-    setActiveContext(invitedSpace.id, null);
-    onInvitationEntryHandled?.();
-  }, [invitationEntry, onInvitationEntryHandled, spaces]);
 
   const handleStructureIntroOpenChange = useCallback((open: boolean) => {
     setShowStructureIntro(open);

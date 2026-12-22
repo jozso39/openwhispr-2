@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useAuth } from "../hooks/useAuth";
 import {
   Calendar,
   ChevronDown,
   ClipboardCheck,
   Clock,
   Eye,
-  Gift,
   Globe,
   Link,
   Mail,
@@ -36,7 +36,6 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Textarea } from "./ui/textarea";
 import { useSettingsStore } from "../stores/settingsStore";
-import { useAuth } from "../hooks/useAuth";
 import { useListsOwnerRevision } from "../hooks/useListsOwnerRevision";
 import {
   SNIPPET_PICKER_VARIABLES,
@@ -509,12 +508,10 @@ function SnippetsEditor({
   const { t } = useTranslation();
   const snippets = useSettingsStore((settings) => settings.snippets);
   const setSnippets = useSettingsStore((settings) => settings.setSnippets);
-  const { isSignedIn } = useAuth();
   const [editorState, setEditorState] = useState<{ open: boolean; snippet: Snippet | null }>({
     open: false,
     snippet: null,
   });
-  const [referralLink, setReferralLink] = useState<string | null>(null);
   const lastCreateRequest = useRef(createRequest);
 
   useEffect(() => {
@@ -523,24 +520,6 @@ function SnippetsEditor({
     }
     lastCreateRequest.current = createRequest;
   }, [createRequest]);
-
-  useEffect(() => {
-    if (!isSignedIn) {
-      setReferralLink(null);
-      return;
-    }
-    let cancelled = false;
-    void Promise.resolve(window.electronAPI?.getReferralStats?.())
-      .then((stats) => {
-        if (!cancelled && typeof stats?.referralLink === "string" && stats.referralLink.trim()) {
-          setReferralLink(stats.referralLink.trim());
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [isSignedIn]);
 
   const presets = useMemo<SnippetPreset[]>(() => {
     const items: SnippetPreset[] = [
@@ -559,17 +538,8 @@ function SnippetsEditor({
         icon: Link,
       },
     ];
-    if (referralLink) {
-      items.splice(1, 0, {
-        id: "referral",
-        label: t("dictionary.snippets.presets.referralLabel"),
-        trigger: t("dictionary.snippets.presets.referralTrigger"),
-        replacement: t("dictionary.snippets.presets.referralReplacement", { link: referralLink }),
-        icon: Gift,
-      });
-    }
     return items;
-  }, [referralLink, t]);
+  }, [t]);
 
   const triggerExists = (value: string, except?: string) => {
     const lower = value.toLowerCase();

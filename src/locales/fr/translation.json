@@ -1842,8 +1842,7 @@
     "managedByOrg": "Certains paramètres sont gérés par votre organisation.",
     "managedAccount": "Compte géré",
     "groups": {
-      "account": "Compte",
-      "workspace": "Espace de travail",
+      "general": "Général",
       "aiModels": "Modèles IA",
       "system": "Système"
     },

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import {
   loadMeetingRecoveryCandidates,
@@ -6,7 +6,6 @@ import {
 } from "../../helpers/meetingRecoveryCandidates";
 import { LOCAL_MODELS_CHANGED_EVENT } from "../../hooks/useModelDownload";
 import { usePolicySnapshot } from "../../hooks/usePolicy";
-import { subscribeAuthRequestContext } from "../../lib/authRequestContext";
 import {
   getRegistryData,
   getRunnableSpeechModel,
@@ -15,7 +14,6 @@ import {
 import { useEnterpriseIdentityStore } from "../../stores/enterpriseIdentityStore";
 import {
   answerMeetingModelRecovery,
-  canUseMeetingRecoveryCloud,
   type MeetingModelRecoveryRequest,
 } from "../../stores/meetingModelRecovery";
 import { allowedLocalModelIds, isModeAllowedByPolicy } from "../../stores/policyRules";
@@ -27,22 +25,6 @@ import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { useToast } from "../ui/useToast";
 
-function subscribeCloud(listener: () => void): () => void {
-  window.addEventListener("online", listener);
-  window.addEventListener("offline", listener);
-  const unsubscribe = [
-    useSettingsStore.subscribe(listener),
-    usePolicyStore.subscribe(listener),
-    useEnterpriseIdentityStore.subscribe(listener),
-    subscribeAuthRequestContext(listener),
-  ];
-  return () => {
-    window.removeEventListener("online", listener);
-    window.removeEventListener("offline", listener);
-    unsubscribe.forEach((stop) => stop());
-  };
-}
-
 function RecoveryChoices({ request }: { request: MeetingModelRecoveryRequest }): ReactElement {
   const { t, i18n } = useTranslation();
   const title = useRef<HTMLHeadingElement>(null);
@@ -50,7 +32,6 @@ function RecoveryChoices({ request }: { request: MeetingModelRecoveryRequest }):
   const [candidates, setCandidates] = useState<MeetingRecoveryCandidate[] | null>(null);
   const [listFailed, setListFailed] = useState(false);
   const [selectedId, setSelectedId] = useState("");
-  const cloudAvailable = useSyncExternalStore(subscribeCloud, canUseMeetingRecoveryCloud);
   const policy = usePolicySnapshot();
   const allowedIds = allowedLocalModelIds(policy, "transcription");
   const { whisperModels, parakeetModels } = getRegistryData();
@@ -193,28 +174,12 @@ function RecoveryChoices({ request }: { request: MeetingModelRecoveryRequest }):
             {t("common.retry")}
           </Button>
         )}
-        {cloudAvailable && (inventoryFailed || candidates !== null) && (
-          <div className="grid gap-2">
-            <Button
-              variant={selected || inventoryFailed ? "outline" : "default"}
-              onClick={() => {
-                if (canUseMeetingRecoveryCloud())
-                  answerMeetingModelRecovery(sessionId, { kind: "cloud" });
-              }}
-            >
-              {t("notes.meeting.modelRecovery.cloud")}
-            </Button>
-            <p className="text-xs text-secondary">
-              {t("notes.meeting.modelRecovery.cloudDisclosure")}
-            </p>
-          </div>
-        )}
         {!canDownload && candidates?.length === 0 && (
           <LocalModelPolicyNotice scope="transcription" hasSupportedModel={false} />
         )}
         {canDownload && !inventoryFailed && candidates !== null && (
           <Button
-            variant={selected || cloudAvailable ? "outline" : "default"}
+            variant={selected ? "outline" : "default"}
             onClick={() => {
               cancel();
               openProviderSettings("noteRecording");

@@ -1842,8 +1842,7 @@
     "managedByOrg": "Einige Einstellungen werden von Ihrer Organisation verwaltet.",
     "managedAccount": "Verwaltetes Konto",
     "groups": {
-      "account": "Konto",
-      "workspace": "Workspace",
+      "general": "Allgemein",
       "aiModels": "KI-Modelle",
       "system": "System"
     },

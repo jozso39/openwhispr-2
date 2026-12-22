@@ -72,12 +72,7 @@ import {
 import { isStaleDeviceError } from "./staleMicDevice";
 import { describeMicStartError } from "./micStartError";
 import { shouldSaveDiscardedRecording } from "./discardedRecording";
-import {
-  ANALYTICS_COUNTER_VERSION,
-  countSpokenWords,
-  localDateKey,
-  resolveAnalyticsMode,
-} from "./analytics";
+import { countSpokenWords, localDateKey, resolveAnalyticsMode } from "./analytics";
 import * as settingsStoreModule from "../stores/settingsStore";
 import {
   getSettings,
@@ -93,7 +88,6 @@ import {
   effectiveAudioRetentionDays,
   effectiveLocalHistoryEnabled,
   isAgentAllowed,
-  isCloudBackupAllowed,
   isLlmSelectionAllowed,
   isLocalChoiceRefusal,
   isLocalModelAllowedByPolicy,
@@ -418,20 +412,6 @@ function limitRefusalReport(report, keepsRecording) {
     ...report,
     recordingKept: keepsRecording && dataRetentionEnabled && audioRetentionDays > 0,
   };
-}
-
-// Insights sync is opt-in, so nothing analytics-only may ride along on a cloud
-// request until the user has enabled it. History retention gates it too: the
-// local write below the same gate is skipped, and the cloud must not keep rows
-// the device never recorded. Managed workspaces that forbid cloud backup forbid
-// these counters with it — they are user data leaving the device like any other.
-function analyticsSyncEnabled(settings = getSettings()) {
-  return (
-    settings.isSignedIn &&
-    settings.insightsSyncEnabled &&
-    isCloudBackupAllowed(usePolicyStore.getState()) &&
-    getEffectiveRetentionPreferences().dataRetentionEnabled
-  );
 }
 
 // Shared by the agent route and its text-only retry, which needs the prompt
@@ -1933,13 +1913,7 @@ class AudioManager {
       }
 
       this._recordingOwner = sameOwner;
-      const activationGeneration = this._activationCaptureGeneration ?? 0;
-      if (
-        !sameOwner() ||
-        !(await this._beginActivationCapture()) ||
-        activationGeneration !== (this._activationCaptureGeneration ?? 0)
-      )
-        return false;
+      if (!sameOwner()) return false;
       const startRequestedAt = performance.now();
       prepared = forceDefaultMic ? null : await this.preparedMicCapture.take();
       const constraints =
@@ -1954,7 +1928,6 @@ class AudioManager {
           micStream.getTracks().forEach((track) => track.stop());
           this._markCaptureStreamReleased();
         }
-        this._cancelActivationCapture(this._takeActivationCapture());
         return false;
       }
       const micReadyAt = performance.now();
@@ -2114,7 +2087,6 @@ class AudioManager {
 
       return true;
     } catch (error) {
-      this._cancelActivationCapture(this._takeActivationCapture());
       // A prepared value the recording never adopted still owns a live stream
       // (and possibly a pre-roll recorder); release it before any retry.
       freshTap?.close();
@@ -2201,20 +2173,15 @@ class AudioManager {
     // Taken now, so a cancelled pipeline that settles late can't end the next
     // recording's spool.
     const spool = this._takeRecordingSpool();
-    const activationCapture = this._takeActivationCapture();
     try {
-      if (activationCapture)
-        void window.electronAPI?.stopActivationCapture?.(activationCapture).catch(() => {});
-      await this._finalizeBatchRecording(finalSegment, activationCapture);
+      await this._finalizeBatchRecording(finalSegment);
     } finally {
-      this._cancelActivationCapture(activationCapture);
       spool?.finish();
     }
   }
 
-  async _finalizeBatchRecording(finalSegment, activationCapture = null) {
+  async _finalizeBatchRecording(finalSegment) {
     const processingPipeline = this._startProcessingPipeline();
-    processingPipeline.activationCapture = activationCapture;
     const wasCancelled = () => this._shouldAbandonProcessingPipeline(processingPipeline);
     this.micRecovery.stop();
     this.teardownSpeechGate();
@@ -2432,7 +2399,6 @@ class AudioManager {
   }
 
   cancelRecording() {
-    this._cancelActivationCapture(this._takeActivationCapture());
     this.micRecovery.stop();
     if (this._rotatingBatchRecorder) {
       this._cancelRequestedDuringMicRecovery = true;
@@ -2610,7 +2576,6 @@ class AudioManager {
   }
 
   cancelProcessing() {
-    this._cancelActivationCapture(this._activeProcessingPipeline?.activationCapture);
     if (this.isProcessing) {
       if (this._connectingCaptureStop && this.streamingStartInProgress) {
         void this.cancelStreamingRecording();
@@ -2745,7 +2710,6 @@ class AudioManager {
   // pill only leaves its processing state. Its audio is kept as a discarded
   // history entry (see _saveIgnoredDictation).
   _ignoreDictation(pipeline, dictationGate, audioBlob, analyticsOccurredAt) {
-    this._cancelActivationCapture(pipeline.activationCapture);
     if (!this._settleProcessingPipeline(pipeline)) return;
     this._saveIgnoredDictation(dictationGate, audioBlob, analyticsOccurredAt);
     this.onTranscriptionComplete?.({ success: true, text: "", ignored: true });
@@ -2972,8 +2936,7 @@ class AudioManager {
 
       result = {
         ...result,
-        // Every lane's recording names its capture, as OpenWhispr Cloud's
-        // already do, so its Insights row and its funnel fact share one id.
+        // Every lane's recording names its capture, which is its Insights row's id.
         clientTranscriptionId: result?.clientTranscriptionId || crypto.randomUUID(),
         ...(metadata.analyticsOccurredAt
           ? { analyticsOccurredAt: metadata.analyticsOccurredAt }
@@ -2986,20 +2949,6 @@ class AudioManager {
         this._ignoreEmptyTranscript(pipeline, dictationGate, metadata, audioBlob);
         return;
       }
-      // Settles once the result is delivered and saved; the recording's spool
-      // waits for it, so a main process that hangs on the paste or the save
-      // can't take the audio with it.
-      await this._completeActivationCapture(pipeline.activationCapture, result);
-      if (wasCancelled()) {
-        pipeline.resultHandled = this._keepRouteFencedDictation(
-          pipeline.sameOwner,
-          metadata,
-          result.text || "",
-          audioBlob
-        );
-        return;
-      }
-      this._recordDictationCompleted(result);
       pipeline.resultHandled = this.onTranscriptionComplete?.(result, pipeline.sameOwner);
 
       if (result?.source === "openwhispr") {
@@ -4589,10 +4538,6 @@ class AudioManager {
     // would make without Hosted STT.
     const detectedLanguageFields = metadata.detectedLanguageFields || {};
     Object.assign(opts, detectedLanguageFields);
-    if (analyticsSyncEnabled(settings)) {
-      opts.analyticsOccurredAt = analyticsOccurredAt.toISOString();
-      opts.localDate = localDateKey(analyticsOccurredAt);
-    }
     // Only cloud cleanup writes a combined STT log; translation alone does not.
     // A voice assistant recording never runs cleanup, so this upload is its log.
     if (settings.useCleanupModel && isCloudCleanup && !this.voiceAgentRequested) {
@@ -5615,70 +5560,6 @@ class AudioManager {
     }
   }
 
-  async _beginActivationCapture() {
-    if (this._activationCapture || this.voiceAgentRequested) return true;
-    const generation = this._activationCaptureGeneration ?? 0;
-    try {
-      const id = await window.electronAPI?.beginActivationCapture?.();
-      if (generation !== (this._activationCaptureGeneration ?? 0)) {
-        this._cancelActivationCapture(id);
-        return false;
-      }
-      this._activationCapture = id;
-    } catch {
-      // Marketing capture must never interrupt dictation.
-    }
-    return generation === (this._activationCaptureGeneration ?? 0);
-  }
-
-  _takeActivationCapture() {
-    this._activationCaptureGeneration = (this._activationCaptureGeneration ?? 0) + 1;
-    const id = this._activationCapture;
-    this._activationCapture = null;
-    return id;
-  }
-
-  _cancelActivationCapture(id) {
-    if (id) void window.electronAPI?.cancelActivationCapture?.(id).catch(() => {});
-  }
-
-  async _completeActivationCapture(id, result) {
-    if (!id) return;
-    const words =
-      result?.success && !result.assistantConversation && !result.selectionEdit
-        ? countSpokenWords(result.rawText)
-        : 0;
-    try {
-      await window.electronAPI?.finishActivationCapture?.(id, words);
-    } catch {
-      // The main-process pending capture fences completeness after write failure.
-    }
-  }
-
-  // The dashboard's first-200-words fact, by the activation capture's rule:
-  // the original words before cleanup, never an assistant command or a
-  // selection edit. Neither awaited nor allowed to throw, so it can't hold up
-  // or break the paste.
-  _recordDictationCompleted(result) {
-    try {
-      const words =
-        result?.success && !result.assistantConversation && !result.selectionEdit
-          ? countSpokenWords(result.rawText)
-          : 0;
-      if (words === 0 || !result.clientTranscriptionId) return;
-      void window.electronAPI
-        ?.recordDictationCompleted?.({
-          captureId: result.clientTranscriptionId,
-          words,
-          mode: resolveAnalyticsMode(getSettings(), this.lastAudioMetadata?.provider),
-          ...(result.analyticsOccurredAt ? { startedAt: result.analyticsOccurredAt } : {}),
-        })
-        .catch(() => {});
-    } catch {
-      // Measurement must never interrupt dictation.
-    }
-  }
-
   async saveTranscription(
     text,
     rawText = null,
@@ -6436,12 +6317,7 @@ class AudioManager {
 
       this.stopRequestedDuringStreamingStart = false;
       this._recordingOwner = sameOwner;
-      const activationGeneration = this._activationCaptureGeneration ?? 0;
-      if (
-        !sameOwner() ||
-        !(await this._beginActivationCapture()) ||
-        activationGeneration !== (this._activationCaptureGeneration ?? 0)
-      ) {
+      if (!sameOwner()) {
         this._settleStreamingStart();
         return false;
       }
@@ -6920,7 +6796,6 @@ class AudioManager {
       return true;
     } catch (error) {
       const stopRequested = this.stopRequestedDuringStreamingStart;
-      this._cancelActivationCapture(this._takeActivationCapture());
       this._settleStreamingStart();
       this.stopRequestedDuringStreamingStart = false;
       if (streamingPreviewOpened) {
@@ -7146,9 +7021,6 @@ class AudioManager {
     this.micRecovery.stop();
 
     const completion = this.finishAssemblyAiCapture();
-    if (this._activationCapture) {
-      void window.electronAPI?.stopActivationCapture?.(this._activationCapture).catch(() => {});
-    }
     this._earlyStreamingCaptureStop = {
       stoppedAt: Date.now(),
       completion,
@@ -7176,9 +7048,7 @@ class AudioManager {
 
     const sessionId = this._activeStreamingSessionId;
     const spool = this._takeRecordingSpool();
-    const delivery = { activationCapture: this._takeActivationCapture(), batchFallback };
-    if (delivery.activationCapture && !this._earlyStreamingCaptureStop)
-      void window.electronAPI?.stopActivationCapture?.(delivery.activationCapture).catch(() => {});
+    const delivery = { batchFallback };
     const stopPromise = this._finalizeStreamingRecording(sessionId, delivery);
     this._streamingStopPromise = stopPromise;
     this._streamingStopMode = "finalize";
@@ -7186,7 +7056,6 @@ class AudioManager {
       return await stopPromise;
     } finally {
       // The stop settles at delivery; the spool waits until the result is saved.
-      this._cancelActivationCapture(delivery.activationCapture);
       if (spool) void Promise.resolve(delivery.resultHandled).finally(() => spool.finish());
       if (this._streamingStopPromise === stopPromise) {
         this._streamingStopPromise = null;
@@ -7223,7 +7092,6 @@ class AudioManager {
   }
 
   async cancelStreamingRecording() {
-    this._cancelActivationCapture(this._takeActivationCapture());
     if (!this._streamingStopPromise) this._streamingGatePcm = null;
     if (this._streamingStopPromise) {
       if (this._streamingStopMode === "finalize") {
@@ -7499,7 +7367,6 @@ class AudioManager {
       if (wasCancelled()) return keepFencedTranscript();
       if (!fallbackBlob?.size) return true;
       const pipeline = this._startProcessingPipeline();
-      pipeline.activationCapture = delivery.activationCapture;
       this._localSpeechGateState = this._streamingSpeechGateState;
       const startCueMs = this._takeStartCueMs();
       const speechGatePcm = this._takeStreamingGatePcm();
@@ -8138,19 +8005,6 @@ class AudioManager {
         model: batchFallbackResult ? null : streamingSttModel || null,
       };
       if (wasCancelled()) return keepFencedTranscript();
-      const completion = {
-        success: true,
-        rawText: batchFallbackResult?.rawText ?? rawStreamingText,
-        assistantConversation: this.pendingAssistantConversation,
-        selectionEdit: this.pendingSelectionEdit,
-      };
-      await this._completeActivationCapture(delivery.activationCapture, completion);
-      if (wasCancelled()) return keepFencedTranscript();
-      this._recordDictationCompleted({
-        ...completion,
-        clientTranscriptionId,
-        analyticsOccurredAt: resultAnalyticsOccurredAt,
-      });
       delivery.resultHandled = this.onTranscriptionComplete?.(
         {
           success: true,
@@ -8195,19 +8049,7 @@ class AudioManager {
                   audioSizeBytes: streamingAudioBytesSent || undefined,
                   audioFormat: "linear16",
                   clientTotalMs,
-                  // Always sent, like the batch cloud path: this id is what
-                  // makes the row the server writes and the local one the same
-                  // event. Held back until opt-in, a later sync would push the
-                  // local copy under a second id and double every total.
                   clientTranscriptionId,
-                  ...(analyticsSyncEnabled()
-                    ? {
-                        localDate: localDateKey(analyticsOccurredAt),
-                        analyticsOccurredAt: analyticsOccurredAt.toISOString(),
-                        analyticsWordCount: streamingSttWordCount,
-                        analyticsCounterVersion: ANALYTICS_COUNTER_VERSION,
-                      }
-                    : {}),
                 }
               );
               if (!res.success) {

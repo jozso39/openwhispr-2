@@ -40,9 +40,9 @@ interface NotesOnboardingProps {
 export default function NotesOnboarding({ onComplete }: NotesOnboardingProps) {
   const { t } = useTranslation();
   const { toast } = useToast();
-  const { isProUser, isProLoading, isLLMConfigured, complete } = useNotesOnboarding();
+  const { isLLMConfigured, complete } = useNotesOnboarding();
   const templates = useActionsOfKind("template");
-  const [llmExpanded, setLlmExpanded] = useState(!isLLMConfigured && !isProUser);
+  const [llmExpanded, setLlmExpanded] = useState(!isLLMConfigured);
   const [createExpanded, setCreateExpanded] = useState(false);
   const [actionName, setActionName] = useState("");
   const [actionDescription, setActionDescription] = useState("");
@@ -139,60 +139,57 @@ export default function NotesOnboarding({ onComplete }: NotesOnboardingProps) {
           </p>
         </div>
 
-        {/* LLM Configuration — non-Pro only, deferred until pro status is known */}
-        {!isProLoading && !isProUser && (
-          <div className={cn(CARD_CLASS, isLLMConfigured ? CARD_DONE_CLASS : CARD_IDLE_CLASS)}>
-            <button
-              type="button"
-              onClick={() => setLlmExpanded(!llmExpanded)}
-              aria-expanded={llmExpanded}
-              className="flex w-full items-center justify-between px-5 py-4 text-start"
-            >
-              <div className="flex items-center gap-3">
-                <Zap
-                  size={16}
-                  className={cn(isLLMConfigured ? "text-green-solid/70" : "text-primary/45")}
-                />
-                <span className="text-sm font-medium text-primary">
-                  {t("notes.onboarding.llm.title")}
-                </span>
-                {isLLMConfigured && (
-                  <span className="text-xs font-medium text-green">
-                    {t("notes.onboarding.llm.configured")}
-                  </span>
-                )}
-              </div>
-              <ChevronRight
-                size={14}
-                className={cn(
-                  "text-primary/45 transition-transform duration-200",
-                  llmExpanded ? "rotate-90" : "rtl:rotate-180"
-                )}
+        <div className={cn(CARD_CLASS, isLLMConfigured ? CARD_DONE_CLASS : CARD_IDLE_CLASS)}>
+          <button
+            type="button"
+            onClick={() => setLlmExpanded(!llmExpanded)}
+            aria-expanded={llmExpanded}
+            className="flex w-full items-center justify-between px-5 py-4 text-start"
+          >
+            <div className="flex items-center gap-3">
+              <Zap
+                size={16}
+                className={cn(isLLMConfigured ? "text-green-solid/70" : "text-primary/45")}
               />
-            </button>
+              <span className="text-sm font-medium text-primary">
+                {t("notes.onboarding.llm.title")}
+              </span>
+              {isLLMConfigured && (
+                <span className="text-xs font-medium text-green">
+                  {t("notes.onboarding.llm.configured")}
+                </span>
+              )}
+            </div>
+            <ChevronRight
+              size={14}
+              className={cn(
+                "text-primary/45 transition-transform duration-200",
+                llmExpanded ? "rotate-90" : "rtl:rotate-180"
+              )}
+            />
+          </button>
 
-            {llmExpanded && (
-              <div className="space-y-4 px-5 pb-5" style={{ animation: "float-up 0.2s ease-out" }}>
-                <p className="text-sm leading-relaxed text-secondary">
-                  {t("notes.onboarding.llm.description")}
-                </p>
+          {llmExpanded && (
+            <div className="space-y-4 px-5 pb-5" style={{ animation: "float-up 0.2s ease-out" }}>
+              <p className="text-sm leading-relaxed text-secondary">
+                {t("notes.onboarding.llm.description")}
+              </p>
 
-                <ReasoningModelSelector
-                  selectionScope="dictationCleanup"
-                  reasoningModel={cleanupConfig.model}
-                  setReasoningModel={setCleanupModel}
-                  localReasoningProvider={cleanupConfig.provider}
-                  setLocalReasoningProvider={setCleanupProvider}
-                  cloudReasoningBaseUrl={cleanupConfig.cloudBaseUrl ?? ""}
-                  setCloudReasoningBaseUrl={setCleanupCloudBaseUrl}
-                  customReasoningApiKey={cleanupConfig.customApiKey ?? ""}
-                  setCustomReasoningApiKey={setCleanupCustomApiKey}
-                  setReasoningMode={setCleanupMode}
-                />
-              </div>
-            )}
-          </div>
-        )}
+              <ReasoningModelSelector
+                selectionScope="dictationCleanup"
+                reasoningModel={cleanupConfig.model}
+                setReasoningModel={setCleanupModel}
+                localReasoningProvider={cleanupConfig.provider}
+                setLocalReasoningProvider={setCleanupProvider}
+                cloudReasoningBaseUrl={cleanupConfig.cloudBaseUrl ?? ""}
+                setCloudReasoningBaseUrl={setCleanupCloudBaseUrl}
+                customReasoningApiKey={cleanupConfig.customApiKey ?? ""}
+                setCustomReasoningApiKey={setCleanupCustomApiKey}
+                setReasoningMode={setCleanupMode}
+              />
+            </div>
+          )}
+        </div>
 
         {/* System Audio Permission */}
         {shouldShowSystemAudioPermission && (

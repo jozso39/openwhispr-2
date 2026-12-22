@@ -2,7 +2,7 @@ import { useRegistryVersion } from "../../hooks/useRegistryVersion";
 import type { RefObject } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslation } from "react-i18next";
-import { Cloud, Key, Cpu, Network, Building2, ShieldCheck, AlertTriangle } from "../icons";
+import { Key, Cpu, Network, Building2, ShieldCheck, AlertTriangle } from "../icons";
 import {
   LLM_ENTERPRISE_POLICY_PROVIDER_IDS,
   LLM_POLICY_PROVIDER_IDS,
@@ -37,7 +37,6 @@ import {
 } from "../../stores/enterpriseIdentityStore";
 import { requiresManagedAnthropic } from "../../stores/policyRules";
 import { modeSwitchPatch } from "../../utils/llmModeSwitch";
-import { requestSignIn } from "../../utils/requestSignIn";
 import TestConnectionButton from "../TestConnectionButton";
 import { getEnterpriseCallSettings } from "../../services/ai/enterpriseSettings";
 import { Button } from "../ui/button";
@@ -75,7 +74,6 @@ export default function InferenceConfigEditor({
         : resolved;
     })
   );
-  const isSignedIn = useSettingsStore((s) => s.isSignedIn);
   const keepLocalModelLoaded = useSettingsStore((s) => s.keepLocalModelLoaded);
   const setKeepLocalModelLoaded = useSettingsStore((s) => s.setKeepLocalModelLoaded);
   const enterpriseSetupMode = useSettingsStore((s) => s.enterpriseSetupMode);
@@ -97,14 +95,6 @@ export default function InferenceConfigEditor({
   const { modes, effectiveMode, isModeAllowed } = usePolicyModeOptions<InferenceModeOption>(
     (
       [
-        {
-          id: "openwhispr",
-          label: t("settingsPage.aiModels.modes.openwhispr"),
-          description: t("settingsPage.aiModels.modes.openwhisprDesc"),
-          icon: <Cloud className="w-4 h-4" />,
-          disabled: !isSignedIn,
-          signInRequired: !isSignedIn,
-        },
         {
           id: "providers",
           label: t("settingsPage.aiModels.modes.providers"),
@@ -147,10 +137,6 @@ export default function InferenceConfigEditor({
 
   const handleModeSelect = (mode: InferenceMode) => {
     if (!isModeAllowed(mode)) return;
-    if (mode === "openwhispr" && !isSignedIn) {
-      requestSignIn();
-      return;
-    }
     if (mode === effectiveMode) return;
 
     setResolvedLLMConfig(

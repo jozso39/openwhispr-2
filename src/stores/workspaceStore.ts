@@ -11,7 +11,6 @@ import {
   withDefaultFirst,
 } from "../lib/workspaceSwitcher";
 import { isControlPanelWindow } from "../utils/windowContext";
-import { clearCachedLeaderboards } from "../lib/insightsCache";
 
 interface WorkspaceState {
   workspaces: Workspace[];
@@ -502,8 +501,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       const toRelocate = await confirmedLost([...new Set([...lost, ...orphaned])]);
       if (!current()) return;
       if (toRelocate.length > 0) {
-        // A workspace lost elsewhere takes its leaderboard with it.
-        clearCachedLeaderboards();
         await relocateLostWorkspaces(toRelocate, current);
       }
     })().finally(() => {
@@ -517,8 +514,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   createWorkspace: async (name, options) => {
     const generation = accountGeneration;
     const workspace = await WorkspacesService.create(name, options);
-    // A new workspace is a new leaderboard scope.
-    clearCachedLeaderboards();
     if (generation === accountGeneration) {
       set((s) => ({ workspaces: [...s.workspaces, workspace] }));
       // A list request sent before the create would answer without it and drop it again.
@@ -805,8 +800,6 @@ export function ensureDefaultWorkspace(
           .getState()
           .workspaces.some((w) => w.id === workspace.id && w.is_default === true);
       if (!listed) {
-        // A new default workspace is a new leaderboard scope.
-        clearCachedLeaderboards();
         listRead = true;
         await useWorkspaceStore.getState().refresh({ fresh: true });
       }

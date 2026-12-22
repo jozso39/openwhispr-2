@@ -49,7 +49,7 @@ import { SelectionActionBar } from "./dictionary/SelectionActionBar";
 import { ShareWordsPopover } from "./dictionary/ShareWordsPopover";
 import {
   SharedDictionaryLocked,
-  SharedDictionaryUpsell,
+  SharedDictionaryNotice,
   type LockedAccessState,
 } from "./dictionary/SharedDictionaryLocked";
 import { SharedListEmpty } from "./dictionary/SharedListEmpty";
@@ -175,31 +175,18 @@ const sameWord = (left: string, right: string): boolean =>
   dictionaryWordKey(left) === dictionaryWordKey(right);
 
 interface DictionaryViewProps {
-  // Opens Plans & Billing from a Shared list's upsell.
-  onUpgrade: () => void;
   requestedTab?: { id: number; tab: "dictionary" | "snippets" } | null;
 }
 
 // Remounted when the personal lists start belonging to another account, which
 // closes any open editor or selection; an edit from the old instance carries
 // its owner and is refused.
-export default function DictionaryView({
-  onUpgrade,
-  requestedTab,
-}: DictionaryViewProps): ReactElement {
+export default function DictionaryView({ requestedTab }: DictionaryViewProps): ReactElement {
   const listsOwner = useListsOwnerRevision();
-  return (
-    <DictionaryPage
-      key={listsOwner}
-      listsOwner={listsOwner}
-      onUpgrade={onUpgrade}
-      requestedTab={requestedTab}
-    />
-  );
+  return <DictionaryPage key={listsOwner} listsOwner={listsOwner} requestedTab={requestedTab} />;
 }
 
 function DictionaryPage({
-  onUpgrade,
   requestedTab,
   listsOwner,
 }: DictionaryViewProps & { listsOwner: number }): ReactElement {
@@ -974,17 +961,15 @@ function DictionaryPage({
                 workspaceName={workspaceName}
                 scopes={scopes}
                 canManage={canManage}
-                onUpgrade={onUpgrade}
               />
             ) : (
               <>
                 {lockedAccess && (
-                  <SharedDictionaryUpsell
+                  <SharedDictionaryNotice
                     access={lockedAccess}
                     workspaceName={workspaceName}
                     scopes={scopes}
                     canManage={canManage}
-                    onUpgrade={onUpgrade}
                   />
                 )}
                 <DictionaryAddField

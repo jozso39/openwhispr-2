@@ -1108,9 +1108,7 @@ export default function TranscriptionModelPicker({
     committedCloudProvider !== displayedCloudProvider
       ? committedCloudProvider === "custom"
         ? t("transcription.customProvider")
-        : committedCloudProvider === "openwhispr"
-          ? t("settingsPage.transcription.modes.openwhispr")
-          : (providerName(committedCloudProvider) ?? committedCloudProvider)
+        : (providerName(committedCloudProvider) ?? committedCloudProvider)
       : undefined;
 
   useEffect(() => {

@@ -329,24 +329,6 @@ body.dark:has(.onboarding-canvas) {
   --onboarding-scrim: rgb(0 0 0 / 0.55);
 }
 
-/* Authentication also appears in the control-panel sign-in dialog. Give that
-   embedded version the same semantic names without applying onboarding's page
-   chrome or overriding the dialog's existing theme. */
-.onboarding-embedded-auth {
-  --onboarding-accent: var(--color-brand-solid);
-  --onboarding-accent-foreground: var(--color-text-on-solid);
-  --onboarding-text-primary: var(--color-text-primary);
-  --onboarding-text-secondary: var(--color-text-secondary);
-  --onboarding-text-tertiary: var(--color-text-tertiary);
-  --onboarding-control-border: var(--color-border-default);
-  --onboarding-surface: var(--color-surface-primary);
-  --onboarding-surface-secondary: var(--color-surface-secondary);
-  --onboarding-surface-tertiary: var(--color-surface-tertiary);
-  --onboarding-surface-hover: var(--color-surface-tertiary);
-  --onboarding-inverse-surface: var(--color-text-primary);
-  --onboarding-inverse-text: var(--color-surface-primary);
-}
-
 /* Remaps the app-wide shadcn tokens onto the onboarding palette, so any shared
    ui/ primitive dropped into a step (Button, Input, Select) picks up the
    onboarding theme instead of the control panel's. Bound to the --onboarding-*
@@ -858,18 +840,8 @@ h1 {
   background-color: var(--onboarding-surface) !important;
 }
 
-/* Auth fields use the same visible stroke as the rest of onboarding while
-   retaining the raised input fill shown in the compact authentication frames. */
-.onboarding-canvas .onboarding-light-input.onboarding-auth-input,
-.onboarding-canvas .onboarding-light-input.onboarding-auth-input:hover,
-.onboarding-canvas .onboarding-light-input.onboarding-auth-input:focus-visible {
-  border-color: var(--onboarding-control-border) !important;
-  background-color: var(--onboarding-surface-secondary) !important;
-}
-
 /* The shared credential field (ui/ProviderCheckField.tsx). Outside onboarding these names
-   are unset, so each falls back to the app theme: the mapping .onboarding-embedded-auth
-   gives the control panel's sign-in dialog. Onboarding defines them, so it keeps its own. */
+   are unset, so each falls back to the app theme. */
 .onboarding-provider-input,
 .onboarding-provider-input:hover,
 .onboarding-provider-input:focus-visible,

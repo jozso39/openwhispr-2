@@ -1,12 +1,6 @@
 import { getSettings } from "../stores/settingsStore";
-import {
-  getEffectiveDictionaryWords,
-  getKeytermDictionaryWords,
-  limitBatchKeyterms,
-} from "../utils/snippets";
-import { getCloudTranscriptionLanguageHint } from "../utils/languageSupport";
+import { getEffectiveDictionaryWords } from "../utils/snippets";
 import { refreshEnterpriseIdentityForUse } from "../stores/enterpriseIdentityStore";
-import { withSessionRefresh } from "../lib/auth";
 import {
   resolveTranscriptionRoute,
   type ManagedTranscriptionResolution,
@@ -61,7 +55,6 @@ export interface FileTranscriptionConfig {
   whisperModel: string;
   parakeetModel: string;
   cohereModel: string;
-  isOpenWhisprCloud: boolean;
   getApiKey: () => string;
   cloudTranscriptionProvider: string;
   cloudTranscriptionBaseUrl: string;
@@ -169,7 +162,6 @@ export async function transcribeFile(
     signal?: AbortSignal;
     timestamps?: boolean;
     purpose?: "dictation" | "upload";
-    fourierAccount?: string;
     language?: string;
     durationSeconds?: number;
   } = {}
@@ -187,31 +179,6 @@ export async function transcribeFile(
       code: managed.code,
       messageKey: managed.messageKey,
     };
-  }
-
-  const { language: optLanguage, ...cloudRestOpts } = opts;
-  const effectiveLanguage = optLanguage ?? cfg.language;
-  if (!managed && cfg.isOpenWhisprCloud) {
-    const cloudLanguage = getCloudTranscriptionLanguageHint(effectiveLanguage);
-    const dictionaryWords =
-      opts.purpose === "dictation"
-        ? []
-        : limitBatchKeyterms(getKeytermDictionaryWords(getSettings()));
-    const cloudOpts = {
-      ...cloudRestOpts,
-      ...(cloudLanguage ? { language: cloudLanguage } : {}),
-      ...(dictionaryWords.length > 0 ? { prompt: dictionaryWords.join(", ") } : {}),
-    };
-    return withSessionRefresh(async () => {
-      signal?.throwIfAborted();
-      const r = await window.electronAPI.transcribeAudioFileCloud!(filePath, cloudOpts);
-      if (!r.success && r.code) {
-        throw Object.assign(new Error(r.error || "Cloud transcription failed"), {
-          code: r.code,
-        });
-      }
-      return r;
-    });
   }
 
   if (!managed && cfg.useLocalWhisper) {
@@ -287,7 +254,6 @@ export function shouldUseByokDiarize(
   return (
     diarizationEnabled &&
     !cfg.useLocalWhisper &&
-    !cfg.isOpenWhisprCloud &&
     cfg.transcriptionMode !== "self-hosted" &&
     (cfg.cloudTranscriptionProvider === "openai" ||
       cfg.cloudTranscriptionProvider === "mistral" ||
@@ -406,8 +372,7 @@ export async function transcribeFileWithSpeakers(
 
   try {
     if (
-      (result.provider === "sarvam" ||
-        (!isManagedTranscriptionActive() && cfg.isOpenWhisprCloud)) &&
+      result.provider === "sarvam" &&
       result.segments?.length &&
       !(result.failedChunks && result.failedChunks > 0)
     ) {

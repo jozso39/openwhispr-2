@@ -1,4 +1,3 @@
-import { startAffiliateAttribution } from "../stores/affiliateStore";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { authClient, getGracePeriodRemainingMs, isWithinGracePeriod } from "../lib/auth";
 import {
@@ -30,7 +29,6 @@ import {
   invalidateValidatedAuthContext,
   subscribeAuthRequestContext,
 } from "../lib/authRequestContext";
-import { clearInsightsCache } from "../lib/insightsCache";
 import {
   clearOfflineAccountProfile,
   readOfflineAccountProfile,
@@ -40,7 +38,6 @@ import logger from "../utils/logger";
 import { useSettingsStore } from "../stores/settingsStore";
 import { refreshEffectivePolicy, usePolicyStore } from "../stores/policyStore";
 import { useEnterpriseIdentityStore } from "../stores/enterpriseIdentityStore";
-import { useLeaderboardParticipationStore } from "../stores/leaderboardParticipationStore";
 
 // The offline account whose cached policy and managed config were last loaded.
 // Every useAuth consumer presents it, but its caches load once.
@@ -99,7 +96,6 @@ async function refreshManagedEnterpriseIdentity(
 }
 
 export function useAuth() {
-  useEffect(startAffiliateAttribution, []);
   const localOnly = useSyncExternalStore(
     (listener) => usePolicyStore.subscribe?.(listener) ?? (() => {}),
     () => usePolicyStore.getState().localOnly === true,
@@ -265,13 +261,6 @@ export function useAuth() {
 
       if (accountScopeRequiresPurge(resolvedUserId)) {
         markAccountScopePurgeRequired();
-        useSettingsStore.getState().setInsightsSyncEnabled(false);
-        // The departing account's leaderboard answer must not outlive it, and a
-        // read still in flight for it must not land on the next one. The opt-out
-        // this device is still holding for that account is kept: it is queued in
-        // storage against that user id and is delivered whenever it signs back in.
-        useLeaderboardParticipationStore.getState().reset();
-        clearInsightsCache();
       }
       if (accountScopeRequiresReconciliation(resolvedUserId)) {
         // This legacy marker drives every already-running SyncService window;
@@ -293,11 +282,6 @@ export function useAuth() {
         }
         if (!cancelled) {
           logger.debug("Auth state sync", { isSignedIn: true, userId: resolvedUserId }, "auth");
-          // The app sign-in milestone, anchored by the server to this validation.
-          void window.electronAPI?.recordProductEventAppSession?.({
-            accountId: resolvedUserId,
-            authGeneration: boundGeneration,
-          });
           useSettingsStore.getState().setIsSignedIn(true);
           void refreshEffectivePolicy();
           void refreshManagedEnterpriseIdentity(resolvedUserId, boundGeneration);

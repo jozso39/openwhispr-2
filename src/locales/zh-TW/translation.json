@@ -1748,8 +1748,7 @@
     "managedByOrg": "部分設定由您的組織管理。",
     "managedAccount": "受管理的帳戶",
     "groups": {
-      "account": "帳戶",
-      "workspace": "工作區",
+      "general": "一般",
       "aiModels": "AI 模型",
       "system": "系統"
     },

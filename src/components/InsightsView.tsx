@@ -1,54 +1,25 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BarChart3, Clock3, Cloud, CloudUpload, Flame, Gauge, Mic2, Trophy } from "./icons";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BarChart3, Clock3, Flame, Gauge, Mic2 } from "./icons";
 import { useTranslation } from "react-i18next";
-import { useAuth } from "../hooks/useAuth";
 import { useHotkey } from "../hooks/useHotkey";
-import { useInsightsSyncOptIn } from "../hooks/useInsightsSyncOptIn";
 import { useSettingsStore } from "../stores/settingsStore";
-import { getValidatedAuthGeneration, hasValidatedAuthContext } from "../lib/authRequestContext";
-import {
-  cacheInsightsSummary,
-  forgetCachedInsightsSummary,
-  getInsightsCacheVersion,
-  isInsightFresh,
-  isInsightsCacheCurrent,
-  readCachedInsightsSummary,
-  subscribeToInsightsCacheInvalidation,
-} from "../lib/insightsCache";
-import {
-  getAccountAnalyticsSummary,
-  hasPendingAnalyticsErasures,
-  subscribeToAnalyticsRefresh,
-  type AccountSummaryCache,
-} from "../services/AnalyticsService";
-import { syncService } from "../services/SyncService";
+import { subscribeToAnalyticsRefresh } from "../services/AnalyticsService";
 import {
   buildAnalyticsActivityDays,
   estimateMinutesSaved,
   TYPING_WORDS_PER_MINUTE,
 } from "../helpers/analytics";
-import { canOfferAnalyticsClaim } from "../services/syncPassPolicy";
 import { effectiveLocalHistoryEnabled } from "../stores/policyRules";
-import { useLeaderboardParticipationStore } from "../stores/leaderboardParticipationStore";
 import { usePolicyStore } from "../stores/policyStore";
 import type { AnalyticsDailyBucket, AnalyticsSummary } from "../types/electron";
 import { cn } from "./lib/utils";
-import LeaderboardSkeleton from "./LeaderboardSkeleton";
-import { Button } from "./ui/button";
 import DictationHotkeyHint from "./ui/DictationHotkeyHint";
 import EmptyStateCard from "./ui/EmptyStateCard";
 import { PAGE_CONTENT_WIDTH_CLASS } from "./ui/pageWidth";
 import { Skeleton } from "./ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { Tooltip } from "./ui/tooltip";
 
 type ActivityDay = { date: string; words: number };
-
-interface InsightsViewProps {
-  onSignIn: () => void;
-}
-
-const LeaderboardView = lazy(() => import("./LeaderboardView"));
 
 const ACTIVITY_INTENSITY_CLASSES = [
   "bg-text-primary/6",
@@ -403,289 +374,73 @@ function UsagePreview() {
   );
 }
 
-function YourUsage({
-  accountId,
-  dataRetentionEnabled,
-  isLoaded,
-  onSyncErrorChange,
-  syncActive,
-}: {
-  accountId: string | null;
-  dataRetentionEnabled: boolean;
-  isLoaded: boolean;
-  onSyncErrorChange: (error: boolean) => void;
-  syncActive: boolean;
-}) {
+export default function InsightsView() {
   const { t } = useTranslation();
-  // Reopening Insights shows this session's last account summary while the next one loads.
-  const [summary, setSummary] = useState<AnalyticsSummary | null>(() =>
-    isLoaded && syncActive && accountId
-      ? (readCachedInsightsSummary(accountId)?.value ?? null)
-      : null
+  const personalDataRetentionEnabled = useSettingsStore(
+    (settings) => settings.dataRetentionEnabled
   );
-  const [loading, setLoading] = useState(true);
-  const [syncError, setSyncError] = useState(false);
+  const dataRetentionEnabled = usePolicyStore((policyState) =>
+    effectiveLocalHistoryEnabled(policyState, personalDataRetentionEnabled)
+  );
+  const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   // Every dictation broadcasts analytics-changed, so loads overlap; only the
   // newest one may write state, or a slow reply overwrites a fresher summary.
-  // A superseded load also bails before syncing, so two passes cannot share a
-  // batch and leave the winner reading a summary the other has not finished.
   const requestIdRef = useRef(0);
-  const accountReadFailedRef = useRef(false);
-  const [cacheInvalidationRevision, setCacheInvalidationRevision] = useState(0);
 
-  useEffect(
-    () =>
-      subscribeToInsightsCacheInvalidation((scope) => {
-        if (scope !== "all") return;
-        requestIdRef.current += 1;
-        setSummary(null);
-        setCacheInvalidationRevision((revision) => revision + 1);
-      }),
-    []
-  );
-
-  const load = useCallback(
-    async (cache: AccountSummaryCache = "refresh") => {
-      const requestId = ++requestIdRef.current;
-      const cacheVersion = accountId ? getInsightsCacheVersion(accountId) : null;
-      setLoading(true);
-      setSyncError(false);
-
-      // The device read stands on its own. Folding it into the same catch as the
-      // cloud fetch meant a failed local read fell through to a summary of
-      // zeros — under a confident "On this device", with no error anywhere — and
-      // told the user their history was empty.
-      let local: AnalyticsSummary;
-      try {
-        local = await window.electronAPI.getAnalyticsSummary();
-      } catch (error) {
-        if (requestId !== requestIdRef.current) return;
-        console.error("Reading local Insights failed:", error);
-        setLoadFailed(true);
-        setLoading(false);
-        return;
-      }
+  const load = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+    try {
+      const local = await window.electronAPI.getAnalyticsSummary();
       if (requestId !== requestIdRef.current) return;
+      setSummary(local);
       setLoadFailed(false);
-
-      try {
-        if (isLoaded && syncActive) {
-          if (!(await syncService.syncAnalyticsNow())) {
-            throw new Error("Insights uploads are not enabled for this account");
-          }
-          // Asked before the read: when nothing is owed now, the totals read next
-          // reflect every erasure. Not knowing counts as owed, since keeping the
-          // totals is only a shortcut.
-          const authGeneration = getValidatedAuthGeneration();
-          const erasuresPending =
-            accountId && authGeneration != null
-              ? await hasPendingAnalyticsErasures({ accountId, authGeneration }).catch(() => true)
-              : true;
-          if (requestId !== requestIdRef.current) return;
-          const account = await getAccountAnalyticsSummary(accountId, cache);
-          if (requestId !== requestIdRef.current) return;
-          if (accountId && cacheVersion != null) {
-            if (!isInsightsCacheCurrent(accountId, cacheVersion)) return;
-            // Totals the cloud may not have erased yet are shown but never kept, so
-            // a remount doesn't repaint them and the next focus check, which retries
-            // the erasure, isn't skipped.
-            if (erasuresPending) forgetCachedInsightsSummary(accountId);
-            else cacheInsightsSummary(accountId, account);
-          }
-          accountReadFailedRef.current = false;
-          setSummary(account);
-        } else {
-          setSummary(local);
-        }
-      } catch {
-        if (requestId !== requestIdRef.current) return;
-        // Real device data, and the pill says the cloud is the part that failed.
-        accountReadFailedRef.current = true;
-        setSummary(local);
-        setSyncError(true);
-      } finally {
-        if (requestId === requestIdRef.current) setLoading(false);
-      }
-    },
-    [accountId, isLoaded, syncActive]
-  );
+    } catch (error) {
+      if (requestId !== requestIdRef.current) return;
+      console.error("Reading local Insights failed:", error);
+      setLoadFailed(true);
+    }
+  }, []);
 
   useEffect(() => {
-    const unsubscribe = subscribeToAnalyticsRefresh((dataChanged) => {
-      // A check for other devices' changes can wait out a summary this fresh,
-      // unless the last account read failed.
-      if (
-        !dataChanged &&
-        !accountReadFailedRef.current &&
-        accountId &&
-        isInsightFresh(readCachedInsightsSummary(accountId))
-      )
-        return;
-      return load(dataChanged ? "refresh" : "allow");
-    }, syncActive);
+    const unsubscribe = subscribeToAnalyticsRefresh(load);
     return () => {
       requestIdRef.current += 1;
       unsubscribe();
     };
-  }, [accountId, cacheInvalidationRevision, load, syncActive]);
-
-  useEffect(() => {
-    onSyncErrorChange(syncError);
-  }, [onSyncErrorChange, syncError]);
-
-  if (loadFailed) {
-    return (
-      <div className="rounded-lg border border-default bg-surface-primary/50 backdrop-blur-sm dark:bg-surface-primary/60">
-        <div className="flex flex-col items-center justify-center gap-3 px-4 py-16 text-center">
-          <p className="max-w-sm text-sm text-secondary">{t("insights.loadError")}</p>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="rounded-md border border-default px-3 py-1.5 text-xs font-medium text-primary hover:bg-state-hover"
-          >
-            {t("common.retry")}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <>
-      {!dataRetentionEnabled && (
-        <div className="mb-5 rounded-lg border border-amber bg-amber-surface px-3.5 py-2.5 flex items-center gap-2.5">
-          <span className="text-amber shrink-0 text-sm">⊘</span>
-          <p className="text-xs text-amber leading-relaxed">
-            {t("insights.dataRetentionDisabled")}
-          </p>
-        </div>
-      )}
-
-      {summary?.totalDictations === 0 ? <UsagePreview /> : <UsageDashboard summary={summary} />}
-    </>
-  );
-}
-
-export default function InsightsView({ onSignIn }: InsightsViewProps) {
-  const { t } = useTranslation();
-  const { isLoaded, isSignedIn, user } = useAuth();
-  const authValidated = hasValidatedAuthContext();
-  const personalDataRetentionEnabled = useSettingsStore(
-    (settings) => settings.dataRetentionEnabled
-  );
-  const insightsSyncEnabled = useSettingsStore((settings) => settings.insightsSyncEnabled);
-  const dataRetentionEnabled = usePolicyStore((policyState) =>
-    effectiveLocalHistoryEnabled(policyState, personalDataRetentionEnabled)
-  );
-  const { canToggleSync, enableInsightsSync, optInDialog, syncAllowedByPolicy, unclaimedCount } =
-    useInsightsSyncOptIn();
-  const participationEnabled = useLeaderboardParticipationStore((state) => state.enabled);
-  const participationError = useLeaderboardParticipationStore((state) => state.error);
-  const participationReady = useLeaderboardParticipationStore((state) => state.ready);
-  const participationLeavePending = useLeaderboardParticipationStore((state) => state.leavePending);
-  const [activeTab, setActiveTab] = useState("usage");
-  const [syncError, setSyncError] = useState(false);
-  // A managed workspace that forbids cloud backup forbids these counters with
-  // it, so the page stays device-scoped even with the preference left on.
-  const syncActive =
-    isSignedIn &&
-    authValidated &&
-    insightsSyncEnabled &&
-    syncAllowedByPolicy &&
-    dataRetentionEnabled;
-  const claimAvailable = canOfferAnalyticsClaim({
-    signedIn: isSignedIn,
-    syncAllowedByPolicy,
-    dataRetentionEnabled,
-    insightsSyncEnabled,
-    unclaimedCount,
-  });
-  const showSyncAction =
-    activeTab === "usage" && isSignedIn && authValidated && (!syncActive || claimAvailable);
-  const syncActionDisabled = !canToggleSync || !dataRetentionEnabled || !syncAllowedByPolicy;
-  const syncStatusLabel = syncActive
-    ? syncError
-      ? t("insights.syncFallback")
-      : t("insights.synced")
-    : t("insights.onDevice");
+  }, [load]);
 
   return (
     <div className={cn(PAGE_CONTENT_WIDTH_CLASS, "flex min-h-full flex-col px-6 py-6")}>
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-1 flex-col">
-        <div className="flex min-h-10 flex-wrap items-center justify-between gap-4">
-          <TabsList variant="pill">
-            <TabsTrigger value="usage" variant="pill">
-              {t("insights.yourUsage")}
-            </TabsTrigger>
-            <TabsTrigger value="leaderboard" variant="pill">
-              {t("insights.leaderboard.title")}
-            </TabsTrigger>
-          </TabsList>
-
-          {activeTab === "usage" ? (
-            <div className="flex shrink-0 items-center gap-3">
-              <div className="flex items-center gap-2 text-[11px] text-secondary">
-                <Cloud size={13} />
-                {syncStatusLabel}
-              </div>
-              {showSyncAction && (
-                <Button
-                  type="button"
-                  variant="default"
-                  size="sm"
-                  className="h-7 rounded-[7px] px-2.5 text-[11px]"
-                  disabled={syncActionDisabled}
-                  onClick={() => void enableInsightsSync()}
-                >
-                  <CloudUpload size={13} />
-                  {t(syncActive ? "insights.claimInclude" : "insights.enableSync")}
-                </Button>
-              )}
-            </div>
-          ) : (
-            isSignedIn &&
-            participationReady &&
-            participationError === null &&
-            !participationEnabled && (
-              <div className="flex items-center gap-2 text-[11px] text-secondary">
-                <Trophy size={13} />
-                {t(
-                  participationLeavePending
-                    ? "insights.leaderboard.leavePending"
-                    : "insights.leaderboard.disabled"
-                )}
-              </div>
-            )
-          )}
+      {loadFailed ? (
+        <div className="rounded-lg border border-default bg-surface-primary/50 backdrop-blur-sm dark:bg-surface-primary/60">
+          <div className="flex flex-col items-center justify-center gap-3 px-4 py-16 text-center">
+            <p className="max-w-sm text-sm text-secondary">{t("insights.loadError")}</p>
+            <button
+              type="button"
+              onClick={() => void load()}
+              className="rounded-md border border-default px-3 py-1.5 text-xs font-medium text-primary hover:bg-state-hover"
+            >
+              {t("common.retry")}
+            </button>
+          </div>
         </div>
-
-        <TabsContent value="usage" className="mt-6 flex flex-1 flex-col">
-          <YourUsage
-            accountId={user?.id ?? null}
-            dataRetentionEnabled={dataRetentionEnabled}
-            isLoaded={isLoaded}
-            onSyncErrorChange={setSyncError}
-            syncActive={syncActive}
-          />
-          {isLoaded && !syncActive && (
-            <p className="mt-auto pt-8 text-center text-[11px] text-secondary/70">
-              {t("insights.onDevicePrivacy")}
-            </p>
+      ) : (
+        <>
+          {!dataRetentionEnabled && (
+            <div className="mb-5 rounded-lg border border-amber bg-amber-surface px-3.5 py-2.5 flex items-center gap-2.5">
+              <span className="text-amber shrink-0 text-sm">⊘</span>
+              <p className="text-xs text-amber leading-relaxed">
+                {t("insights.dataRetentionDisabled")}
+              </p>
+            </div>
           )}
-        </TabsContent>
-        <TabsContent value="leaderboard" className="mt-0">
-          <Suspense fallback={isSignedIn ? <LeaderboardSkeleton /> : null}>
-            <LeaderboardView
-              enableInsightsSync={enableInsightsSync}
-              insightsSyncEnabled={insightsSyncEnabled}
-              onSignIn={onSignIn}
-              syncAllowedByPolicy={syncAllowedByPolicy}
-            />
-          </Suspense>
-        </TabsContent>
-      </Tabs>
-      {optInDialog}
+          {summary?.totalDictations === 0 ? <UsagePreview /> : <UsageDashboard summary={summary} />}
+        </>
+      )}
+      <p className="mt-auto pt-8 text-center text-[11px] text-secondary/70">
+        {t("insights.onDevicePrivacy")}
+      </p>
     </div>
   );
 }

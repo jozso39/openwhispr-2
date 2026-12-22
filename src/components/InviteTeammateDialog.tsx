@@ -17,7 +17,6 @@ import {
   type InviteFlowEvent,
   type InviteFlowState,
 } from "../lib/inviteFlow";
-import { workspacePlanSection } from "../lib/settingsNav";
 import { useInviteSeatLines } from "../hooks/useInviteSeatLines";
 import { workspaceCan } from "../lib/capabilities";
 import { invitePeople } from "../services/invitePeople";
@@ -270,15 +269,6 @@ export default function InviteTeammateDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.phase, state.sent.length]);
 
-  // A named section remounts Settings, so this also works from inside Settings and takes any
-  // dialog in there with it.
-  const handleUpgrade = (): void => {
-    // Closing mid-send would unmount the dialog, which aborts the run and loses its report.
-    if (state.phase === "sending") return;
-    close();
-    void window.electronAPI?.openSettingsSection?.(workspacePlanSection(workspaceId));
-  };
-
   // Invitations in flight can't be taken back, so the dialog stays until the run reports.
   const handleOpenChange = (nextOpen: boolean): void => {
     if (!nextOpen && state.phase === "sending") return;
@@ -297,7 +287,6 @@ export default function InviteTeammateDialog({
         seatCostLine={seatCostLine}
         canManageBilling={canManageBilling}
         billingManager={billingManager}
-        onUpgrade={handleUpgrade}
         addsToContainer={attachInvited}
         cancelLabel={cancelLabel ?? t("common.cancel")}
         profiles={initialProfiles}
