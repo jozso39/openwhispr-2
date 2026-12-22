@@ -45,6 +45,7 @@ import {
   type InferenceScopeStoreKeys,
   usesCloudModelCatalog,
 } from "../config/inferenceScopes";
+import { TRANSCRIPTION_CONTEXT_KEYS } from "../config/transcriptionContexts";
 import {
   getChineseScriptPromptBias,
   normalizeChineseScriptPreference,
@@ -124,6 +125,13 @@ import type { EnterpriseSetupMode } from "../types/enterpriseIdentity";
 import { bindInferenceRouteSetupMode, getManagedScopeResolution } from "./enterpriseIdentityStore";
 import { syncAfterLocalWrite } from "../services/syncAfterLocalWrite";
 import { applyLocalFirstDefaults, isFreshProfile } from "./localFirstDefaults";
+import {
+  DEFAULT_MICROPHONE_MODE,
+  isMicrophoneSelectionMode,
+  migrateMicrophoneSelection,
+  type MicrophoneSelectionMode,
+} from "./microphoneDefault";
+import { moveCloudSelectionsToLocal } from "./cloudToLocalMigration";
 
 let _ReasoningService: typeof import("../services/ReasoningService").default | null = null;
 
@@ -540,28 +548,10 @@ function parseIgnoredApps(stored: string | null): MeetingDetectionApp[] {
   }
 }
 
-type MicrophoneSelectionMode = "system" | "built-in" | "specific";
-
 // `message` is main's translated reason, when it gave one.
 export type HotkeyRegistrationResult = { success: boolean; message?: string };
 
-function migrateMicrophoneSelectionMode() {
-  if (!isBrowser) return;
-  const current = localStorage.getItem("microphoneSelectionMode");
-  if (current === "system" || current === "built-in" || current === "specific") return;
-
-  const selectedDeviceId = localStorage.getItem("selectedMicDeviceId") || "";
-  const legacyBuiltIn = localStorage.getItem("preferBuiltInMic");
-  const mode: MicrophoneSelectionMode =
-    legacyBuiltIn === "true"
-      ? "built-in"
-      : selectedDeviceId && selectedDeviceId !== "default"
-        ? "specific"
-        : "system";
-  localStorage.setItem("microphoneSelectionMode", mode);
-}
-
-migrateMicrophoneSelectionMode();
+if (isBrowser) migrateMicrophoneSelection(localStorage);
 
 // Automatic updates default on for new installs only. An install that already
 // finished onboarding keeps the manual download-and-install flow until the
@@ -1175,6 +1165,13 @@ if (Object.keys(healedMeetingFollowModes).length > 0) {
     healedMeetingFollowModes,
     "settings"
   );
+}
+
+const movedToLocal = isBrowser
+  ? moveCloudSelectionsToLocal(localStorage, (provider) => localLlmProviderIds.has(provider))
+  : [];
+if (movedToLocal.length > 0) {
+  logger.info("Moved OpenWhispr Cloud selections to local", { modes: movedToLocal }, "settings");
 }
 
 // Resolve names offline, including retired models already removed from the cache.
@@ -2073,12 +2070,10 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     "tap" | "push",
 
   microphoneSelectionMode: (() => {
-    const mode = readString("microphoneSelectionMode", "system");
-    return (
-      mode === "built-in" || mode === "specific" ? mode : "system"
-    ) as MicrophoneSelectionMode;
+    const mode = readString("microphoneSelectionMode", DEFAULT_MICROPHONE_MODE);
+    return isMicrophoneSelectionMode(mode) ? mode : DEFAULT_MICROPHONE_MODE;
   })(),
-  preferBuiltInMic: readBoolean("preferBuiltInMic", false),
+  preferBuiltInMic: readBoolean("preferBuiltInMic", true),
   selectedMicDeviceId: readString("selectedMicDeviceId", ""),
   selectedMicDeviceLabel: readString("selectedMicDeviceLabel", ""),
   micWarmHoldSeconds: snapMicWarmHold(readNumber("micWarmHoldSeconds", 0)),
@@ -3665,46 +3660,6 @@ export function selectDictationSpeechPrefs(
 }
 
 // --- Convenience getters for non-React code ---
-
-interface TranscriptionContextKeys {
-  context: TranscriptionPolicyContext;
-  mode: keyof SettingsState;
-  useLocal: keyof SettingsState;
-  cloudMode: keyof SettingsState;
-  provider: keyof SettingsState;
-  model: keyof SettingsState;
-  baseUrl: keyof SettingsState;
-}
-
-const TRANSCRIPTION_CONTEXT_KEYS: readonly TranscriptionContextKeys[] = [
-  {
-    context: "dictation",
-    mode: "transcriptionMode",
-    useLocal: "useLocalWhisper",
-    cloudMode: "cloudTranscriptionMode",
-    provider: "cloudTranscriptionProvider",
-    model: "cloudTranscriptionModel",
-    baseUrl: "cloudTranscriptionBaseUrl",
-  },
-  {
-    context: "meeting",
-    mode: "meetingTranscriptionMode",
-    useLocal: "meetingUseLocalWhisper",
-    cloudMode: "meetingCloudTranscriptionMode",
-    provider: "meetingCloudTranscriptionProvider",
-    model: "meetingCloudTranscriptionModel",
-    baseUrl: "meetingCloudTranscriptionBaseUrl",
-  },
-  {
-    context: "upload",
-    mode: "uploadTranscriptionMode",
-    useLocal: "uploadUseLocalWhisper",
-    cloudMode: "uploadCloudTranscriptionMode",
-    provider: "uploadCloudTranscriptionProvider",
-    model: "uploadCloudTranscriptionModel",
-    baseUrl: "uploadCloudTranscriptionBaseUrl",
-  },
-];
 
 const LOCAL_TRANSCRIPTION_MODEL_FIELDS = ["whisperModel", "parakeetModel", "cohereModel"] as const;
 

@@ -1,0 +1,115 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
+
+const TRANSCRIPTION = [
+  ["transcriptionMode", "useLocalWhisper"],
+  ["meetingTranscriptionMode", "meetingUseLocalWhisper"],
+  ["uploadTranscriptionMode", "uploadUseLocalWhisper"],
+];
+const LLM = ["cleanup", "noteFormatting", "translation", "chatAgent", "dictationAgent"];
+
+async function load(t, initialStorage) {
+  const { storage } = installBrowserGlobals(t, { initialStorage });
+  const vite = await createRendererServer(t, { cachePrefix: "jozinwispr-cloud-to-local-test-" });
+  const { moveCloudSelectionsToLocal } = await vite.ssrLoadModule(
+    "/stores/cloudToLocalMigration.ts"
+  );
+  return { storage, move: () => moveCloudSelectionsToLocal(storage, (id) => id === "qwen") };
+}
+
+test("every saved OpenWhispr Cloud choice moves to local, with nothing cloud left beside it", async (t) => {
+  const saved = {
+    cloudTranscriptionProvider: "openwhispr",
+    cloudTranscriptionMode: "openwhispr",
+    cleanupCloudMode: "openwhispr",
+    dictationAgentVisionCloudMode: "openwhispr",
+  };
+  for (const [mode, useLocal] of TRANSCRIPTION) {
+    saved[mode] = "openwhispr";
+    saved[useLocal] = "false";
+  }
+  for (const scope of LLM) {
+    saved[`${scope}Mode`] = "openwhispr";
+    saved[`${scope}Provider`] = "openwhispr";
+    saved[`${scope}Model`] = "gpt-5-mini";
+  }
+  const { storage, move } = await load(t, saved);
+
+  assert.equal(move().length, TRANSCRIPTION.length + LLM.length);
+  for (const [mode, useLocal] of TRANSCRIPTION) {
+    assert.equal(storage.getItem(mode), "local", mode);
+    assert.equal(storage.getItem(useLocal), "true", useLocal);
+  }
+  for (const scope of LLM) {
+    assert.equal(storage.getItem(`${scope}Mode`), "local", scope);
+    assert.equal(storage.getItem(`${scope}Provider`), "", scope);
+    assert.equal(storage.getItem(`${scope}Model`), "", scope);
+  }
+  for (const key of Object.keys(saved)) assert.notEqual(storage.getItem(key), "openwhispr", key);
+
+  assert.deepEqual(move(), [], "a second run has nothing left to move");
+});
+
+test("own-key, self-hosted, enterprise and local choices are untouched", async (t) => {
+  const saved = {
+    transcriptionMode: "providers",
+    useLocalWhisper: "false",
+    cloudTranscriptionMode: "byok",
+    cloudTranscriptionProvider: "groq",
+    meetingTranscriptionMode: "self-hosted",
+    uploadTranscriptionMode: "local",
+    cleanupMode: "providers",
+    cleanupProvider: "openai",
+    cleanupModel: "gpt-5-mini",
+    noteFormattingMode: "enterprise",
+    translationMode: "self-hosted",
+    chatAgentMode: "local",
+    dictationAgentMode: "providers",
+  };
+  const { storage, move } = await load(t, saved);
+  assert.deepEqual(move(), []);
+  for (const [key, value] of Object.entries(saved)) assert.equal(storage.getItem(key), value, key);
+});
+
+test("a local model picked before the cloud switch is kept", async (t) => {
+  const { storage, move } = await load(t, {
+    cleanupMode: "openwhispr",
+    cleanupProvider: "qwen",
+    cleanupModel: "qwen3-4b",
+  });
+  move();
+  assert.equal(storage.getItem("cleanupMode"), "local");
+  assert.equal(storage.getItem("cleanupModel"), "qwen3-4b");
+});
+
+test("note formatting that was never chosen keeps following dictation cleanup", async (t) => {
+  const { storage, move } = await load(t, { cleanupMode: "providers", cleanupProvider: "openai" });
+  move();
+  assert.equal(storage.getItem("noteFormattingMode"), "providers");
+  assert.equal(storage.getItem("noteFormattingProvider"), null);
+});
+
+test("the settings store loads a Cloud profile as local", async (t) => {
+  installBrowserGlobals(t, {
+    initialStorage: {
+      onboardingCompleted: "true",
+      _providerSettingsMigrated: "1",
+      transcriptionMode: "openwhispr",
+      useLocalWhisper: "false",
+      cloudTranscriptionMode: "openwhispr",
+      cleanupMode: "openwhispr",
+      cleanupCloudMode: "openwhispr",
+      microphoneSelectionMode: "system",
+    },
+  });
+  const vite = await createRendererServer(t, { cachePrefix: "jozinwispr-cloud-store-test-" });
+  const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
+  const state = useSettingsStore.getState();
+  for (const [mode, useLocal] of TRANSCRIPTION) {
+    assert.equal(state[mode], "local", mode);
+    assert.equal(state[useLocal], true, useLocal);
+  }
+  for (const scope of LLM) assert.equal(state[`${scope}Mode`], "local", scope);
+  assert.equal(state.microphoneSelectionMode, "built-in");
+});
