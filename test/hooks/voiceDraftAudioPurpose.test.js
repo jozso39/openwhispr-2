@@ -10,7 +10,7 @@ const {
   installMicCaptureGlobals,
 } = require("../lib/rendererTestHarness");
 
-test("chat mic takes carry dictation purpose through local, cloud and BYOK file dispatch", async (t) => {
+test("chat mic takes carry dictation purpose through local and BYOK file dispatch", async (t) => {
   let root;
   const originalRecorder = globalThis.MediaRecorder;
   t.after(async () => {
@@ -24,13 +24,12 @@ test("chat mic takes carry dictation purpose through local, cloud and BYOK file 
     calls.push({ lane, options });
     return Promise.resolve({ success: true, text: "Dictated text" });
   };
-  const { window } = installBrowserGlobals(t, {
+  installBrowserGlobals(t, {
     window: {
       electronAPI: {
         saveTempAudio: async () => ({ path: "/tmp/voice.webm" }),
         deleteTempAudio: async () => {},
         transcribeAudioFile: (_path, options) => result("local", options),
-        transcribeAudioFileCloud: (_path, options) => result("cloud", options),
         transcribeAudioFileByok: (options) => result("byok", options),
       },
     },
@@ -58,7 +57,6 @@ test("chat mic takes carry dictation purpose through local, cloud and BYOK file 
     openaiApiKey: "sk-test",
   };
   globalThis.__voiceDraftPurposeSettings = settings;
-  window.localStorage.setItem("openwhispr:fourier-english:account-a", "1");
   const vite = await createRendererServer(t, {
     cachePrefix: "openwhispr-voice-draft-purpose-",
     mockModules: {
@@ -92,14 +90,13 @@ test("chat mic takes carry dictation purpose through local, cloud and BYOK file 
   root = createRoot(container);
   let now = 100;
   t.mock.method(performance, "now", () => now);
-  for (const lane of ["local", "cloud", "byok"]) {
+  for (const lane of ["local", "byok"]) {
     if (lane === "byok") {
       settings.cloudTranscriptionProvider = "assemblyai";
       settings.cloudTranscriptionModel = "dictation";
       settings.assemblyaiApiKey = "fixture";
     }
     settings.useLocalWhisper = lane === "local";
-    settings.cloudTranscriptionMode = lane === "cloud" ? "openwhispr" : "byok";
     await React.act(async () => root.render(React.createElement(Harness)));
     await React.act(async () => voice.start());
     finished = deferred();
@@ -110,10 +107,6 @@ test("chat mic takes carry dictation purpose through local, cloud and BYOK file 
     });
     assert.equal(calls.at(-1).lane, lane);
     assert.equal(calls.at(-1).options.purpose, "dictation");
-    if (lane === "cloud") {
-      assert.equal(calls.at(-1).options.fourierAccount, "account-a");
-      assert.equal(calls.at(-1).options.language, "en");
-    }
     if (lane === "byok") assert.equal(calls.at(-1).options.durationSeconds, 1201);
     assert.deepEqual(errors, []);
 
@@ -121,16 +114,14 @@ test("chat mic takes carry dictation purpose through local, cloud and BYOK file 
       "/tmp/upload.webm",
       {
         ...settings,
-        isOpenWhisprCloud: lane === "cloud",
         getApiKey: () => "sk-test",
         language: "en",
       },
       false
     );
     assert.equal(calls.at(-1).options.purpose, undefined, "uploads keep the default purpose");
-    assert.equal(calls.at(-1).options.fourierAccount, undefined);
   }
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 4);
   const {
     assemblyAiPolicy,
     setManagedBedrockCleanup,

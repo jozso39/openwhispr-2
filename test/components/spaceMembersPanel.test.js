@@ -704,27 +704,6 @@ test("a workspace admin sees seat usage and can invite without accessing a price
   assert.doesNotMatch(PANEL_TEXT(), /Using 8 of 8 seats/);
 });
 
-test("someone who manages billing gets Upgrade beside the seat warning", async (t) => {
-  await mount(t, {
-    workspaceFields: {
-      ...FULL_SEATS,
-      capabilities: workspaceCapabilities({ manage_billing: true }),
-    },
-    seatPreview: { seats_used: 8, current_quantity: 8, amount_due: 1200, currency: "usd" },
-  });
-  const sections = [];
-  happyWindow.electronAPI = { openSettingsSection: (section) => sections.push(section) };
-  t.after(() => delete happyWindow.electronAPI);
-
-  await addAddress("new@example.com");
-  assert.match(PANEL_TEXT(), /adds 1 seat to your plan/);
-  assert.doesNotMatch(PANEL_TEXT(), /12[.,]00/, "the invoice total is not a seat price");
-  await ui.click(buttonNamed("Upgrade"));
-
-  // The seat warning links to the workspace whose seats are full.
-  assert.deepEqual(sections, ["plansBilling:workspace:w1"]);
-});
-
 test("what is staged is explained under the field", async (t) => {
   await mount(t);
   assert.equal(lineText(), null, "nothing staged, nothing said");

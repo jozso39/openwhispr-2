@@ -161,20 +161,6 @@ test("named Settings requests dismiss the previous confirmation and preserve the
     assert.ok(settings.contains(dom.document.activeElement), "focus remains in Settings");
     if (section === "system") await confirmRemoval();
   }
-  await request("account");
-  const deleteAccount = buttonIn(settings, "settingsPage.account.deleteAccount.button");
-  await React.act(async () => {
-    deleteAccount.focus();
-    deleteAccount.click();
-  });
-  const deleteConfirmation = dialogs().at(-1);
-  assert.equal(
-    buttonIn(deleteConfirmation, "settingsPage.account.deleteAccount.confirmText").disabled,
-    false
-  );
-  await request("system");
-  assert.equal(dialogs().length, 1);
-  assert.equal(settings.querySelector('[aria-current="page"]').dataset.sectionId, "system");
   await React.act(async () => buttonIn(settings, "common.close").click());
   await settle();
   assert.equal(

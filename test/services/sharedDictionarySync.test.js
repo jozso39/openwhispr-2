@@ -1377,10 +1377,9 @@ for (const outcome of ["success", "shared failure", "personal failure", "late pe
       "syncTranscriptions",
       "syncSnippets",
       "syncSkills",
-      "syncAnalytics",
     ]) {
       t.mock.method(ctx.service, phase, async () => {
-        if (phase === "syncAnalytics" && outcome === "late personal failure") {
+        if (phase === "syncSkills" && outcome === "late personal failure") {
           ctx.cloud.failNext("/api/dictionary/list", { status: 503, code: "UNAVAILABLE" });
           await ctx.service.syncDictionaryNow();
         }
@@ -1434,7 +1433,6 @@ test("a backup revocation during a full pass leaves later work in team-only scop
     "syncDictionary",
     "syncSnippets",
   ].map((name) => t.mock.method(ctx.service, name, async () => {}));
-  t.mock.method(ctx.service, "syncAnalytics", async () => {});
   await ctx.service.syncAll(true);
   assert.deepEqual(
     notes.mock.calls.map((call) => call.arguments),

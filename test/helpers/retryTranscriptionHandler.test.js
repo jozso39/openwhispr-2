@@ -2831,7 +2831,7 @@ test("upload: an HTTP failure logs its status and a redacted body", async (t) =>
   assert.equal(failure.meta.body.includes("sk-proj-leakedKey12345"), false);
 });
 
-test("file IPCs preserve dictation when uploads are disabled, including cloud source metadata", async (t) => {
+test("file IPCs preserve dictation when uploads are disabled", async (t) => {
   const { createAudioFeaturePolicy } = require("../../src/helpers/audioFeaturePolicy");
   const originalPolicy = fakeThis._audioFeaturePolicy;
   const originalLocal = fakeThis.transcribeLocalFile;
@@ -2860,11 +2860,7 @@ test("file IPCs preserve dictation when uploads are disabled, including cloud so
   const { path: draftFile } = await handlers.get("save-temp-audio")({}, WAV_BUFFER);
   t.after(() => handlers.get("delete-temp-audio")({}, draftFile));
 
-  for (const channel of [
-    "transcribe-audio-file",
-    "transcribe-audio-file-cloud",
-    "transcribe-audio-file-byok",
-  ]) {
+  for (const channel of ["transcribe-audio-file", "transcribe-audio-file-byok"]) {
     const invokeFile = (filePath, purpose) => {
       const options = {
         purpose,
@@ -2879,9 +2875,6 @@ test("file IPCs preserve dictation when uploads are disabled, including cloud so
     };
     fetches.length = 0;
     assert.equal((await invokeFile(draftFile, "dictation")).success, true, channel);
-    if (channel.endsWith("-cloud")) {
-      assert.match(fetches[0].init.body.toString(), /name="source"\r\n\r\ndictation\r\n/);
-    }
     const networkCalls = fetches.length;
     for (const [filePath, purpose] of [
       [uploadTempFile, undefined],
@@ -2954,31 +2947,6 @@ test("a missing voice draft counts as removed", async () => {
   assert.deepEqual(await handlers.get("delete-temp-audio")({}, draft), { success: true });
 });
 
-test("only a voice draft owned by an opted-in account can request hosted Fourier", async (t) => {
-  const { path: draft } = await handlers.get("save-temp-audio")({}, WAV_BUFFER);
-  t.after(() => handlers.get("delete-temp-audio")({}, draft));
-  fsNode.writeFileSync(uploadTempFile, WAV_BUFFER);
-  const transcribe = handlers.get("transcribe-audio-file-cloud");
-  await answerSttConfig(FOURIER_OFFER, {});
-  for (const [file, account, language, expected] of [
-    [draft, "account-a", "en", true],
-    [draft, "account-b", "en", false],
-    [draft, "account-a", "fr", false],
-    [uploadTempFile, "account-a", "en", false],
-  ]) {
-    fetches.length = 0;
-    const response = await transcribe({ sender: {} }, file, {
-      purpose: "dictation",
-      fourierAccount: account,
-      language,
-    });
-    assert.equal(response.success, true);
-    const body = fetches[0].init.body.toString();
-    assert.equal(body.includes('name="model"\r\n\r\noruk-fourier-2b\r\n'), expected);
-    assert.equal(body.includes('name="language"\r\n\r\nen\r\n'), expected);
-  }
-});
-
 test("transcribe-audio-file keeps a local model refusal's code", async (t) => {
   const { createAudioFeaturePolicy } = require("../../src/helpers/audioFeaturePolicy");
   const originalPolicy = fakeThis._audioFeaturePolicy;
@@ -3018,7 +2986,6 @@ test("cancelling during policy lookup prevents every upload handler's later side
 
   for (const channel of [
     "transcribe-audio-file",
-    "transcribe-audio-file-cloud",
     "transcribe-audio-file-byok",
     "diarize-audio-file",
     "download-url-audio",
@@ -3378,10 +3345,6 @@ test("voice files cancelled before the product policy verdict send no audio", as
   t.after(() => handlers.get("delete-temp-audio")({}, filePath));
   fetches.length = 0;
   const event = { sender: {} };
-  const cloud = handlers.get("transcribe-audio-file-cloud")(event, filePath, {
-    purpose: "dictation",
-    requestId: "voice-cloud",
-  });
   const byok = handlers.get("transcribe-audio-file-byok")(event, {
     filePath,
     purpose: "dictation",
@@ -3391,13 +3354,12 @@ test("voice files cancelled before the product policy verdict send no audio", as
     requestId: "voice-byok",
   });
   assert.equal(fakeThis.effectivePolicyManager.getCurrent().status, "loading");
-  for (const id of ["voice-cloud", "voice-byok"]) {
-    assert.equal((await handlers.get("cancel-upload-transcription")(event, id)).success, true);
-  }
+  assert.equal(
+    (await handlers.get("cancel-upload-transcription")(event, "voice-byok")).success,
+    true
+  );
   lookup.resolve();
-  for (const result of await Promise.all([cloud, byok])) {
-    assert.equal(result.code, "UPLOAD_CANCELLED");
-  }
+  assert.equal((await byok).code, "UPLOAD_CANCELLED");
   assert.equal(fetches.length, 0);
 });
 

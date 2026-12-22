@@ -46,8 +46,7 @@ async function load(t, { providerName = "hosted-stt", stopAbortsStart = true } =
 
   const audioNode = { connect() {}, disconnect() {} };
   const connect = deferred();
-  const calls = { starts: 0, stops: 0, limitPrompts: 0, errors: 0, states: [], sent: [] };
-  window.electronAPI.notifyLimitReached = () => calls.limitPrompts++;
+  const calls = { starts: 0, stops: 0, errors: 0, states: [], sent: [] };
   const manager = Object.assign(Object.create(AudioManager.prototype), {
     sttConfig: {},
     _streamingCancellationGeneration: 0,
@@ -175,7 +174,7 @@ const LIMIT_REACHED = {
   details: { wordsUsed: 2000, limit: 2000 },
 };
 
-test("a limit answer that lands after the cancel opens no upgrade prompt", async (t) => {
+test("a limit answer that lands after the cancel shows no error", async (t) => {
   const { manager, connect, calls } = await load(t, {
     providerName: "openai-realtime",
     stopAbortsStart: false,
@@ -186,18 +185,16 @@ test("a limit answer that lands after the cancel opens no upgrade prompt", async
   const cancelling = manager.cancelStreamingRecording();
   connect.resolve(LIMIT_REACHED);
   assert.deepEqual(await Promise.all([starting, cancelling]), [false, true]);
-  assert.equal(calls.limitPrompts, 0);
   assert.equal(calls.errors, 0);
 });
 
-test("a limit answer with no cancel still opens the upgrade prompt", async (t) => {
+test("a limit answer with no cancel is shown as an error", async (t) => {
   const { manager, connect, calls } = await load(t);
   const starting = manager.startStreamingRecording();
   await tick();
 
   connect.resolve(LIMIT_REACHED);
   assert.equal(await starting, false);
-  assert.equal(calls.limitPrompts, 1);
   assert.equal(calls.errors, 1);
 });
 

@@ -16,11 +16,6 @@ test("generic cloud routes enforce backup and sharing policy while permitting er
     "/api/snippets/batch-create",
     "/api/skills/batch-create",
     "/api/conversations/messages",
-    "/api/analytics/events/batch",
-    "/api/activation/device",
-    "/api/activation/batch",
-    "/api/product-events/batch",
-    "/api/product-events/app-session",
     "/api/v1/dictionary/create",
   ])
     assert.equal(allowed(path, "POST", {}), false, path);
@@ -45,13 +40,6 @@ test("generic cloud routes enforce backup and sharing policy while permitting er
   assert.equal(allowed("/api/shared-dictionary/create", "POST", { term: "team" }), true);
   assert.equal(allowed("/api/notes/create", "POST", { content: "share preparation" }), true);
   assert.equal(allowed("/api/folders/batch-create", "POST", { folders: [] }), true);
-  assert.equal(allowed("/api/analytics/participation", "PATCH", { enabled: true }), false);
-  assert.equal(allowed("/api/analytics/participation", "PATCH", { enabled: false }), true);
-  assert.equal(allowed("/api/leaderboard/domain", "GET"), false);
-  assert.equal(allowed("/api/workspaces/workspace/leaderboard", "GET"), false);
-  assert.equal(allowed("/api/analytics/summary", "GET"), true);
-  assert.equal(allowed("/api/analytics/participation", "GET"), true);
-  assert.equal(allowed("/api/leaderboard/access", "GET"), true);
   assert.equal(allowed("/api/conversations/search", "POST", { query: "read" }), true);
   policy.sharing.externalLinkSharing = "domain_only";
   assert.equal(allowed("/api/notes/note/share", "PATCH", { visibility: "domain" }), true);

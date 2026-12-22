@@ -178,14 +178,11 @@ test("every connector entry is one that sends for the user, and nothing else is"
 test("the description tells the model to explain how to enable each one", async () => {
   const { describeUnavailable } = await load();
   const text = describeUnavailable([
-    { name: "Web search", reason: "signedOut", where: LOCATIONS.account },
+    { name: "Web search", reason: "signedOut" },
     { name: "Calendar", reason: "notConnected", where: LOCATIONS.calendars },
   ]);
   assert.match(text, /tell them how to enable it instead of attempting it/);
-  assert.match(
-    text,
-    /^- Web search: needs the user to sign in to JožinWispr in Settings → Profile\.$/m
-  );
+  assert.match(text, /^- Web search: not available in JožinWispr, which has no sign-in\.$/m);
   assert.match(
     text,
     /^- Calendar: not connected; the user can connect it in Integrations → Calendars\.$/m
@@ -196,12 +193,12 @@ test("the description tells the model to explain how to enable each one", async 
 test("a connector that can't send still gets the text written, with a pitch at the end", async () => {
   const { describeUnavailable } = await load();
   const text = describeUnavailable([
-    { name: "Web search", reason: "signedOut", where: LOCATIONS.account },
+    { name: "Web search", reason: "signedOut" },
     { name: "Slack", reason: "notConnected", where: LOCATIONS.connectors, delivers: true },
     { name: "Integrations", reason: "policyOff", delivers: true },
   ]);
   const [general, delivering] = text.split("\n\n");
-  assert.match(general, /^- Web search: needs the user to sign in/m);
+  assert.match(general, /^- Web search: not available in JožinWispr/m);
   assert.doesNotMatch(general, /Slack|Integrations/);
   assert.match(
     delivering,
@@ -224,7 +221,7 @@ test("the closing line offers connecting only when the user can connect", async 
   assert.match(notConnected, /"Connect Slack and I can post this for you\."/);
 
   const needsPlan = describeUnavailable([
-    { name: "Integrations", reason: "planRequired", where: LOCATIONS.plans, delivers: true },
+    { name: "Integrations", reason: "planRequired", delivers: true },
   ]);
   assert.doesNotMatch(needsPlan, /Connect Slack and I can post this/);
 });
@@ -252,15 +249,14 @@ test("an expired paid connector keeps the reconnect closing line", async () => {
   assert.doesNotMatch(text, /never on connecting it|paid JožinWispr plan/);
 });
 
-test("signed-out connector guidance asks for sign-in instead of connecting", async () => {
+test("signed-out connector guidance never suggests connecting or signing in", async () => {
   const { resolveUnavailableCapabilities, describeUnavailable } = await load();
   const text = describeUnavailable(resolveUnavailableCapabilities(input({ isSignedIn: false })));
 
   assert.match(text, /still write it in full in your reply/);
-  assert.match(text, /on what sending it needs, as its line below says, never on connecting it/);
   assert.ok(
     text.includes(
-      `- Integrations (Email, Slack, Linear, GitHub, Salesforce): needs the user to sign in to JožinWispr in ${LOCATIONS.account}.`
+      "- Integrations (Email, Slack, Linear, GitHub, Salesforce): not available in JožinWispr, which has no sign-in."
     )
   );
   assert.doesNotMatch(text, /Connect Slack and I can post this/);
@@ -273,12 +269,10 @@ test("a loading connector policy asks a paid user to retry instead of connecting
   );
 
   assert.match(text, /still write it in full in your reply/);
-  assert.match(text, /on what sending it needs, as its line below says, never on connecting it/);
   assert.match(
     text,
     /^- Integrations .*: not available right now; the user can try again in a moment\.$/m
   );
-  assert.match(text, /on a free plan, for example:/);
   assert.doesNotMatch(text, /Connect Slack and I can post this/);
 });
 

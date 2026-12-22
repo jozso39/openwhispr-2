@@ -152,7 +152,6 @@ async function mount(
     spokenLanguages = ["en-US"],
     requiredSpeechModelId,
     mapPlan = (p) => p,
-    offersCloud = true,
     ...apiOptions
   } = {}
 ) {
@@ -210,8 +209,6 @@ async function mount(
   const proceeded = [];
   const handOffs = [];
 
-  const usedCloud = [];
-
   root = createRoot(container);
   await React.act(async () =>
     root.render(
@@ -222,7 +219,6 @@ async function mount(
           handOffs.push(taken);
           proceeded.push({ ready: taken.ready, pending: taken.pending });
         },
-        onUseCloud: offersCloud ? () => usedCloud.push(true) : undefined,
       })
     )
   );
@@ -237,7 +233,6 @@ async function mount(
             handOffs.push(taken);
             proceeded.push({ ready: taken.ready, pending: taken.pending });
           },
-          onUseCloud: offersCloud ? () => usedCloud.push(true) : undefined,
         })
       )
     );
@@ -258,16 +253,11 @@ async function mount(
   const button = () => {
     const [match] = elements(
       container,
-      (node) =>
-        node.localName === "button" &&
-        node.textContent.includes(`${K}button.`) &&
-        node.attributes["data-local-setup-use-cloud"] == null
+      (node) => node.localName === "button" && node.textContent.includes(`${K}button.`)
     );
     assert.ok(match, "the setup button is on screen");
     return match;
   };
-  const useCloudButton = () =>
-    elements(container, (node) => node.attributes["data-local-setup-use-cloud"] != null)[0];
   const click = async (node) => {
     await React.act(async () => reactProps(node).onClick({}));
     await flush();
@@ -310,12 +300,10 @@ async function mount(
     calls,
     pending,
     proceeded,
-    usedCloud,
     handOffs,
     row,
     switchOf,
     button,
-    useCloudButton,
     click,
     finish,
     unmount,
@@ -352,12 +340,6 @@ test("idle M5 English shows three rows, both switches on, Download models", asyn
     assert.ok(text.includes(piece), `card shows ${piece}`);
   }
   assert.ok(!text.includes("English"), "card does not repeat the full language list");
-  assert.ok(s.useCloudButton(), "Use OpenWhispr Cloud instead escape hatch renders");
-  await s.click(s.useCloudButton());
-  assert.equal(s.usedCloud.length, 1);
-  await s.rerender({ ...s.plan, cloudAllowed: false });
-  assert.equal(s.useCloudButton(), undefined, "hidden when policy disallows Cloud");
-  await s.rerender(s.plan);
   assert.ok(text.includes(`${K}computer.memoryValue {"gb":48}`));
   assert.ok(text.includes(`${K}computer.builtIn`));
   assert.equal(s.foot(), `${K}foot.default`);
@@ -417,9 +399,6 @@ test("Windows 16 GB: the assistant reads as not enough memory, with no figures, 
   const leaf = (text) => (n) =>
     n.textContent === text && n.childNodes.every((child) => child.nodeType === 3);
   const [heading] = elements(assistant, leaf(`${K}unavailable.notEnoughMemory`));
-  const [badge] = elements(assistant, leaf(`${K}badge.cloud`));
-  assert.ok(badge, "Cloud recommended");
-  assert.equal(badge.parentNode, heading.parentNode, "the badge sits beside the heading");
   assert.match(cls(heading.parentNode), /whitespace-nowrap/, "the heading keeps one line");
   assert.equal(s.switchOf("assistant"), undefined);
   assert.ok(elements(assistant, (n) => n.textContent === "–").length, "a dash tile");
@@ -559,27 +538,8 @@ test("a failed dictation says why Proceed is locked and what to do, out loud", a
 const assistantTooSlow = (row) =>
   row.id !== "assistant" ? row : { ...row, label: "unavailable", reason: "tooSlow", line: null };
 
-test("a too-slow row recommends Cloud where the organization allows it", async (t) => {
+test("a too-slow row says the computer can't run it", async (t) => {
   const s = await mount(t, { mapPlan: (p) => ({ ...p, rows: p.rows.map(assistantTooSlow) }) });
-  assert.ok(s.row("assistant").textContent.includes(`${K}badge.cloud`));
-});
-
-test("a too-slow row recommends nothing the organization forbids", async (t) => {
-  const s = await mount(t, {
-    mapPlan: (p) => ({ ...p, cloudAllowed: false, rows: p.rows.map(assistantTooSlow) }),
-  });
-  assert.ok(!s.row("assistant").textContent.includes(`${K}badge.cloud`));
-  assert.ok(s.row("assistant").textContent.includes(`${K}unavailable.notEnoughMemory`));
-});
-
-test("a guest's local setup offers no Cloud: no Use Cloud button and no Cloud badge", async (t) => {
-  const s = await mount(t, {
-    offersCloud: false,
-    mapPlan: (p) => ({ ...p, rows: p.rows.map(assistantTooSlow) }),
-  });
-  assert.equal(s.plan.cloudAllowed, true, "policy would allow Cloud");
-  assert.equal(s.useCloudButton(), undefined);
-  assert.ok(!s.row("assistant").textContent.includes(`${K}badge.cloud`));
   assert.ok(s.row("assistant").textContent.includes(`${K}unavailable.notEnoughMemory`));
 });
 

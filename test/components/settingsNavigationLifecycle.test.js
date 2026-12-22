@@ -90,10 +90,10 @@ test("scoped host survives StrictMode, reconciles hidden policy and cannot leak 
     "changing the initial seed does not reopen an existing host"
   );
   await React.act(async () => keydown({ ctrlKey: true, key: ",", preventDefault() {} }));
-  assert.equal(navigation.getState().section, "account");
+  assert.equal(navigation.getState().section, "general");
   await React.act(async () => actions.setSettingsOpen(false));
   await React.act(async () => fromMain({ hostId, requestId: 1 }));
-  assert.equal(navigation.getState().section, "account");
+  assert.equal(navigation.getState().section, "general");
   const old = navigation;
   await React.act(async () => root.unmount());
   root = null;

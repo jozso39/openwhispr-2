@@ -9,7 +9,6 @@ const {
   isWrongScriptFragment,
 } = require("../../src/helpers/meetingFragmentFilter");
 const { localBufferEntry, describeLocalChunk } = require("../../src/helpers/meetingLocalChunk");
-const { createMeetingUsageMeter } = require("../../src/helpers/meetingUsageMeter");
 const { makeSine, toInt16Buffer } = require("./harness/pcmFixtures");
 
 const source = fs.readFileSync(path.join(__dirname, "../../src/helpers/ipcHandlers.js"), "utf8");
@@ -61,7 +60,6 @@ function harness({
   };
   const context = {
     events,
-    createMeetingUsageMeter,
     require: require("node:module").createRequire(
       path.join(__dirname, "../../src/helpers/ipcHandlers.js")
     ),

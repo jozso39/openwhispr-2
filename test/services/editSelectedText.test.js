@@ -2,6 +2,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
 
+const CLOUD_AGENT = {
+  dictationAgentMode: "openwhispr",
+  dictationAgentCloudMode: "openwhispr",
+  isSignedIn: true,
+};
+
 async function editor(t, settings = {}) {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t, { cachePrefix: "openwhispr-selection-edit-" });
@@ -69,7 +75,7 @@ test("the completion marker's instruction stays last, after the screen-context b
 });
 
 test("a Cloud screenshot edit validates its JSON envelope; text-only and BYOK require a nonce", async (t) => {
-  const cloud = await editor(t, { dictationAgentMode: "openwhispr", isSignedIn: true });
+  const cloud = await editor(t, CLOUD_AGENT);
   let response = '{"replacement":"Revised paragraph."}';
   const calls = [];
   t.mock.method(cloud.service, "processText", async (...args) => {
@@ -136,10 +142,7 @@ test("a Cloud screenshot edit validates its JSON envelope; text-only and BYOK re
 });
 
 test("a Cloud screenshot retry rejects raw prose and keeps the complete JSON contract", async (t) => {
-  const { service, editSelectedText } = await editor(t, {
-    dictationAgentMode: "openwhispr",
-    isSignedIn: true,
-  });
+  const { service, editSelectedText } = await editor(t, CLOUD_AGENT);
   let response = "I can't see your screen, but here is a fuller version.";
   const configs = [];
   t.mock.method(service, "processText", async (_text, _model, _agent, config) => {

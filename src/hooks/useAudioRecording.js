@@ -39,7 +39,6 @@ import {
   isManagedTranscriptionActive,
 } from "../services/managedTranscription";
 import { usePolicyStore } from "../stores/policyStore";
-import { getOnboardingDemoKind } from "../utils/onboardingDemo";
 import {
   buildLiveTranscriptionPreview,
   shouldShowStreamingPreview,
@@ -63,7 +62,6 @@ const WAYLAND_CLIPBOARD_REASON_KEYS = {
   "wl-copy-missing": "wlCopyMissing",
   "wl-copy-failed": "wlCopyFailed",
 };
-const DEMO_AUDIO_LEVEL_INTERVAL_MS = 80;
 const EXCLUSIVE_MODE_STEPS_DURATION_MS = 15000;
 // How long a transcript that was not pasted stays on its card. The card is the
 // only place to read it outside history, and hovering it pauses the countdown.
@@ -132,24 +130,13 @@ export const useAudioRecording = (toast, options = {}) => {
   const pastesInFlightRef = useRef(0);
   const clipboardNoticeShownRef = useRef(false);
   const wasMicUnavailableRef = useRef(false);
-  const demoKindRef = useRef("dictation");
-  const onDemoEventRef = useRef(options.onDemoEvent);
   const reportedLifecycleRef = useRef(null);
   const recordingAttemptRef = useRef(null);
-  // This window has seen the weekly Cloud limit used up, so a batch dictation
-  // checks before recording one the API would refuse.
   const lastStartOptionsRef = useRef({
     voiceAgentRequested: false,
     translationRequested: false,
   });
-  const {
-    onToggle,
-    onOnboardingAssistantCommand,
-    dismissDictationError,
-    onDictationError,
-    onShowTranscript,
-    onDemoEvent,
-  } = options;
+  const { onToggle, dismissDictationError, onDictationError, onShowTranscript } = options;
 
   useEffect(
     () => () => {
@@ -157,10 +144,6 @@ export const useAudioRecording = (toast, options = {}) => {
     },
     []
   );
-
-  useEffect(() => {
-    onDemoEventRef.current = onDemoEvent;
-  }, [onDemoEvent]);
 
   useEffect(
     () =>
@@ -172,10 +155,6 @@ export const useAudioRecording = (toast, options = {}) => {
 
   // Read through a ref so a re-render never tears down the AudioManager
   // (the mount effect below must not depend on this callback).
-  const onOnboardingAssistantCommandRef = useRef(onOnboardingAssistantCommand);
-  useEffect(() => {
-    onOnboardingAssistantCommandRef.current = onOnboardingAssistantCommand;
-  });
   const onShowTranscriptRef = useRef(onShowTranscript);
   useEffect(() => {
     onShowTranscriptRef.current = onShowTranscript;
@@ -336,7 +315,6 @@ export const useAudioRecording = (toast, options = {}) => {
         }
         if (!current()) return false;
 
-        demoKindRef.current = getOnboardingDemoKind(voiceAgentRequested);
         audioManagerRef.current.setVoiceAgentRequested(voiceAgentRequested);
         audioManagerRef.current.setTranslationRequested(translationRequested);
         if (voiceAgentRequested) {
@@ -826,11 +804,6 @@ export const useAudioRecording = (toast, options = {}) => {
             void playStartCue();
           }
         }
-        if (isRecording) {
-          onDemoEventRef.current?.({ kind: demoKindRef.current, status: "listening" });
-        } else if (isProcessing) {
-          onDemoEventRef.current?.({ kind: demoKindRef.current, status: "processing" });
-        }
         if (!isRecording) {
           window.electronAPI?.unregisterCancelHotkey?.();
           // End the media session the instant recording ends, not after transcription.
@@ -843,7 +816,7 @@ export const useAudioRecording = (toast, options = {}) => {
         if (isRecording) setIsPreparing(false);
         if (!startLockRef.current && !isPreparing) setIsPreparing(false);
         if (!isRecording) setIsStopping(false);
-        // Only an assistant-routed recording (the onboarding demo's) shows as
+        // Only an assistant-routed recording shows as
         // the assistant's; a plain dictation takes the paste route.
         setIsAssistantVoice(!!audioManagerRef.current?.voiceAgentRequested);
         if (micCaptureStatus) {
@@ -875,11 +848,6 @@ export const useAudioRecording = (toast, options = {}) => {
         setIsPreparing(false);
         setIsStopping(false);
         if (error?.code === "TRANSCRIPTION_CANCELLED" || error?.code === "REASON_CANCELLED") return;
-        onDemoEventRef.current?.({
-          kind: demoKindRef.current,
-          status: "error",
-          message: error?.message,
-        });
         if (error?.title !== "Paste Error") {
           window.electronAPI?.hideDictationPreview?.();
         }
@@ -908,11 +876,6 @@ export const useAudioRecording = (toast, options = {}) => {
       onNoAudio: () => {
         setIsPreparing(false);
         setIsStopping(false);
-        onDemoEventRef.current?.({
-          kind: demoKindRef.current,
-          status: "error",
-          message: t("hooks.audioRecording.noAudio.title"),
-        });
         window.electronAPI?.hideDictationPreview?.();
         endMediaPauseSession();
         showDictationError({
@@ -921,7 +884,6 @@ export const useAudioRecording = (toast, options = {}) => {
         });
       },
       onPartialTranscript: (text) => {
-        onDemoEventRef.current?.({ kind: demoKindRef.current, status: "partial", text });
         setPartialTranscript(text);
         syncStreamingPreview(text);
       },
@@ -934,14 +896,8 @@ export const useAudioRecording = (toast, options = {}) => {
           dismissDictationError?.();
           // Nothing was said (the speech gate ignored the recording, or the
           // speech model found nothing in it): the pill just goes back to rest.
-          // Only the onboarding demo, which waits for an answer, hears of it.
           if (result.ignored) {
             window.electronAPI?.hideDictationPreview?.();
-            onDemoEventRef.current?.({
-              kind: demoKindRef.current,
-              status: "error",
-              message: t("hooks.audioRecording.noAudio.title"),
-            });
             return;
           }
           const transcribedText = result.text?.trim();
@@ -997,11 +953,6 @@ export const useAudioRecording = (toast, options = {}) => {
 
           setTranscript(result.text);
           if (result.assistantConversation && outlivedAccount) {
-            onDemoEventRef.current?.({
-              kind: demoKindRef.current,
-              status: "error",
-              message: t("hooks.audioRecording.commandAccountChanged.title"),
-            });
             window.electronAPI?.hideDictationPreview?.();
             // The save below files it under the account it was spoken under, so
             // the pill points there and never shows it to the account now signed in.
@@ -1031,47 +982,31 @@ export const useAudioRecording = (toast, options = {}) => {
                 ? { image: screenContext.data, mediaType: screenContext.mediaType }
                 : null,
             };
-            if (localStorage.getItem("onboardingCompleted") !== "true") {
-              // The agent window would cover the onboarding flow, so a headless
-              // responder answers and streams the reply back as demo events.
-              onDemoEventRef.current?.({
-                kind: demoKindRef.current,
-                status: "processing",
-                text: command.text,
-              });
-              onOnboardingAssistantCommandRef.current?.(command);
-            } else {
-              // A conversational wake-word command is answered in the agent window.
-              // Main and the agent window both verify the originating workspace before dispatch.
-              const inferenceRoute = inferenceRoutingKey("dictationAgent");
-              const workspaceId = useEnterpriseIdentityStore.getState().workspaceId;
-              void Promise.resolve(
-                window.electronAPI?.submitAgentCommand?.({
-                  ...command,
-                  spokenAt: result.analyticsOccurredAt,
-                  inferenceRoute,
-                  workspaceId,
-                  selectedContext: selectedContext
-                    ? { text: selectedContext.text, source: "external" }
-                    : null,
-                })
-              )
-                .then((delivered) => {
-                  if (delivered !== false) return;
-                  toast({
-                    title: t("hooks.audioRecording.commandWorkspaceChanged.title"),
-                    description: t("hooks.audioRecording.commandWorkspaceChanged.description"),
-                    variant: "destructive",
-                  });
-                })
-                .catch(() => {});
-            }
+            // A conversational wake-word command is answered in the agent window.
+            // Main and the agent window both verify the originating workspace before dispatch.
+            const inferenceRoute = inferenceRoutingKey("dictationAgent");
+            const workspaceId = useEnterpriseIdentityStore.getState().workspaceId;
+            void Promise.resolve(
+              window.electronAPI?.submitAgentCommand?.({
+                ...command,
+                spokenAt: result.analyticsOccurredAt,
+                inferenceRoute,
+                workspaceId,
+                selectedContext: selectedContext
+                  ? { text: selectedContext.text, source: "external" }
+                  : null,
+              })
+            )
+              .then((delivered) => {
+                if (delivered !== false) return;
+                toast({
+                  title: t("hooks.audioRecording.commandWorkspaceChanged.title"),
+                  description: t("hooks.audioRecording.commandWorkspaceChanged.description"),
+                  variant: "destructive",
+                });
+              })
+              .catch(() => {});
           } else {
-            onDemoEventRef.current?.({
-              kind: demoKindRef.current,
-              status: "success",
-              text: result.text,
-            });
             window.electronAPI?.completeDictationPreview?.({ text: result.text });
           }
 
@@ -1656,20 +1591,6 @@ export const useAudioRecording = (toast, options = {}) => {
     () => audioManagerRef.current?.getRecordingAudioLevel() ?? null,
     []
   );
-
-  useEffect(() => {
-    if (!isRecording) return undefined;
-
-    const reportAudioLevel = () => {
-      const level = getAudioLevel();
-      if (level === null) return;
-      // The onboarding demo's pill draws its waveform from these levels.
-      onDemoEventRef.current?.({ kind: demoKindRef.current, status: "level", level });
-    };
-    reportAudioLevel();
-    const interval = setInterval(reportAudioLevel, DEMO_AUDIO_LEVEL_INTERVAL_MS);
-    return () => clearInterval(interval);
-  }, [getAudioLevel, isRecording]);
 
   const toggleListening = async ({
     voiceAgentRequested = false,

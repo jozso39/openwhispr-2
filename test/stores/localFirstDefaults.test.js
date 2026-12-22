@@ -63,7 +63,7 @@ test("a fresh profile starts every AI model scope local, with no cloud provider 
   assert.equal(mod.selectResolvedUploadTranscription(signedIn).useLocalWhisper, true);
 });
 
-test("the local defaults are written once: a later cloud choice survives a reload", async (t) => {
+test("the local defaults are written once: a later provider choice survives a reload", async (t) => {
   const { storage } = installBrowserGlobals(t);
   const vite = await createRendererServer(t, {
     cachePrefix: "openwispr2-local-first-reload-test-",
@@ -71,58 +71,30 @@ test("the local defaults are written once: a later cloud choice survives a reloa
   const first = await vite.ssrLoadModule("/stores/settingsStore.ts");
   assert.equal(first.useSettingsStore.getState().transcriptionMode, "local");
 
-  // What the Settings mode picker writes when the user deliberately picks Cloud.
-  storage.setItem("transcriptionMode", "openwhispr");
+  // What the Settings mode picker writes when the user deliberately picks a provider.
+  storage.setItem("transcriptionMode", "providers");
   storage.setItem("useLocalWhisper", "false");
-  storage.setItem("cleanupMode", "openwhispr");
+  storage.setItem("cleanupMode", "providers");
 
   vite.moduleGraph.invalidateAll();
   const second = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const state = second.useSettingsStore.getState();
-  assert.equal(state.transcriptionMode, "openwhispr");
+  assert.equal(state.transcriptionMode, "providers");
   assert.equal(state.useLocalWhisper, false);
-  assert.equal(state.cleanupMode, "openwhispr");
+  assert.equal(state.cleanupMode, "providers");
 });
 
 test("a profile that already holds routing settings is left to its own migrations", async (t) => {
   const { state } = await loadStore(t, {
     useLocalWhisper: "false",
-    cloudTranscriptionMode: "openwhispr",
-    cloudReasoningMode: "openwhispr",
+    cloudTranscriptionMode: "byok",
+    cloudReasoningMode: "byok",
   });
 
-  assert.equal(state.transcriptionMode, "openwhispr");
+  assert.equal(state.transcriptionMode, "providers");
   assert.equal(state.useLocalWhisper, false);
-  assert.equal(state.meetingTranscriptionMode, "openwhispr");
-  assert.equal(state.cleanupMode, "openwhispr");
-});
-
-// What onboarding's Cloud card writes (OnboardingFlow handleSetupSelection("cloud")):
-// the deliberate switch must still reach every scope from the local defaults.
-test("choosing OpenWhispr Cloud from a fresh profile moves every scope to Cloud", async (t) => {
-  const { mod } = await loadStore(t);
-  const s = mod.useSettingsStore.getState();
-  s.setIsSignedIn(true);
-  s.setCloudTranscriptionForAllScopes({
-    useLocalWhisper: false,
-    cloudTranscriptionMode: "openwhispr",
-    cloudTranscriptionProvider: "openwhispr",
-  });
-  s.setCloudReasoningForAllScopes({
-    cleanupCloudMode: "openwhispr",
-    cleanupProvider: "openwhispr",
-  });
-
-  const state = mod.useSettingsStore.getState();
-  for (const [mode, useLocal] of TRANSCRIPTION_KEYS) {
-    assert.equal(state[mode], "openwhispr", mode);
-    assert.equal(state[useLocal], false, useLocal);
-  }
-  assert.equal(mod.selectIsCloudCleanupMode(state), true);
-  assert.equal(mod.selectIsCloudNoteFormattingMode(state), true);
-  assert.equal(mod.selectIsCloudTranslationMode(state), true);
-  assert.equal(mod.selectIsCloudChatAgentMode(state), true);
-  assert.equal(mod.selectIsCloudDictationAgentMode(state), true);
+  assert.equal(state.meetingTranscriptionMode, "providers");
+  assert.equal(state.cleanupMode, "providers");
 });
 
 // What onboarding's BYOK route writes once a provider is picked.

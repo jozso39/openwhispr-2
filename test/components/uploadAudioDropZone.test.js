@@ -179,26 +179,6 @@ async function renderUploadAudio(
   return { container, calls, zone, usePolicyStore, vite };
 }
 
-test("an upload upgrade exposes and clears a click-only referral before retrying checkout", async (t) => {
-  const { container, calls, zone } = await renderUploadAudio(t, { affiliate: true });
-  await React.act(async () =>
-    dispatch(zone(), "drop", {
-      dataTransfer: { files: [{ name: "meeting.mp3", size: 30 * 1024 * 1024 }] },
-    })
-  );
-  const button = (label) =>
-    findElement(container, (node) => node.tagName === "BUTTON" && node.textContent === label);
-  assert.ok(button("notes.upload.upgrade"));
-  await React.act(async () => dispatch(button("notes.upload.upgrade"), "click"));
-  assert.equal(calls.checkouts, 0);
-  assert.match(container.textContent, /affiliate\.privacy/);
-  assert.ok(button("affiliate.remove"));
-  await React.act(async () => dispatch(button("affiliate.remove"), "click"));
-  assert.doesNotMatch(container.textContent, /affiliate\.privacy/);
-  await React.act(async () => dispatch(button("notes.upload.upgrade"), "click"));
-  assert.equal(calls.checkouts, 1);
-});
-
 test("the upload drop zone is a keyboard button that browses on Enter and Space", async (t) => {
   const { calls, zone } = await renderUploadAudio(t);
 

@@ -155,8 +155,8 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
       [{ cloudReasoningMode: "byok", reasoningProvider: "vertex" }, "enterprise"],
       [{ cloudReasoningMode: "byok", reasoningProvider: "anthropic" }, "providers"],
       [{ cloudReasoningMode: "byok" }, "providers"],
-      [{ cloudReasoningMode: "openwhispr", reasoningProvider: "llama" }, "openwhispr"],
-      [{ reasoningProvider: "llama" }, "openwhispr"],
+      [{ cloudReasoningMode: "openwhispr", reasoningProvider: "llama" }, "local"],
+      [{ reasoningProvider: "llama" }, "local"],
     ];
     for (const [seed, expected] of cases) {
       const { state } = await load({
@@ -211,15 +211,15 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
     }
   );
 
-  await t.test("a ≤1.6.7 OpenWhispr Cloud profile stays on OpenWhispr Cloud", async () => {
+  await t.test("a ≤1.6.7 OpenWhispr Cloud profile moves to the local engines", async () => {
     const { state } = await load({
       useLocalWhisper: "false",
       cloudTranscriptionMode: "openwhispr",
       cloudReasoningMode: "openwhispr",
       isSignedIn: "true",
     });
-    assert.equal(state.meetingTranscriptionMode, "openwhispr");
-    assert.equal(state.noteFormattingMode, "openwhispr");
+    assert.equal(state.meetingTranscriptionMode, "local");
+    assert.equal(state.noteFormattingMode, "local");
   });
 
   await t.test("a profile that ran 1.6.8 before 1.6.10 was already right", async () => {
@@ -292,7 +292,7 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
     }
   });
 
-  await t.test("a latched cloud profile keeps the cloud it chose", async () => {
+  await t.test("a latched OpenWhispr Cloud profile moves to the local engines", async () => {
     const { state } = await load({
       ...LATCHED_LOCAL,
       transcriptionMode: "openwhispr",
@@ -301,12 +301,9 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
       meetingCloudTranscriptionMode: "openwhispr",
       noteFormattingCloudMode: "openwhispr",
     });
-    assert.equal(storage.getItem("meetingTranscriptionMode"), "openwhispr", "persisted");
-    assert.equal(state.meetingTranscriptionMode, "openwhispr", "reconstructed, not localized");
-    // A cloud reasoning snapshot is left absent, so note formatting keeps
-    // following dictation cleanup. Same effective value here, no pin.
-    assert.equal(storage.getItem("noteFormattingMode"), null);
-    assert.equal(state.noteFormattingMode, "openwhispr");
+    assert.equal(storage.getItem("meetingTranscriptionMode"), "local", "persisted");
+    assert.equal(state.meetingTranscriptionMode, "local");
+    assert.equal(state.noteFormattingMode, "local");
   });
 
   // groq has no streaming model, so Note Recording will refuse it — parity with
@@ -324,35 +321,33 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
     const resolved = mod.selectResolvedMeetingTranscription(state);
     assert.equal(resolved.transcriptionMode, "providers");
     assert.equal(resolved.cloudTranscriptionProvider, "groq");
-    // The transcription side reconstructs every mode, because an absent
-    // `meetingTranscriptionMode` routes to OpenWhispr Cloud. The reasoning side
-    // does not: an absent `noteFormattingMode` follows dictation cleanup, so
-    // pinning a cloud snapshot would move a since-local user to a third party.
-    assert.equal(storage.getItem("noteFormattingMode"), null, "cloud snapshot not pinned");
-    assert.equal(writes.includes("noteFormattingMode"), false);
+    // The transcription side reconstructs every mode. The reasoning side follows
+    // dictation cleanup instead: pinning a cloud snapshot would move a
+    // since-local user to a third party.
+    assert.equal(state.noteFormattingMode, "local", "cloud snapshot not pinned");
+    assert.equal(storage.getItem("noteFormattingProvider"), null);
   });
 
   // The reasoning-side leak the heal exists to close: the snapshot is local, but
-  // dictation cleanup has since moved to OpenWhispr Cloud, and an absent
+  // dictation cleanup has since moved to a cloud provider, and an absent
   // `noteFormattingMode` follows it there.
   await t.test(
     "a local reasoning snapshot is pinned before cleanup drags it cloud-ward",
     async () => {
       const { mod, state } = await load({
         ...LATCHED_LOCAL,
-        cleanupMode: "openwhispr",
-        cleanupCloudMode: "openwhispr",
-        isSignedIn: "true",
+        cleanupMode: "providers",
+        cleanupCloudMode: "byok",
+        cleanupProvider: "anthropic",
       });
       assert.equal(storage.getItem("noteFormattingMode"), "local");
       assert.equal(mod.selectResolvedNoteFormatting(state).mode, "local");
-      assert.equal(mod.selectIsCloudNoteFormattingMode(state), false, "not our servers");
-      assert.equal(state.cleanupMode, "openwhispr", "dictation cleanup untouched");
+      assert.equal(state.cleanupMode, "providers", "dictation cleanup untouched");
     }
   );
 
-  // Mirror of the case above, snapshot cloud-ward: leaving the key absent keeps
-  // today's behavior, which is to follow dictation cleanup.
+  // Mirror of the case above, snapshot cloud-ward: note formatting keeps
+  // following dictation cleanup, its model included.
   await t.test("a cloud reasoning snapshot never overrides a since-local cleanup", async () => {
     const { mod, state } = await load({
       ...LATCHED_LOCAL,
@@ -362,14 +357,9 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
       cleanupProvider: "llama",
       cleanupModel: "qwen3-8b",
     });
-    assert.equal(storage.getItem("noteFormattingMode"), null);
-    const overrides = buildNoteFormattingOverrides(
-      mod.selectResolvedNoteFormatting(state),
-      mod.selectIsCloudNoteFormattingMode(state)
-    );
-    // processText treats an override carrying no provider as implicit cleanup
-    // and dispatches from the cleanup scope, which is local.
-    assert.equal(overrides.provider, undefined, "no pin, so no anthropic dispatch");
+    const resolved = mod.selectResolvedNoteFormatting(state);
+    assert.equal(resolved.model, "qwen3-8b");
+    assert.equal(buildNoteFormattingOverrides(resolved, false).provider, "local");
   });
 
   await t.test(
@@ -378,22 +368,22 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
       // Dictation moved to the cloud after 1.6.10; Note Recording's copy still says local.
       const { state } = await load({
         ...LATCHED_LOCAL,
-        transcriptionMode: "openwhispr",
+        transcriptionMode: "providers",
         useLocalWhisper: "false",
-        cloudTranscriptionMode: "openwhispr",
+        cloudTranscriptionMode: "byok",
       });
       assert.equal(state.meetingTranscriptionMode, "local");
-      assert.equal(state.transcriptionMode, "openwhispr", "dictation untouched");
+      assert.equal(state.transcriptionMode, "providers", "dictation untouched");
     }
   );
 
   await t.test("an explicit Note Recording choice is never overwritten", async () => {
-    for (const mode of ["openwhispr", "providers", "local"]) {
+    for (const mode of ["providers", "local"]) {
       const { state } = await load({
         ...LATCHED_LOCAL,
         meetingTranscriptionMode: mode,
         meetingUseLocalWhisper: String(mode === "local"),
-        meetingCloudTranscriptionMode: mode === "openwhispr" ? "openwhispr" : "byok",
+        meetingCloudTranscriptionMode: "byok",
         noteFormattingMode: mode,
       });
       assert.equal(state.meetingTranscriptionMode, mode);
@@ -408,9 +398,8 @@ test("Note Recording modes survive the follow-flag migration", async (t) => {
   await t.test("a note-formatting provider on its own is not a copy", async () => {
     const { noteFormattingCloudMode, meetingUseLocalWhisper, ...seed } = LATCHED_LOCAL;
     const { state } = await load({ ...seed, noteFormattingProvider: "anthropic" });
-    assert.equal(storage.getItem("noteFormattingMode"), null);
-    assert.equal(state.noteFormattingMode, "openwhispr", "store default, not derived");
-    assert.equal(writes.includes("noteFormattingMode"), false);
+    assert.equal(state.noteFormattingMode, "local", "follows cleanup, not derived");
+    assert.equal(storage.getItem("noteFormattingProvider"), null);
   });
 
   await t.test("the heal is idempotent", async () => {

@@ -47,17 +47,13 @@ function uploadInputs(tree) {
 }
 
 test("upload policy feedback names the disabled feature independently of recording and updates without a reload", async (t) => {
-  // Uploads through OpenWhispr Cloud: a fresh OpenWispr 2 profile would upload to a
-  // local model that isn't downloaded, and show no inputs.
-  installBrowserGlobals(t, { initialStorage: { uploadTranscriptionMode: "openwhispr" } });
+  installBrowserGlobals(t);
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
     cachePrefix: "ow-upload-policy-feedback-",
     mockModules: {
       "/ui/useToast": "export const useToast = () => ({ toast: () => {} });",
-      // Signed in to OpenWhispr Cloud, so the provider is ready and the inputs render.
       "/hooks/useAuth": `export const useAuth = () => ({ isSignedIn: true, user: null });`,
-      "/hooks/useUsage": `export const useUsage = () => null;`,
       "/lib/auth": `export const withSessionRefresh = fn => fn();`,
       "/utils/generateTitle": `export const generateNoteTitle = async () => "";`,
     },
@@ -69,9 +65,19 @@ test("upload policy feedback names the disabled feature independently of recordi
   );
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
+  // Uploads through a provider with a saved key: a fresh profile would upload to a
+  // local model that isn't downloaded, and show no inputs.
+  useSettingsStore.setState({
+    uploadTranscriptionMode: "providers",
+    uploadUseLocalWhisper: false,
+    uploadCloudTranscriptionMode: "byok",
+    uploadCloudTranscriptionProvider: "openai",
+    uploadCloudTranscriptionModel: "gpt-transcribe",
+    openaiApiKey: "sk-test",
+  });
   const scope = {
     allowedModes: ["openwhispr", "providers", "local", "self-hosted", "enterprise"],
-    allowedByokProviders: [],
+    allowedByokProviders: ["openai"],
     allowedEnterpriseProviders: ["azure"],
   };
   const policy = {

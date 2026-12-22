@@ -221,18 +221,6 @@ async function recordTake(harness) {
   return started;
 }
 
-test("a signed-in Cloud user's take goes to OpenWhispr Cloud even where no session resolves", async (t) => {
-  const harness = await mountVoiceDraft(t, {
-    settings: SIGNED_IN_CLOUD,
-    getUserMedia: (_constraints, stream) => stream,
-  });
-
-  assert.equal(await recordTake(harness), true);
-  assert.equal(harness.transcribed.length, 1);
-  assert.equal(harness.transcribed[0].isOpenWhisprCloud, true);
-  assert.deepEqual(harness.transcripts, ["hello there"]);
-});
-
 test("the take records from the chosen microphone with dictation's constraints", async (t) => {
   const harness = await mountVoiceDraft(t, {
     settings: SIGNED_IN_CLOUD,

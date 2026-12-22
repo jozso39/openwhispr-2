@@ -105,12 +105,6 @@ test("account ownership operations forward the account and credential generation
   ]);
 });
 
-test("checkout forwards the generation separately from the Stripe options", async () => {
-  const { api, invocations } = loadPreloadApi();
-  await api.cloudCheckout({ plan: "annual" }, 7);
-  assert.deepEqual(invocations, [["cloud-checkout", { plan: "annual" }, 7]]);
-});
-
 test("sync writes forward the sign-in that read them and the account a chat was sent as", async () => {
   const { api, invocations } = loadPreloadApi();
 
@@ -398,15 +392,5 @@ test("private-space workspace calls reach their channels", async () => {
     ["copy-note-to-space", 7, 3, 12],
     ["copy-note-to-space", 7, 3, undefined],
     ["relocate-private-space", "w2", null, "account-a"],
-  ]);
-});
-
-test("personal Stripe portal forwards the captured credential generation", async () => {
-  const { api, invocations } = loadPreloadApi();
-  await api.cloudBillingPortal(7);
-  await api.cloudBillingPortal();
-  assert.deepEqual(invocations, [
-    ["cloud-billing-portal", 7],
-    ["cloud-billing-portal", undefined],
   ]);
 });

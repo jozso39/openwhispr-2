@@ -331,7 +331,6 @@ const {
   getCloudTranscriptionLanguageHint,
 } = require("../utils/languageSupport.ts");
 const { getCortiToken } = require("./cortiAuth");
-const { ONBOARDING_DEMO_KINDS, ONBOARDING_DEMO_STATUSES } = require("./onboardingInputPolicy");
 const { focusWindowsHotkeyCaptureWindow } = require("./hotkeyCaptureFocus");
 const { parseHotkeyList } = require("./hotkeyList");
 const { createTinfoilRealtimeSocket } = require("./tinfoilSecureClient");
@@ -1127,7 +1126,6 @@ class IPCHandlers {
     this._dictionaryHotwordHints = null;
     this.parakeetManager.setDictionaryProvider(() => this._getDictionaryHotwords());
     this._textEditHandler = null;
-    this._onboardingDemoSession = null;
     this.audioStorageManager = new AudioStorageManager();
     this.skillLibrary = new SkillLibrary({
       userDataDir: app.getPath("userData"),
@@ -3067,14 +3065,6 @@ class IPCHandlers {
       return this.windowManager.agentWindow?.deliverCommand(command, { isCurrent }) ?? false;
     });
 
-    // WindowManager owns every teardown path for a demo (id-matched end,
-    // onboarding-set-active(false), control panel closed); without this hook a
-    // renderer crash mid-demo would leave the session set and broadcast every
-    // later dictation's transcripts on onboarding-demo-event forever.
-    this.windowManager.onOnboardingDemoTeardown = () => {
-      this._onboardingDemoSession = null;
-    };
-
     ipcMain.handle("onboarding-set-active", (event, active) => {
       if (typeof active !== "boolean") return false;
       this.windowManager.setSettingsBlocked(event, active);
@@ -3086,58 +3076,6 @@ class IPCHandlers {
         noticeWindow.webContents.send("gpu-pack-migration-notice-ready");
       }
       return result;
-    });
-
-    ipcMain.handle("onboarding-demo-begin", (_event, session) => {
-      if (
-        !session ||
-        typeof session.id !== "string" ||
-        session.id.length > 128 ||
-        !ONBOARDING_DEMO_KINDS.has(session.kind)
-      ) {
-        return false;
-      }
-      this._onboardingDemoSession = {
-        id: session.id,
-        kind: session.kind,
-        startedAt: Date.now(),
-      };
-      return this.windowManager.beginOnboardingDemo(session.kind);
-    });
-
-    ipcMain.handle("onboarding-demo-end", (_event, id) => {
-      if (this._onboardingDemoSession?.id === id) {
-        // Session cleanup rides on the teardown hook above.
-        this.windowManager.endOnboardingDemo();
-      }
-      return true;
-    });
-
-    ipcMain.handle("onboarding-demo-stop", (_event, id) => {
-      if (this._onboardingDemoSession?.id !== id) return false;
-      return this.windowManager.stopOnboardingDemoRecording();
-    });
-
-    ipcMain.handle("onboarding-demo-publish", (_event, event) => {
-      const session = this._onboardingDemoSession;
-      if (!session || !event || event.kind !== session.kind) return false;
-      if (!ONBOARDING_DEMO_STATUSES.has(event.status)) return false;
-      const text = typeof event.text === "string" ? event.text.slice(0, 20000) : undefined;
-      const message = typeof event.message === "string" ? event.message.slice(0, 500) : undefined;
-      const tool = typeof event.tool === "string" ? event.tool.slice(0, 64) : undefined;
-      const level = Number.isFinite(event.level)
-        ? Math.min(1, Math.max(0, event.level))
-        : undefined;
-      broadcastToWindows("onboarding-demo-event", {
-        demoId: session.id,
-        kind: session.kind,
-        status: event.status,
-        text,
-        message,
-        tool,
-        level,
-      });
-      return true;
     });
 
     // Every panel showing the same credentials and model shares one answer.
@@ -5878,15 +5816,6 @@ class IPCHandlers {
     });
 
     ipcMain.handle("paste-text", async (event, text, options) => {
-      // An onboarding demo already puts the transcript in its own textarea from
-      // the demo event, and that textarea is what has focus — pasting on top of
-      // it appends the same sentence a second time. This is a successful no-op,
-      // not a completed paste, so callers can avoid reporting paste-dependent
-      // fallbacks as if text reached another application.
-      if (this.windowManager?.isOnboardingDemoActive()) {
-        return { success: true, pasted: false };
-      }
-
       // A raw paste lands exactly as given: no smart space, and no AutoLearn watching edits.
       const { raw, skipWithoutTextTarget, ...pasteOptions } = options ?? {};
 
@@ -9244,10 +9173,7 @@ class IPCHandlers {
         Boolean(panel) && !panel.isDestroyed?.() && panel.isVisible() && !panel.isMinimized();
       const hidePanel = isFromWindow(event, panel) && panelVisible;
       const focused = hidePanel && panel.isFocused();
-      // In the onboarding demo, mainWindow captures while controlPanelWindow shows the card.
-      const capturePanel =
-        hidePanel || (panelVisible && this.windowManager.isOnboardingDemoActive?.() === true);
-      const panelBounds = capturePanel ? panel.getBounds() : null;
+      const panelBounds = hidePanel ? panel.getBounds() : null;
       let restorePanel = hidePanel;
       const closed = () => {
         restorePanel = false;
@@ -13212,7 +13138,6 @@ class IPCHandlers {
       this._meetingMicStreaming = null;
       this._meetingSystemStreaming = null;
       meetingConnectionKey = null;
-      meetingPreparedSessionId = null;
       await Promise.all(
         previousStreams
           .filter((stream) => stream?.isConnected)
@@ -13456,7 +13381,6 @@ class IPCHandlers {
     this.getMeetingTranscriptionOptions = () => meetingConnectionOptions;
     let meetingConnectionWin = null;
     let meetingConnectionKey = null;
-    let meetingPreparedSessionId = null;
     let policyMeetingStop = null;
     let meetingReconnectAudioBuffers = { mic: [], system: [] };
     let meetingReconnectAudioBytes = { mic: 0, system: 0 };
@@ -15326,7 +15250,6 @@ class IPCHandlers {
       meetingConnectionOptions = null;
       meetingConnectionWin = null;
       meetingConnectionKey = null;
-      meetingPreparedSessionId = null;
       meetingTranscriptIncomplete = false;
       resetMeetingReconnectAudio();
     };
@@ -15860,21 +15783,11 @@ class IPCHandlers {
           }
 
           const requestedConnectionKey = getMeetingConnectionKey(options);
-          const explicitSessionId =
-            typeof options.sessionId === "string" && options.sessionId.length > 0
-              ? options.sessionId
-              : null;
-          const prepareSessionId =
-            explicitSessionId || (isCloudMeteredMeeting(options) ? crypto.randomUUID() : null);
           assertMeetingCredential(options, startingKey);
 
           if (
             isMeetingStreamingConnected(systemAudioMode) &&
-            meetingConnectionKey === requestedConnectionKey &&
-            (isRecordingActive() ||
-              !isCloudMeteredMeeting(options) ||
-              (Boolean(meetingPreparedSessionId) &&
-                (!explicitSessionId || meetingPreparedSessionId === explicitSessionId)))
+            meetingConnectionKey === requestedConnectionKey
           ) {
             debugLogger.debug("Meeting transcription already prepared (warm connections)");
             return { success: true, alreadyPrepared: true };
@@ -15893,7 +15806,7 @@ class IPCHandlers {
 
           await connectRealtimeStreaming(
             event,
-            prepareSessionId ? { ...options, sessionId: prepareSessionId } : options,
+            options,
             AbortSignal.any(
               [signal, timeoutController.signal, cancelController.signal].filter(Boolean)
             ),
@@ -15908,7 +15821,6 @@ class IPCHandlers {
             }
             return { success: false, error: "Prepare cancelled" };
           }
-          meetingPreparedSessionId = prepareSessionId;
           clearMeetingPreparedIdleTimer();
           meetingPreparedIdleTimer = setTimeout(() => {
             meetingPreparedIdleTimer = null;
@@ -16141,17 +16053,11 @@ class IPCHandlers {
         }
 
         // If already prepared (warm connections from prepare), just re-attach handlers.
-        // Cloud-metered sessions must only reuse a warm socket admitted for the exact same sessionId.
-        const canReuseWarmSession =
-          !isCloudMeteredMeeting(options) ||
-          (Boolean(meetingPreparedSessionId) && meetingPreparedSessionId === options.sessionId);
         if (
           !meetingLocalMode &&
           isMeetingStreamingConnected(systemAudioMode) &&
-          meetingConnectionKey === requestedConnectionKey &&
-          canReuseWarmSession
+          meetingConnectionKey === requestedConnectionKey
         ) {
-          meetingPreparedSessionId = null;
           debugLogger.debug("Meeting transcription start: reusing warm connections");
           meetingConnectionOptions = options;
           const win = BrowserWindow.fromWebContents(event.sender);
@@ -17043,9 +16949,7 @@ class IPCHandlers {
         const sessionId =
           typeof options.sessionId === "string" && options.sessionId.length > 0
             ? options.sessionId
-            : isCloudMeteredMeeting(options) && meetingPreparedSessionId
-              ? meetingPreparedSessionId
-              : crypto.randomUUID();
+            : crypto.randomUUID();
         // A refused start must not replace the owner's current recording in the lifecycle queue.
         if (requiresMeetingAdmission(this._audioFeaturePolicy.activeMeetingPolicy())) {
           const admission = this._meetingAdmission.checkStart(event.sender, {

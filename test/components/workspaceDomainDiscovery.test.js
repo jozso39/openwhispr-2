@@ -42,7 +42,6 @@ const CLOUD_API_MOCK = `
       this.code = code;
     }
   }
-  globalThis.__CloudApiError = CloudApiError;
 `;
 
 test("CreateWorkspaceDialog shows unchecked discovery opt-in for work domains and hides it for personal domains", async (t) => {
@@ -213,281 +212,6 @@ test("CreateWorkspaceDialog shows unchecked discovery opt-in for work domains an
   await hidden("API without discovery");
 });
 
-test("WorkspaceGeneralSection manages opt-in domain discovery with strict guardrails", async (t) => {
-  let root;
-  t.after(async () => {
-    if (root) await act(async () => root.unmount());
-    delete globalThis.__genTest;
-  });
-  const focusListeners = new Set();
-  installBrowserGlobals(t, {
-    window: {
-      addEventListener: (type, listener) => type === "focus" && focusListeners.add(listener),
-      removeEventListener: (type, listener) => focusListeners.delete(listener),
-    },
-  });
-  const container = installHostDom(t);
-  const state = {
-    email: "ada@acme.com",
-    caps: { manage_settings: true },
-    workspace: {
-      id: "w1",
-      name: "Acme",
-      role: "admin",
-      is_account_default: false,
-      discoverable_domains: [],
-    },
-    // What the server holds, read fresh before every change.
-    serverDomains: null,
-    refreshError: false,
-    isOfflineAccount: false,
-    refuseUpdate: null,
-    updates: [],
-    refreshes: 0,
-    toasts: [],
-  };
-  globalThis.__genTest = state;
-
-  const vite = await createRendererServer(t, {
-    cachePrefix: "openwhispr-general-discovery-",
-    noExternal: ["react-i18next"],
-    mockModules: {
-      "react-i18next": `export const useTranslation = () => ({ t: (k, p) => p ? k + "|" + JSON.stringify(p) : k });`,
-      "/i18n": `export default { t: (k) => k };`,
-      "/useSettingsWorkspace": `
-        export const useSettingsWorkspace = () => ({
-          status: "ready",
-          workspace: globalThis.__genTest.workspace,
-          workspaces: [globalThis.__genTest.workspace],
-          retry() {},
-        });
-      `,
-      "/SettingsWorkspaceFrame": `export default function Frame({ state, children }) { return children(state.workspace); }`,
-      "/lib/capabilities": `export const workspaceCan = (_w, cap) => globalThis.__genTest.caps[cap] === true;`,
-      "/services/workspaceActions": `export const leaveWorkspace = async () => {}; export const deleteWorkspace = async () => {};`,
-      "/services/WorkspacesService": `
-        export const WorkspacesService = {
-          update: async (id, patch) => {
-            globalThis.__genTest.updates.push({ id, patch });
-            if (globalThis.__genTest.refuseUpdate) {
-              throw new globalThis.__CloudApiError("refused", 400, globalThis.__genTest.refuseUpdate);
-            }
-            return { ...globalThis.__genTest.workspace, ...patch };
-          },
-        };
-      `,
-      "/services/cloudApi": CLOUD_API_MOCK,
-      "/stores/workspaceStore": `
-        const state = () => ({
-          refresh: async () => { globalThis.__genTest.refreshes += 1; },
-          error: globalThis.__genTest.refreshError,
-          workspaces: [
-            globalThis.__genTest.serverDomains
-              ? { ...globalThis.__genTest.workspace, discoverable_domains: globalThis.__genTest.serverDomains }
-              : globalThis.__genTest.workspace,
-          ],
-        });
-        export const useWorkspaceStore = (selector) => selector(state());
-        useWorkspaceStore.getState = state;
-      `,
-      "/hooks/useAuth": `export const useAuth = () => ({ user: { id: "u1", name: "Ada", email: globalThis.__genTest.email, emailVerified: true }, isOfflineAccount: globalThis.__genTest.isOfflineAccount });`,
-      "/ui/useToast": `export const useToast = () => ({ toast: (v) => globalThis.__genTest.toasts.push(v) });`,
-      "/EnterpriseConsoleRow": `export default function Mock() { return null; }`,
-      "/WorkspaceExitDialog": `export function WorkspaceExitDialog() { return null; }`,
-      "/TransferOwnershipDialog": `export function TransferOwnershipDialog() { return null; }`,
-    },
-  });
-
-  const { default: WorkspaceGeneralSection } = await vite.ssrLoadModule(
-    "/components/settings/WorkspaceGeneralSection.tsx"
-  );
-  root = createRoot(container);
-  const rerender = () => act(async () => root.render(createElement(WorkspaceGeneralSection, {})));
-
-  // 1. Default off on non-default team workspace; toggling ON adds admin's domain.
-  await rerender();
-  const toggle = findNode(container, (n) => propsOf(n).role === "switch");
-  assert.ok(toggle, "admin with work email sees discovery switch");
-  assert.equal(propsOf(toggle)["aria-checked"], false);
-  assert.equal(propsOf(toggle).disabled, false);
-
-  await act(async () => propsOf(toggle).onClick());
-  assert.deepEqual(state.updates, [
-    {
-      id: "w1",
-      patch: { discoverable_domains: ["acme.com"], expected_discoverable_domains: [] },
-    },
-  ]);
-  assert.equal(state.refreshes, 2, "reads the list fresh before the change and after it");
-  assert.equal(state.toasts.at(-1).title, "settingsPage.workspace.general.discoveryEnabled");
-
-  // 1b. Another admin's domain added since this page loaded is kept, not overwritten.
-  state.serverDomains = ["subsidiary.com"];
-  await act(async () => propsOf(toggle).onClick());
-  assert.deepEqual(state.updates.at(-1), {
-    id: "w1",
-    patch: {
-      discoverable_domains: ["subsidiary.com", "acme.com"],
-      expected_discoverable_domains: ["subsidiary.com"],
-    },
-  });
-  state.serverDomains = null;
-
-  // 1b2. A failed pre-write refresh aborts instead of patching from stale local state,
-  // and does not fire a redundant second refresh in the error handler.
-  state.refreshError = true;
-  const updatesBeforeError = state.updates.length;
-  const refreshesBeforeError = state.refreshes;
-  await act(async () => propsOf(toggle).onClick());
-  assert.equal(state.updates.length, updatesBeforeError, "never sends PATCH after failed refresh");
-  assert.equal(
-    state.refreshes - refreshesBeforeError,
-    1,
-    "skips post-error refresh when pre-write refresh itself failed"
-  );
-  assert.equal(state.toasts.at(-1).variant, "destructive");
-  state.refreshError = false;
-
-  // 1c. Every refusal shows translated copy, not the server's English message, and re-reads the
-  // workspace so a stale view (another admin's change, Require SSO turned on) corrects itself.
-  for (const [code, key] of [
-    ["domain_not_owned", "discoveryNotAllowed"],
-    ["invalid_discovery_domain", "discoveryNotAllowed"],
-    ["sso_enforced", "discoverySsoEnforced"],
-    ["SSO_REQUIRED", "discoverySsoRequired"],
-    ["discoverable_domains_conflict", "discoveryConflict"],
-    ["too_many_domains", "discoveryTooMany"],
-    ["default_workspace", "discoveryDefaultWorkspace"],
-  ]) {
-    state.refuseUpdate = code;
-    const refreshesBefore = state.refreshes;
-    await act(async () => propsOf(toggle).onClick());
-    assert.equal(state.toasts.at(-1).description, `settingsPage.workspace.general.${key}`, code);
-    assert.equal(state.refreshes - refreshesBefore, 2, `${code}: re-reads before and after`);
-  }
-  state.refuseUpdate = null;
-
-  // 2. Toggling OFF removes the domain.
-  state.workspace = { ...state.workspace, discoverable_domains: ["acme.com"] };
-  await rerender();
-  const enabledToggle = findNode(container, (n) => propsOf(n).role === "switch");
-  assert.equal(propsOf(enabledToggle)["aria-checked"], true);
-  await act(async () => propsOf(enabledToggle).onClick());
-  assert.deepEqual(state.updates.at(-1), {
-    id: "w1",
-    patch: { discoverable_domains: [], expected_discoverable_domains: ["acme.com"] },
-  });
-  assert.equal(state.toasts.at(-1).title, "settingsPage.workspace.general.discoveryDisabled");
-
-  // 2b. An Enterprise workspace that requires SSO: the domain can't be turned on, but a listed
-  // one can still be turned off, and the page re-reads the workspace when it opens or regains focus.
-  state.workspace = {
-    ...state.workspace,
-    plan: "enterprise",
-    status: "active",
-    require_sso: true,
-    discoverable_domains: [],
-  };
-  const refreshesBeforeSso = state.refreshes;
-  await rerender();
-  assert.equal(state.refreshes - refreshesBeforeSso, 1, "re-reads on open");
-  await act(async () => {
-    for (const listener of focusListeners) listener();
-  });
-  assert.equal(state.refreshes - refreshesBeforeSso, 2, "re-reads on focus");
-  const ssoToggle = findNode(container, (n) => propsOf(n).role === "switch");
-  assert.equal(propsOf(ssoToggle).disabled, true, "can't turn discovery on under SSO");
-  assert.ok(container.textContent.includes("settingsPage.workspace.general.discoverySsoEnforced"));
-  state.workspace = { ...state.workspace, discoverable_domains: ["acme.com", "subsidiary.com"] };
-  await rerender();
-  assert.equal(
-    propsOf(findNode(container, (n) => propsOf(n).role === "switch")).disabled,
-    false,
-    "a domain left on can still be turned off"
-  );
-  assert.ok(
-    findNode(
-      container,
-      (n) =>
-        n.tagName === "BUTTON" &&
-        n.textContent.trim() === "settingsPage.workspace.general.discoveryDisable"
-    ),
-    "other listed domains can still be removed"
-  );
-  // A trial counts as entitled; a lapsed plan doesn't enforce SSO.
-  state.workspace = { ...state.workspace, status: "canceled", discoverable_domains: [] };
-  await rerender();
-  assert.equal(propsOf(findNode(container, (n) => propsOf(n).role === "switch")).disabled, false);
-  state.workspace = {
-    ...state.workspace,
-    plan: "free",
-    status: "active",
-    require_sso: false,
-    discoverable_domains: ["acme.com"],
-  };
-
-  // 3. Members see a read-only disabled toggle when enabled, and no section when discovery is off.
-  state.caps = { manage_settings: false };
-  await rerender();
-  assert.equal(propsOf(findNode(container, (n) => propsOf(n).role === "switch")).disabled, true);
-  state.workspace = { ...state.workspace, discoverable_domains: [] };
-  await rerender();
-  assert.equal(
-    findNode(container, (n) => propsOf(n).role === "switch"),
-    undefined,
-    "non-admin does not see an empty discovery section"
-  );
-
-  // 4. Personal/default workspace never shows domain discovery.
-  state.caps = { manage_settings: true };
-  state.workspace = { ...state.workspace, is_account_default: true, discoverable_domains: [] };
-  await rerender();
-  assert.equal(
-    findNode(container, (n) => propsOf(n).role === "switch"),
-    undefined
-  );
-
-  // 5. Cross-domain admin can disable another admin's enabled domain.
-  state.email = "ada@gmail.com";
-  state.workspace = {
-    ...state.workspace,
-    is_account_default: false,
-    discoverable_domains: ["subsidiary.com"],
-  };
-  await rerender();
-  assert.equal(
-    findNode(container, (n) => propsOf(n).role === "switch"),
-    undefined,
-    "personal-email admin has no toggle to enable their own domain"
-  );
-  const disableBtn = findNode(
-    container,
-    (n) =>
-      n.tagName === "BUTTON" &&
-      n.textContent.trim() === "settingsPage.workspace.general.discoveryDisable"
-  );
-  assert.ok(disableBtn, "admin can disable existing domain from another admin");
-  await act(async () => propsOf(disableBtn).onClick());
-  assert.deepEqual(state.updates.at(-1), {
-    id: "w1",
-    patch: { discoverable_domains: [], expected_discoverable_domains: ["subsidiary.com"] },
-  });
-  assert.ok(
-    state.toasts.at(-1).title.startsWith("settingsPage.workspace.general.discoveryDomainRemoved"),
-    "names the domain that was turned off, not discovery as a whole"
-  );
-
-  // 6. An API that predates discovery leaves the field off: no section to toggle in vain.
-  state.email = "ada@acme.com";
-  const { discoverable_domains: _omitted, ...legacyWorkspace } = state.workspace;
-  state.workspace = legacyWorkspace;
-  await rerender();
-  assert.equal(
-    findNode(container, (n) => propsOf(n).role === "switch"),
-    undefined
-  );
-});
-
 test("JoinYourTeamModal omits member PII for domain matches and asks to join them", async (t) => {
   let root;
   t.after(async () => {
@@ -506,7 +230,6 @@ test("JoinYourTeamModal omits member PII for domain matches and asks to join the
       "react-i18next": `export const useTranslation = () => ({ t: (k, p) => p ? k + "|" + JSON.stringify(p) : k });`,
       "/ui/dialog": DIALOG_MOCK,
       "/ui/useToast": `export const useToast = () => ({ toast() {} });`,
-      "/services/cloudApi": CLOUD_API_MOCK,
       "/services/WorkspacesService": `
         export const WorkspacesService = {
           join: async (id) => {
@@ -649,7 +372,9 @@ test("JoinYourTeamModal omits member PII for domain matches and asks to join the
 
   // A 404 on requestJoin triggers onReload so stale non-discoverable rows drop out.
   let reloads = 0;
-  state.requestError = new globalThis.__CloudApiError("Workspace is not open to requests", 404);
+  state.requestError = Object.assign(new Error("Workspace is not open to requests"), {
+    status: 404,
+  });
   await act(async () =>
     root.render(
       createElement(JoinYourTeamModal, {
@@ -691,7 +416,7 @@ test("JoinYourTeamModal omits member PII for domain matches and asks to join the
   // A 404 or 403 on join (revoked/expired invitation) triggers onReload to prune stale rows.
   for (const status of [404, 403]) {
     const reloadsBefore = reloads;
-    state.joinError = new globalThis.__CloudApiError("Invitation expired", status);
+    state.joinError = Object.assign(new Error("Invitation expired"), { status });
     await act(async () => propsOf(joinBtn).onClick());
     assert.equal(reloads - reloadsBefore, 1, `status ${status} reloads joinable list`);
   }

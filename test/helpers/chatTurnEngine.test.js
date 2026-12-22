@@ -669,6 +669,7 @@ test("dictationAgent screenshot turns skip pre-turn RAG when search_notes is cal
   useSettingsStore.setState({
     useDictationAgent: true,
     dictationAgentMode: "openwhispr",
+    dictationAgentCloudMode: "openwhispr",
     isSignedIn: true,
     useScreenContext: true,
   });

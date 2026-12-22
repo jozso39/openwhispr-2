@@ -123,14 +123,15 @@ export const SNIPPET_VARIABLE_NAMES = [
 ] as const;
 
 export type SnippetVariableName = (typeof SNIPPET_VARIABLE_NAMES)[number];
-export type SnippetVariableCategory = "context" | "datetime" | "profile";
+export type SnippetVariableCategory = "context" | "datetime";
 
 export interface SnippetVariableDefinition {
   name: SnippetVariableName;
   category: SnippetVariableCategory;
 }
 
-/** Variables shown in the snippet picker. Legacy `locale` still resolves silently. */
+/** Variables shown in the snippet picker. `locale` and the account profile's variables
+ * (`name`, `first_name`, `email`) still resolve in a saved snippet. */
 export const SNIPPET_PICKER_VARIABLES: readonly SnippetVariableDefinition[] = [
   { name: "clipboard", category: "context" },
   { name: "date", category: "datetime" },
@@ -140,9 +141,6 @@ export const SNIPPET_PICKER_VARIABLES: readonly SnippetVariableDefinition[] = [
   { name: "datetime", category: "datetime" },
   { name: "weekday", category: "datetime" },
   { name: "timezone", category: "datetime" },
-  { name: "name", category: "profile" },
-  { name: "first_name", category: "profile" },
-  { name: "email", category: "profile" },
 ];
 
 const KNOWN_VARIABLE_SET = new Set<string>(SNIPPET_VARIABLE_NAMES);

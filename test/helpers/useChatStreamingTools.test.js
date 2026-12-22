@@ -1115,23 +1115,20 @@ test("a self-hosted server gets earlier tool use as a note on that answer", asyn
   ]);
 });
 
-test("signed out, the model is told to point the user at signing in", async (t) => {
+test("signed out, the model is told these are not available", async (t) => {
   const { captured, sentMessages } = await renderChatStreaming(t, CONNECTOR_SURFACE, {
     settings: { ...BYOK_SETTINGS, isSignedIn: false },
   });
   await captured.sendToAI("What's new in AI today?", []);
   const prompt = systemPromptOf(sentMessages[0]);
+  assert.match(prompt, /- Web search: not available in JožinWispr/);
   assert.match(
     prompt,
-    /- Web search: needs the user to sign in to JožinWispr in Settings → Profile\./
-  );
-  assert.match(
-    prompt,
-    /- Integrations \(Email, Slack, Linear, GitHub, Salesforce\): needs the user to sign in/
+    /- Integrations \(Email, Slack, Linear, GitHub, Salesforce\): not available in JožinWispr/
   );
 });
 
-test("on a free plan, the model still writes the email and says sending it needs a paid plan, not to connect", async (t) => {
+test("without a plan, the model still writes the email and never says to connect", async (t) => {
   const { captured, sentMessages } = await renderChatStreaming(t, CONNECTOR_SURFACE, {
     subscribed: false,
   });
@@ -1139,7 +1136,7 @@ test("on a free plan, the model still writes the email and says sending it needs
   const prompt = systemPromptOf(sentMessages[0]);
   assert.match(
     prompt,
-    /still write it in full in your reply, then end with one short sentence on what sending it needs, as its line below says, never on connecting it[^\n]*\n- Integrations \(Email, Slack, Linear, GitHub, Salesforce\): needs a paid JožinWispr plan in Settings → Plan & Billing\./
+    /still write it in full[^\n]*\n- Integrations \(Email, Slack, Linear, GitHub, Salesforce\): not available in JožinWispr/
   );
   assert.doesNotMatch(prompt, /Connect Slack and I can post this/);
   assert.doesNotMatch(prompt, /- Web search: (needs|turned|not)/);

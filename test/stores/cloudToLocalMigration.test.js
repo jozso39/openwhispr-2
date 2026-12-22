@@ -84,10 +84,19 @@ test("a local model picked before the cloud switch is kept", async (t) => {
 });
 
 test("note formatting that was never chosen keeps following dictation cleanup", async (t) => {
-  const { storage, move } = await load(t, { cleanupMode: "providers", cleanupProvider: "openai" });
+  // An earlier app version left the last three behind without ever using them.
+  const { storage, move } = await load(t, {
+    cleanupMode: "providers",
+    cleanupProvider: "openai",
+    noteFormattingProvider: "anthropic",
+    noteFormattingModel: "claude-sonnet-4-6",
+    noteFormattingCloudBaseUrl: "https://old.example.com/v1",
+  });
   move();
   assert.equal(storage.getItem("noteFormattingMode"), "providers");
-  assert.equal(storage.getItem("noteFormattingProvider"), null);
+  for (const key of ["Provider", "Model", "CloudBaseUrl"]) {
+    assert.equal(storage.getItem(`noteFormatting${key}`), null, key);
+  }
 });
 
 test("the settings store loads a Cloud profile as local", async (t) => {

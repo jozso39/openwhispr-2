@@ -11,15 +11,6 @@ const settledState = {
   needsReauth: false,
 };
 
-test("returning-user authentication selects the compact window", async () => {
-  const { resolveSettledControlPanelWindowMode } = await load();
-
-  assert.equal(
-    resolveSettledControlPanelWindowMode({ ...settledState, needsReauth: true }),
-    "compact"
-  );
-});
-
 test("normal control-panel content restores the saved window", async () => {
   const { resolveSettledControlPanelWindowMode } = await load();
 

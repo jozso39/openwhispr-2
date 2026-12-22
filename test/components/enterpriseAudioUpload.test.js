@@ -187,9 +187,6 @@ test("personal upload limits and feature restrictions remain while managed queue
   await f.render("providers");
   await React.act(async () => f.click("notes.upload.browseFiles"));
   assert.match(f.container.textContent, /byokTooLarge/);
-  await f.render("openwhispr");
-  await React.act(async () => f.click("notes.upload.browseFiles"));
-  assert.match(f.container.textContent, /paidPlanRequired/);
   await React.act(async () =>
     f.useEnterpriseIdentityStore.setState({
       config: {

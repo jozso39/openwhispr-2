@@ -93,42 +93,6 @@ test("missing model pauses the original note before media or timer, then records
   assert.equal(useSettingsStore.getState().meetingParakeetModel, installed);
 });
 
-test("a cloud recovery is scoped to one recording and cancelling the next request leaves capture idle", async (t) => {
-  const { vite, store, starts, micRequests, api, useSettingsStore } = await setup(t);
-  const recovery = await vite.ssrLoadModule("/stores/meetingModelRecovery.ts");
-  assert.equal(recovery.canUseMeetingRecoveryCloud(), false, "a cached sign-in is insufficient");
-  const auth = await vite.ssrLoadModule("/lib/authRequestContext.ts");
-  globalThis.window.location = { origin: "https://desktop.openwhispr.test" };
-  const credential = { token: "fixture", generation: 1 };
-  api.authGetTokenState = async () => credential;
-  await auth.handleAuthRequestSuccess({
-    data: { user: { id: "member" }, session: { id: "session" } },
-    response: new Response("{}"),
-    request: {
-      url: "/get-session",
-      headers: new Headers({ Authorization: "Bearer fixture" }),
-      openWhisprAuthGeneration: 1,
-    },
-  });
-  assert.equal(auth.commitValidatedAuthContext(1, "member"), true);
-  assert.equal(recovery.canUseMeetingRecoveryCloud(), true);
-  const first = store.startRecording(startArgs);
-  const request = await nextRequest(recovery);
-  recovery.answerMeetingModelRecovery(request.sessionId, { kind: "cloud" });
-  await first;
-  assert.equal(starts.length, 1);
-  assert.equal(starts[0].mode, "openwhispr");
-  assert.equal(useSettingsStore.getState().meetingTranscriptionMode, "local");
-  const second = store.startRecording(startArgs);
-  const next = await nextRequest(recovery);
-  assert.notEqual(next.sessionId, request.sessionId);
-  const before = micRequests();
-  recovery.answerMeetingModelRecovery(next.sessionId, { kind: "cancel" });
-  assert.equal(await second, "cancelled");
-  assert.equal(micRequests(), before);
-  assert.equal(starts.length, 1);
-});
-
 test("a later note supersedes a pending choice and a stale answer cannot start either note", async (t) => {
   const { vite, store, starts, micRequests } = await setup(t);
   const recovery = await vite.ssrLoadModule("/stores/meetingModelRecovery.ts");
@@ -229,7 +193,7 @@ test("a saved unknown model can be replaced once the catalog settles", async (t)
   assert.equal(micRequests(), 0);
 });
 
-test("an unreadable inventory can be retried and signed-out recovery cannot use cloud", async (t) => {
+test("an unreadable inventory can be retried", async (t) => {
   const { vite, store, starts, micRequests, api, useSettingsStore } = await setup(t);
   useSettingsStore.setState({ isSignedIn: false });
   api.checkParakeetModelStatus = async () => {
@@ -247,14 +211,7 @@ test("an unreadable inventory can be retried and signed-out recovery cannot use 
   const refreshed = await nextRequest(recovery);
   assert.equal(refreshed.inventoryError, false);
   assert.equal(refreshed.modelAvailable, true, "a recovered file can be chosen explicitly");
-  assert.equal(recovery.canUseMeetingRecoveryCloud(), false);
-  useSettingsStore.setState({ isSignedIn: true });
-  const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
-  usePolicyStore.setState({ localOnly: true });
-  assert.equal(recovery.canUseMeetingRecoveryCloud(), false, "device requires local processing");
-  recovery.answerMeetingModelRecovery(refreshed.sessionId, { kind: "cloud" });
-  const stillPending = await nextRequest(recovery);
-  recovery.answerMeetingModelRecovery(stillPending.sessionId, { kind: "cancel" });
+  recovery.answerMeetingModelRecovery(refreshed.sessionId, { kind: "cancel" });
   assert.equal(await starting, "cancelled");
   assert.equal(micRequests(), 0);
   assert.deepEqual(starts, []);
@@ -661,25 +618,11 @@ test("a manual takeover refuses a newly configured route while workspace policy 
   assert.equal(api.meetingRecordingRefused.mock.calls[0].arguments[0].startSource, "record-button");
 });
 
-test("mid-start local model failure offers recovery before re-prompting participant notice and preserves Use Cloud", async (t) => {
+test("mid-start local model failure offers recovery before re-prompting participant notice", async (t) => {
   const { vite, store, api, starts } = await setup(t);
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   const { defaultDevicePolicy } = require("../../src/helpers/managedDevicePolicy");
   const recovery = await vite.ssrLoadModule("/stores/meetingModelRecovery.ts");
-  const auth = await vite.ssrLoadModule("/lib/authRequestContext.ts");
-  globalThis.window.location = { origin: "https://desktop.openwhispr.test" };
-  api.authGetTokenState = async () => ({ token: "fixture", generation: 1 });
-  await auth.handleAuthRequestSuccess({
-    data: { user: { id: "member" }, session: { id: "session" } },
-    response: new Response("{}"),
-    request: {
-      url: "/get-session",
-      headers: new Headers({ Authorization: "Bearer fixture" }),
-      openWhisprAuthGeneration: 1,
-    },
-  });
-  assert.equal(auth.commitValidatedAuthContext(1, "member"), true);
-
   const policy = defaultDevicePolicy();
   usePolicyStore.setState({
     status: "managed",
@@ -706,10 +649,14 @@ test("mid-start local model failure offers recovery before re-prompting particip
     ["notice", "recovery"],
     "model recovery opens before a second participant notice prompt"
   );
-  recovery.answerMeetingModelRecovery(request.sessionId, { kind: "cloud" });
+  recovery.answerMeetingModelRecovery(request.sessionId, {
+    kind: "local",
+    provider: "nvidia",
+    modelId: installed,
+  });
   await starting;
   assert.equal(recovery.useMeetingModelRecovery.getState().request, null);
   assert.deepEqual(events, ["notice", "recovery", "notice"]);
   assert.equal(starts.length, 2);
-  assert.equal(starts[1].mode, "openwhispr");
+  assert.equal(starts[1].localModel, installed);
 });

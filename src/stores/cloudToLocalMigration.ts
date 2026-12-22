@@ -37,7 +37,7 @@ export function moveCloudSelectionsToLocal(
   }
 
   for (const scope of Object.values(INFERENCE_SCOPES) as InferenceScopeDefinition[]) {
-    const { mode, provider, model, cloudMode } = scope.storeKeys;
+    const { mode, provider, model, cloudMode, cloudBaseUrl, remoteUrl } = scope.storeKeys;
     clearCloudRouting(cloudMode);
     // An optional scope stays off until the user picks its model; it has no mode to move.
     if (scope.optional || !isCloud(mode)) continue;
@@ -46,6 +46,10 @@ export function moveCloudSelectionsToLocal(
       : undefined;
     if (parent && storage.getItem(mode) === null) {
       // Never chosen: this scope has been running on its parent's setup, and still does.
+      // Leftovers of its own were never used, so they mustn't start sending text elsewhere.
+      for (const key of [provider, model, cloudBaseUrl, remoteUrl]) {
+        if (key) storage.removeItem(key);
+      }
       storage.setItem(mode, storage.getItem(parent.storeKeys.mode) ?? "local");
       moved.push(mode);
       continue;
