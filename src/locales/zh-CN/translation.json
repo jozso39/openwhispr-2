@@ -5408,71 +5408,18 @@
     "open": "打开",
     "helpCenter": {
       "title": "帮助中心",
-      "description": "最常被问到的问题的指南和解答。"
+      "description": "这些文档适用于 OpenWhispr，而非 JožinWispr。"
     },
     "feedback": {
       "title": "发送反馈",
+      "action": "新建 issue",
       "problem": {
-        "tab": "问题",
         "title": "报告问题",
-        "description": "告诉我们发生了什么。每份报告都有人阅读,并通过电子邮件回复。",
-        "placeholder": "发生了什么、你期望的结果,以及你尝试过的方法",
-        "send": "发送报告",
-        "sentTitle": "谢谢,我们已收到你的报告。"
+        "description": "打开 GitHub issue，并自动填写你的版本和操作系统。"
       },
       "idea": {
-        "tab": "想法",
         "title": "提出想法",
-        "description": "怎样能让 JožinWispr 更有用?告诉我们你会用它做什么。",
-        "placeholder": "你希望 JožinWispr 做什么,以及它能如何帮到你",
-        "send": "发送想法",
-        "sentTitle": "谢谢,我们已收到你的想法。"
-      },
-      "addScreenshot": "添加截图",
-      "pasteHint": "或直接粘贴到文本框中",
-      "removeScreenshot": "移除 {{name}}",
-      "includeDiagnostics": "包含应用版本、操作系统和设置摘要",
-      "diagnosticsHint": "帮助我们复现问题。绝不包含你的笔记、转录、音频或 API 密钥。",
-      "showDetails": "显示详情",
-      "hideDetails": "隐藏详情",
-      "details": {
-        "appVersion": "应用版本",
-        "os": "系统",
-        "locale": "语言",
-        "transcription": "语音转文字",
-        "cleanup": "AI 清理",
-        "plan": "方案"
-      },
-      "replyTo": "我们会回复到 {{email}}",
-      "sentDescription": "会有专人回复到 {{email}},通常在一个工作日内。如需补充,直接回复那封邮件即可。",
-      "sendAnother": "再发一条",
-      "errors": {
-        "failed": "我们无法发送。请检查网络连接后重试。",
-        "rateLimited": "你今天发送了很多反馈。请稍后再试,或发邮件到 support@openwhispr.com。",
-        "screenshotUnreadable": "无法读取该图片。请尝试 PNG 或 JPEG。",
-        "screenshotTooLarge": "该截图太大,无法发送。请尝试较小的截图。"
-      },
-      "email": {
-        "title": "通过邮件发送反馈",
-        "description": "登录后可直接在这里发送,也可以写信到 support@openwhispr.com。应用版本和操作系统会自动填入草稿。",
-        "localOnlyDescription": "请写信到 support@openwhispr.com。应用版本和操作系统会自动填入草稿。",
-        "unverifiedDescription": "验证邮箱后可直接在这里发送,也可以写信到 support@openwhispr.com。应用版本和操作系统会自动填入草稿。",
-        "send": "给支持团队发邮件",
-        "copyAddress": "复制地址",
-        "signIn": "登录"
-      }
-    },
-    "community": {
-      "title": "社区",
-      "github": {
-        "title": "在 GitHub 上提交 issue",
-        "description": "适用于带日志或复现步骤的技术问题。你的版本和操作系统已自动填写。",
-        "action": "新建 issue"
-      },
-      "discord": {
-        "title": "Discord 社区",
-        "description": "提问,看看其他人是怎么使用 JožinWispr 的。",
-        "action": "加入 Discord"
+        "description": "在 GitHub 上打开功能请求。"
       }
     }
   },

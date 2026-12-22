@@ -77,3 +77,25 @@ test("setupControlPanelMenu binds both Shift+= and plain = for zoomIn across pla
     });
   }
 });
+
+test("the Help menu's Learn more opens the fork's repository", async () => {
+  let opened = null;
+  let menu;
+  runWithPlatform("darwin", () => {
+    const { MenuManager, getAppMenu } = loadMenuManager();
+    MenuManager.setupControlPanelMenu({ setMenu() {} }, () => {});
+    menu = getAppMenu();
+  });
+  const help = menu.template.find((item) => item.label === "menu.help");
+  const originalLoad = Module._load;
+  Module._load = function (request, ...rest) {
+    if (request === "./externalUrlOpener") return { openExternalUrl: (url) => (opened = url) };
+    return originalLoad.call(this, request, ...rest);
+  };
+  try {
+    await help.submenu.find((item) => item.label === "menu.learnMore").click();
+  } finally {
+    Module._load = originalLoad;
+  }
+  assert.equal(opened, "https://github.com/jozso39/openwhispr-2");
+});

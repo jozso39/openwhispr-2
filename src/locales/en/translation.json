@@ -5777,71 +5777,18 @@
     "open": "Open",
     "helpCenter": {
       "title": "Help Center",
-      "description": "Guides and answers to the questions we hear most."
+      "description": "These docs are for OpenWhispr, not JožinWispr."
     },
     "feedback": {
       "title": "Send feedback",
+      "action": "New issue",
       "problem": {
-        "tab": "Problem",
         "title": "Report a problem",
-        "description": "Tell us what happened. A person reads every report and replies by email.",
-        "placeholder": "What happened, what you expected, and what you tried",
-        "send": "Send report",
-        "sentTitle": "Thanks, your report is with us."
+        "description": "Opens a GitHub issue with your version and OS filled in."
       },
       "idea": {
-        "tab": "Idea",
         "title": "Suggest an idea",
-        "description": "What would make JožinWispr more useful? Tell us what you'd use it for.",
-        "placeholder": "What you'd like JožinWispr to do, and what it would help you with",
-        "send": "Send idea",
-        "sentTitle": "Thanks, your idea is with us."
-      },
-      "addScreenshot": "Add screenshot",
-      "pasteHint": "or paste one into the text box",
-      "removeScreenshot": "Remove {{name}}",
-      "includeDiagnostics": "Include app version, OS and setup summary",
-      "diagnosticsHint": "Helps us reproduce it. Never your notes, transcripts, audio or API keys.",
-      "showDetails": "Show details",
-      "hideDetails": "Hide details",
-      "details": {
-        "appVersion": "App version",
-        "os": "System",
-        "locale": "Language",
-        "transcription": "Speech to Text",
-        "cleanup": "AI cleanup",
-        "plan": "Plan"
-      },
-      "replyTo": "We'll reply to {{email}}",
-      "sentDescription": "A person will reply to {{email}}, usually within one business day. To add anything, just reply to that email.",
-      "sendAnother": "Send another",
-      "errors": {
-        "failed": "We couldn't send that. Check your connection and try again.",
-        "rateLimited": "You've sent a lot of feedback today. Try again later, or email support@openwhispr.com.",
-        "screenshotUnreadable": "That image couldn't be read. Try a PNG or JPEG.",
-        "screenshotTooLarge": "That screenshot is too large to send. Try a smaller one."
-      },
-      "email": {
-        "title": "Email us your feedback",
-        "description": "Sign in to send it from here, or write to support@openwhispr.com. Your app version and OS go into the draft for you.",
-        "localOnlyDescription": "Write to support@openwhispr.com. Your app version and OS go into the draft for you.",
-        "unverifiedDescription": "Verify your email address to send it from here, or write to support@openwhispr.com. Your app version and OS go into the draft for you.",
-        "send": "Email support",
-        "copyAddress": "Copy address",
-        "signIn": "Sign in"
-      }
-    },
-    "community": {
-      "title": "Community",
-      "github": {
-        "title": "Open an issue on GitHub",
-        "description": "For technical bugs with logs or steps. Your version and OS are filled in.",
-        "action": "New issue"
-      },
-      "discord": {
-        "title": "Discord community",
-        "description": "Ask questions and see how other people use JožinWispr.",
-        "action": "Join Discord"
+        "description": "Opens a feature request on GitHub."
       }
     }
   },

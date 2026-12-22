@@ -5439,71 +5439,18 @@
     "open": "Abrir",
     "helpCenter": {
       "title": "Central de ajuda",
-      "description": "Guias e respostas para as perguntas que mais ouvimos."
+      "description": "Esta documentação é do OpenWhispr, não do JožinWispr."
     },
     "feedback": {
       "title": "Enviar feedback",
+      "action": "Nova issue",
       "problem": {
-        "tab": "Problema",
         "title": "Relatar um problema",
-        "description": "Conte o que aconteceu. Uma pessoa lê cada relato e responde por e-mail.",
-        "placeholder": "O que aconteceu, o que você esperava e o que tentou",
-        "send": "Enviar relato",
-        "sentTitle": "Obrigado, seu relato chegou até nós."
+        "description": "Abre uma issue no GitHub com sua versão e seu sistema operacional já preenchidos."
       },
       "idea": {
-        "tab": "Ideia",
         "title": "Sugerir uma ideia",
-        "description": "O que deixaria o JožinWispr mais útil? Conte para que você o usaria.",
-        "placeholder": "O que você gostaria que o JožinWispr fizesse e como isso ajudaria você",
-        "send": "Enviar ideia",
-        "sentTitle": "Obrigado, sua ideia chegou até nós."
-      },
-      "addScreenshot": "Adicionar captura de tela",
-      "pasteHint": "ou cole uma na caixa de texto",
-      "removeScreenshot": "Remover {{name}}",
-      "includeDiagnostics": "Incluir versão do app, sistema operacional e resumo da configuração",
-      "diagnosticsHint": "Ajuda a reproduzir o problema. Nunca suas notas, transcrições, áudio ou chaves de API.",
-      "showDetails": "Mostrar detalhes",
-      "hideDetails": "Ocultar detalhes",
-      "details": {
-        "appVersion": "Versão do app",
-        "os": "Sistema",
-        "locale": "Idioma",
-        "transcription": "Voz para texto",
-        "cleanup": "Limpeza com IA",
-        "plan": "Plano"
-      },
-      "replyTo": "Vamos responder para {{email}}",
-      "sentDescription": "Uma pessoa vai responder para {{email}}, normalmente em até um dia útil. Para acrescentar algo, basta responder a esse e-mail.",
-      "sendAnother": "Enviar outro",
-      "errors": {
-        "failed": "Não conseguimos enviar. Verifique sua conexão e tente de novo.",
-        "rateLimited": "Você enviou muitos feedbacks hoje. Tente de novo mais tarde ou escreva para support@openwhispr.com.",
-        "screenshotUnreadable": "Não foi possível ler essa imagem. Tente um PNG ou JPEG.",
-        "screenshotTooLarge": "Essa captura de tela é grande demais para enviar. Tente uma menor."
-      },
-      "email": {
-        "title": "Envie seu feedback por e-mail",
-        "description": "Entre para enviar daqui ou escreva para support@openwhispr.com. A versão do app e o sistema operacional já vão no rascunho para você.",
-        "localOnlyDescription": "Escreva para support@openwhispr.com. A versão do app e o sistema operacional já vão no rascunho para você.",
-        "unverifiedDescription": "Confirme seu e-mail para enviar daqui ou escreva para support@openwhispr.com. A versão do app e o sistema operacional já vão no rascunho para você.",
-        "send": "Enviar e-mail ao suporte",
-        "copyAddress": "Copiar endereço",
-        "signIn": "Entrar"
-      }
-    },
-    "community": {
-      "title": "Comunidade",
-      "github": {
-        "title": "Abrir uma issue no GitHub",
-        "description": "Para bugs técnicos com logs ou passos. Sua versão e seu sistema operacional já vêm preenchidos.",
-        "action": "Nova issue"
-      },
-      "discord": {
-        "title": "Comunidade no Discord",
-        "description": "Tire dúvidas e veja como outras pessoas usam o JožinWispr.",
-        "action": "Entrar no Discord"
+        "description": "Abre uma solicitação de recurso no GitHub."
       }
     }
   },

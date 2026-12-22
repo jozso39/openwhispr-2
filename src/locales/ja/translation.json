@@ -5408,71 +5408,18 @@
     "open": "開く",
     "helpCenter": {
       "title": "ヘルプセンター",
-      "description": "よくいただく質問へのガイドと回答です。"
+      "description": "このドキュメントは OpenWhispr のもので、JožinWispr のものではありません。"
     },
     "feedback": {
       "title": "フィードバックを送信",
+      "action": "新しい issue",
       "problem": {
-        "tab": "問題",
         "title": "問題を報告",
-        "description": "何が起きたか教えてください。すべての報告を人が読み、メールでお返事します。",
-        "placeholder": "起きたこと、期待していたこと、試したこと",
-        "send": "報告を送信",
-        "sentTitle": "ありがとうございます。報告を受け取りました。"
+        "description": "バージョンと OS を入力済みの GitHub issue を開きます。"
       },
       "idea": {
-        "tab": "アイデア",
         "title": "アイデアを提案",
-        "description": "JožinWispr がもっと便利になるには何が必要ですか。使い道を教えてください。",
-        "placeholder": "JožinWispr にしてほしいことと、それがどう役立つか",
-        "send": "アイデアを送信",
-        "sentTitle": "ありがとうございます。アイデアを受け取りました。"
-      },
-      "addScreenshot": "スクリーンショットを追加",
-      "pasteHint": "またはテキストボックスに貼り付け",
-      "removeScreenshot": "{{name}} を削除",
-      "includeDiagnostics": "アプリのバージョン、OS、設定の概要を含める",
-      "diagnosticsHint": "問題の再現に役立ちます。ノート、文字起こし、音声、API キーは含まれません。",
-      "showDetails": "詳細を表示",
-      "hideDetails": "詳細を非表示",
-      "details": {
-        "appVersion": "アプリのバージョン",
-        "os": "システム",
-        "locale": "言語",
-        "transcription": "音声認識",
-        "cleanup": "AI クリーンアップ",
-        "plan": "プラン"
-      },
-      "replyTo": "{{email}} にお返事します",
-      "sentDescription": "担当者が {{email}} 宛てに、通常 1 営業日以内にお返事します。追記したいときは、そのメールに返信してください。",
-      "sendAnother": "続けて送信",
-      "errors": {
-        "failed": "送信できませんでした。接続を確認して、もう一度お試しください。",
-        "rateLimited": "本日はたくさんのフィードバックをお送りいただきました。しばらくしてからもう一度お試しいただくか、support@openwhispr.com までメールでご連絡ください。",
-        "screenshotUnreadable": "画像を読み込めませんでした。PNG か JPEG をお試しください。",
-        "screenshotTooLarge": "スクリーンショットのサイズが大きすぎて送信できません。小さいものをお試しください。"
-      },
-      "email": {
-        "title": "フィードバックをメールで送る",
-        "description": "サインインするとここから送信できます。support@openwhispr.com へ直接送ることもできます。アプリのバージョンと OS は下書きに入ります。",
-        "localOnlyDescription": "support@openwhispr.com までお送りください。アプリのバージョンと OS は下書きに入ります。",
-        "unverifiedDescription": "メールアドレスを確認するとここから送信できます。support@openwhispr.com へ直接送ることもできます。アプリのバージョンと OS は下書きに入ります。",
-        "send": "サポートにメール",
-        "copyAddress": "アドレスをコピー",
-        "signIn": "サインイン"
-      }
-    },
-    "community": {
-      "title": "コミュニティ",
-      "github": {
-        "title": "GitHub で issue を作成",
-        "description": "ログや手順がある技術的な不具合向けです。バージョンと OS は入力済みです。",
-        "action": "新しい issue"
-      },
-      "discord": {
-        "title": "Discord コミュニティ",
-        "description": "質問したり、ほかの人の使い方を見たりできます。",
-        "action": "Discord に参加"
+        "description": "GitHub で機能リクエストを開きます。"
       }
     }
   },
