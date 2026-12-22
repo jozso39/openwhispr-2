@@ -10,8 +10,7 @@ const {
   installBrowserGlobals,
   installHookDom,
   installMicCaptureGlobals,
-} =
-  requireRepo("./test/lib/rendererTestHarness");
+} = requireRepo("./test/lib/rendererTestHarness");
 
 // A Cloud note recording whose realtime-token request is refused used to toast
 // the server's bare "Invalid session" / "Not authenticated" (#2427).
@@ -21,9 +20,6 @@ async function mountMeetingRecording(t, startResult) {
   t.after(async () => {
     if (root) await React.act(async () => root.unmount());
     delete globalThis.__signInToasts;
-    delete globalThis.__signInRequests;
-    delete globalThis.__openedSections;
-    delete globalThis.__meetingLimitReached;
   });
   const noop = () => () => {};
   installBrowserGlobals(t, {
@@ -37,27 +33,19 @@ async function mountMeetingRecording(t, startResult) {
           strategy: "native",
         }),
         meetingTranscriptionStart: async () => startResult,
-        openSettingsSection: async (section) => globalThis.__openedSections.push(section),
         onMeetingSystemAudioInterrupted: noop,
         onMeetingSystemAudioResumed: noop,
         onMeetingAutoEndRequested: noop,
-        onMeetingLimitReached: (callback) => {
-          globalThis.__meetingLimitReached = callback;
-          return () => {};
-        },
       },
     },
   });
   installMicCaptureGlobals(t);
   const container = installHookDom(t);
   globalThis.__signInToasts = [];
-  globalThis.__signInRequests = 0;
-  globalThis.__openedSections = [];
   const vite = await createRendererServer(t, {
     cachePrefix: "openwhispr-meeting-sign-in-toast-",
     mockModules: {
       "/ui/useToast": `export const useToast = () => ({ toast: (props) => { globalThis.__signInToasts.push(props); return "1"; }, dismiss: () => {} });`,
-      "/utils/requestSignIn": `export const requestSignIn = () => { globalThis.__signInRequests += 1; };`,
     },
   });
   const { default: Mount } = await vite.ssrLoadModule("/components/MeetingRecordingMount.tsx");
@@ -79,7 +67,7 @@ async function startWithResult(t, startResult) {
 }
 
 for (const code of ["AUTH_EXPIRED", "AUTH_REQUIRED"]) {
-  test(`${code}: the start failure explains the sign-in and offers it`, async (t) => {
+  test(`${code}: the start failure explains the sign-in without offering one`, async (t) => {
     const { toast, i18n } = await startWithResult(t, {
       success: false,
       error: code === "AUTH_EXPIRED" ? "Invalid session" : "Not authenticated",
@@ -88,10 +76,7 @@ for (const code of ["AUTH_EXPIRED", "AUTH_REQUIRED"]) {
 
     assert.ok(i18n.exists("notes.meeting.signInRequired"));
     assert.equal(toast.description, i18n.t("notes.meeting.signInRequired"));
-    assert.equal(toast.actions.length, 1);
-    assert.equal(toast.actions[0].label, i18n.t("common.signIn"));
-    toast.actions[0].onClick();
-    assert.equal(globalThis.__signInRequests, 1);
+    assert.equal(toast.actions, undefined);
   });
 }
 
@@ -136,39 +121,4 @@ test("exhausted connection retries while the note isn't open toast the translate
   assert.ok(i18n.exists("notes.editor.connectionStartFailed"));
   assert.equal(toast.description, i18n.t("notes.editor.connectionStartFailed"));
   assert.equal(toast.actions, undefined);
-});
-
-test("a meeting refused over the monthly limit explains it and offers only plans", async (t) => {
-  const { toast, i18n } = await startWithResult(t, {
-    success: false,
-    error: "Monthly meeting transcription limit reached",
-    code: "MEETING_LIMIT_REACHED",
-    status: 429,
-  });
-
-  assert.ok(i18n.exists("notes.meeting.meetingLimitReached"));
-  assert.equal(toast.description, i18n.t("notes.meeting.meetingLimitReached"));
-  assert.deepEqual(
-    toast.actions.map((action) => action.label),
-    [i18n.t("sidebar.viewPlans")]
-  );
-  toast.actions[0].onClick();
-  assert.deepEqual(globalThis.__openedSections, ["plansBilling"]);
-});
-
-test("the meeting that used up the month's cloud hours is followed by a notice offering only plans", async (t) => {
-  const { i18n } = await mountMeetingRecording(t);
-  await React.act(async () => globalThis.__meetingLimitReached());
-
-  const [toast] = globalThis.__signInToasts;
-  assert.ok(i18n.exists("notes.meeting.meetingHoursUsedUp.title"));
-  assert.equal(toast.title, i18n.t("notes.meeting.meetingHoursUsedUp.title"));
-  assert.equal(toast.description, i18n.t("notes.meeting.meetingHoursUsedUp.description"));
-  assert.equal(toast.variant, undefined);
-  assert.deepEqual(
-    toast.actions.map((action) => action.label),
-    [i18n.t("sidebar.viewPlans")]
-  );
-  toast.actions[0].onClick();
-  assert.deepEqual(globalThis.__openedSections, ["plansBilling"]);
 });

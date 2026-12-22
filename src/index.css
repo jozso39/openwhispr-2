@@ -205,8 +205,7 @@
   }
 
   /* Onboarding entries keep their cue, minus the 8px travel. */
-  .onboarding-step-enter,
-  .onboarding-stagger > * {
+  .onboarding-step-enter {
     animation: reduced-motion-fade-in 200ms ease both !important;
   }
 
@@ -374,17 +373,6 @@ body.dark:has(.onboarding-canvas) {
    dividers sit on TOP of each row except the first, and the first and last rows
    drop their outer padding so the group sits flush inside the container's own
    padding instead of doubling it up and reading as extra space. */
-/* Card and section headings: 18/140% semibold, normal tracking, per the Figma
-   frames. This has to be a class: the global h1–h6 rule below sets line-height
-   1.15 and -0.025em letter-spacing as plain CSS, which outranks Tailwind's
-   leading-* and tracking-* utilities, so a utility on the element is silently
-   ignored. */
-.onboarding-card-title {
-  font-size: 1rem;
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: normal;
-}
 
 /* Step entry. Onboarding is seen once, which is the one place delight is worth
    spending on — a step change is an occasional, deliberate transition, not a
@@ -399,30 +387,6 @@ body.dark:has(.onboarding-canvas) {
 
 .onboarding-step-enter {
   animation: onboarding-step-in 320ms var(--onboarding-ease-out) both;
-}
-
-/* Staggered children, for the step bodies that are a row or column of peers (the
-   setup cards, the permission rows). 45ms apart: long enough to cascade, short
-   enough that the last item is in under 200ms. Decorative only — nothing waits on
-   it, and every item is interactive from the first frame. */
-.onboarding-stagger > * {
-  animation: onboarding-step-in 300ms var(--onboarding-ease-out) both;
-}
-
-.onboarding-stagger > *:nth-child(1) {
-  animation-delay: 40ms;
-}
-
-.onboarding-stagger > *:nth-child(2) {
-  animation-delay: 85ms;
-}
-
-.onboarding-stagger > *:nth-child(3) {
-  animation-delay: 130ms;
-}
-
-.onboarding-stagger > *:nth-child(4) {
-  animation-delay: 175ms;
 }
 
 /* Press feedback. A pressable that does not move on press reads as not having
@@ -446,205 +410,7 @@ body.dark:has(.onboarding-canvas) {
   transform: scale(0.97);
 }
 
-.onboarding-list {
-  /* Column so the scroll child can absorb leftover height (flex-1) when the
-     caller doesn't cap it — that's what keeps the list from overflowing its step
-     and getting clipped when chips are added above it. */
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border: 1px solid var(--onboarding-control-border);
-  border-radius: 16px;
-  background-color: var(--onboarding-surface);
-  /* Clip to the radius, or the scroll child's square box lets its scrollbar and
-     any full-bleed row paint outside the rounded corners. `clip` rather than
-     `hidden`: it honours the radius without turning this into a scroll
-     container of its own. */
-  overflow: clip;
-  /* No padding of its own. All of it lives on the scroll child, so it scrolls
-     away with the rows: static padding out here leaves a gap below a
-     part-scrolled row, which makes the clipped edge read as a flat cut floating
-     above blank space instead of content passing under the border. */
-  padding: 0;
-}
-
-/* The scroll lives on this inner element, never on .onboarding-list itself — a
-   scrollbar on the bordered box sits hard against its 16px corner radius, which
-   clips the ends of the thumb. */
-.onboarding-list-scroll {
-  position: relative;
-  overflow-y: auto;
-  /* Nothing in a list should ever scroll sideways. */
-  overflow-x: hidden;
-  /* Reserve the gutter so rows don't reflow the moment the list overflows. */
-  scrollbar-gutter: stable;
-  /* 8px block + the row's own 12px lands the end rows' content 20px from the
-     edge at rest, and scrolls out of the way once the list moves. 4px inline is
-     the hover slab's breathing room; the scrollbar sits outside it, flush to the
-     border. */
-  padding: 6px 4px;
-}
-
-/* Figma "Rectangle 45": a true 5px pill. Faking an inset with a transparent
-   border + background-clip distorts the pill ends, so don't. */
-.onboarding-list-scroll::-webkit-scrollbar {
-  width: 5px;
-}
-
-/* Hold the thumb clear of the container's 16px corner arcs, so clipping never
-   shaves its ends. */
-.onboarding-list-scroll::-webkit-scrollbar-track {
-  margin-block: 14px;
-  background: transparent;
-}
-
-.onboarding-list-scroll::-webkit-scrollbar-thumb {
-  border-radius: 39px;
-  background-color: var(--onboarding-control-border);
-}
-
-/* The dropdown sheet (Figma "Onboarding / Frame 16") is the same list surface at
-   a smaller size, down to Rectangle 45's 5px thumb. Radix owns the scroll on its
-   viewport — the content box is overflow-hidden — so the scrollbar has to be
-   addressed through that child, which is also why this can't be a Tailwind class
-   on the panel itself. */
-.onboarding-select-panel [data-radix-select-viewport]::-webkit-scrollbar {
-  width: 5px;
-}
-
-.onboarding-select-panel [data-radix-select-viewport]::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.onboarding-select-panel [data-radix-select-viewport]::-webkit-scrollbar-thumb {
-  border-radius: 39px;
-  background-color: var(--onboarding-control-border);
-}
-
-/* Dropdown rows are the same shape as .onboarding-list-row, so they get the same
-   hover: a rounded slab that replaces the rules it touches, rather than a square
-   full-bleed band whose corners fight the panel's 17px radius and whose edges get
-   crossed by the dividers.
-
-   Why this is CSS and not Tailwind on the item: the base SelectItem's
-   `hover:bg-surface-secondary` / `dark:hover:bg-brand-solid/8` resolve against the app's own
-   palette, which is a different scale from the onboarding one and moves
-   independently of it. Those are neutralised on the item (see SELECT_ITEM_CLASS)
-   and the fill is bound to --onboarding-row-hover here instead, the same token
-   .onboarding-list-row uses.
-
-   Radix Select sets data-highlighted for pointer hover and keyboard nav alike, so
-   one selector covers both and the two can never light up at once. */
-.onboarding-select-item {
-  --onboarding-row-inset: 6px;
-  position: relative;
-  /* Stacking context, so the slab's z-index: -1 lands behind the row's content
-     but still above the panel's own fill. */
-  z-index: 1;
-  /* Painted gradient rather than a border, so the rule stops short of the row
-     edges and lines up with the label instead of spanning the slab's full width. */
-  background-image: linear-gradient(
-    to right,
-    transparent 0 var(--onboarding-row-inset),
-    var(--onboarding-control-border) var(--onboarding-row-inset)
-      calc(100% - var(--onboarding-row-inset)),
-    transparent calc(100% - var(--onboarding-row-inset)) 100%
-  );
-  background-repeat: no-repeat;
-  background-position: top left;
-  background-size: 100% 1px;
-}
-
-.onboarding-select-item:first-child {
-  background-image: none;
-}
-
-.onboarding-select-item::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: 12px;
-  background-color: var(--onboarding-row-hover);
-  opacity: 0;
-  transition: opacity 120ms ease;
-  pointer-events: none;
-}
-
-.onboarding-select-item[data-highlighted]::before {
-  opacity: 1;
-}
-
 /* The slab replaces the dividers it touches — its own, and the next row's. */
-.onboarding-select-item[data-highlighted],
-.onboarding-select-item[data-highlighted] + .onboarding-select-item {
-  background-image: none;
-}
-
-.onboarding-list-row {
-  --onboarding-row-inset: 12px;
-  position: relative;
-  /* Stacking context, so the hover slab's z-index: -1 lands behind the row's
-     content but still above the list's white background. */
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-block: 10px;
-  /* Indents the content inside the full-width hover slab, which is what gives
-     the slab room around the checkbox. With the scroller's 4px, content lands
-     16px from the border as specced. */
-  padding-inline: var(--onboarding-row-inset);
-  /* The divider is a painted gradient rather than a border so it can stop short
-     of the row edges and line up with the content; a border would span the whole
-     padding box and run wider than the text. */
-  background-image: linear-gradient(
-    to right,
-    transparent 0 var(--onboarding-row-inset),
-    var(--onboarding-control-border) var(--onboarding-row-inset)
-      calc(100% - var(--onboarding-row-inset)),
-    transparent calc(100% - var(--onboarding-row-inset)) 100%
-  );
-  background-repeat: no-repeat;
-  background-position: top left;
-  background-size: 100% 1px;
-}
-
-/* Only the divider goes; the padding stays, or the first row's hover slab would
-   be shorter than every other row's. */
-.onboarding-list-row:first-child {
-  background-image: none;
-}
-
-/* Hover highlight. inset-inline is 0 on purpose: the row's padding is what keeps
-   the checkbox clear of the slab edge. Bleeding the slab outwards instead counts
-   as horizontal overflow and summons a horizontal scrollbar. */
-.onboarding-list-row::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: 12px;
-  background-color: var(--onboarding-row-hover);
-  opacity: 0;
-  transition: opacity 120ms ease;
-  pointer-events: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .onboarding-list-row:hover::before {
-    opacity: 1;
-  }
-}
-
-/* The slab replaces the dividers it touches — its own, and the next row's. */
-@media (hover: hover) and (pointer: fine) {
-  .onboarding-list-row:hover,
-  .onboarding-list-row:hover + .onboarding-list-row {
-    background-image: none;
-  }
-}
 
 .onboarding-canvas.compact {
   background-color: var(--onboarding-surface);
@@ -658,27 +424,6 @@ body.dark:has(.onboarding-canvas) {
   background: var(--onboarding-surface-tertiary);
   box-shadow: none;
   color: var(--onboarding-text-tertiary);
-}
-
-/* The classic typing indicator: each dot hops and brightens in turn, so with a
-   per-dot delay the wave travels left to right across the pill. The rest state
-   is a fully opaque dot, which is what the reduced-motion block above leaves on
-   screen once it clamps the duration. */
-@keyframes onboarding-typing-dot {
-  0%,
-  60%,
-  100% {
-    opacity: 0.45;
-    transform: translateY(0);
-  }
-  30% {
-    opacity: 1;
-    transform: translateY(-4px);
-  }
-}
-
-.onboarding-typing-dot {
-  animation: onboarding-typing-dot 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 /* The UA stylesheet gives <kbd> a monospace family; onboarding is on Inter, so
@@ -736,27 +481,6 @@ body:has(.onboarding-canvas) kbd {
 }
 
 /* The native range retains Electron's keyboard and high-contrast behavior. */
-@media (forced-colors: none) {
-  .billing-seat-range {
-    appearance: none;
-    background: transparent;
-  }
-
-  .billing-seat-range::-webkit-slider-runnable-track {
-    height: 6px;
-    background: transparent;
-  }
-
-  .billing-seat-range::-webkit-slider-thumb {
-    appearance: none;
-    width: 16px;
-    height: 16px;
-    margin-top: -5px;
-    border: 3px solid var(--color-brand-solid);
-    border-radius: 50%;
-    background: white;
-  }
-}
 
 /* OpenWhispr Brand Typography */
 .brand-heading {
@@ -768,14 +492,6 @@ body:has(.onboarding-canvas) kbd {
 .brand-body {
   font-family: var(--font-family-sans);
   line-height: 1.6;
-}
-
-.brand-script {
-  /* Figma binds this to Caveat Regular 400. Self-hosted like Inter so it works
-     offline; Snell Roundhand stays as the fallback for the same handwritten feel
-     if the face ever fails to load. Not italic — Caveat is already slanted. */
-  font-family: "Caveat Variable", "Snell Roundhand", "Segoe Script", cursive;
-  font-weight: 400;
 }
 
 h1,
@@ -811,35 +527,6 @@ h1 {
   font-size: 2rem; /* 32px */
 }
 
-/* Scoped to .onboarding-canvas because AuthenticationStep also renders outside
-   onboarding (SignInDialog), where the --onboarding-*
-   tokens are undefined and these !important rules would paint invisible inputs.
-   Outside the canvas the Input component's default skin wins instead. */
-.onboarding-canvas .onboarding-light-input,
-.onboarding-canvas .onboarding-light-input:hover,
-.onboarding-canvas .onboarding-light-input:focus-visible {
-  border-color: transparent !important;
-  background-color: var(--onboarding-surface-secondary) !important;
-  color: var(--onboarding-text-primary) !important;
-}
-
-/* Focus is the brand ring, not a stroke: the field stays borderless at rest. */
-.onboarding-canvas .onboarding-light-input:focus-visible {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--onboarding-accent) 35%, transparent) !important;
-}
-
-.onboarding-canvas .onboarding-light-input::placeholder {
-  color: var(--onboarding-text-tertiary);
-}
-
-.onboarding-canvas .onboarding-light-input.onboarding-light-input-bordered {
-  /* Design-system surface stroke. This rule is !important and more specific
-     than a utility class, so a Tailwind border-* on the element cannot win —
-     the token has to be bound here. All four call sites are onboarding. */
-  border-color: var(--onboarding-control-border) !important;
-  background-color: var(--onboarding-surface) !important;
-}
-
 /* The shared credential field (ui/ProviderCheckField.tsx). Outside onboarding these names
    are unset, so each falls back to the app theme. */
 .onboarding-provider-input,
@@ -858,19 +545,6 @@ h1 {
 
 .onboarding-provider-icon-monochrome {
   filter: var(--onboarding-mark-monochrome) !important;
-}
-
-/* Scrolls without a bar that occupies layout width. A classic scrollbar reserves
-   a gutter in Chromium, so rows in a scrolling list end short of the edge while an
-   identical non-scrolling list fills it — the two read as different widths. Note
-   .onboarding-list-scroll deliberately does the opposite and shows a 5px thumb,
-   because Figma specs one there. */
-.onboarding-scroll-hidden {
-  scrollbar-width: none;
-}
-
-.onboarding-scroll-hidden::-webkit-scrollbar {
-  display: none;
 }
 
 .onboarding-shell-scroll {
@@ -1227,181 +901,10 @@ a:hover {
 
 /* ---- Referral Modal v2 ---- */
 
-/* Animated mesh gradient — slow-drifting color blobs */
-.referral-mesh-bg {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.referral-mesh-bg::before,
-.referral-mesh-bg::after {
-  content: "";
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(80px);
-  animation: mesh-drift 25s ease-in-out infinite alternate;
-}
-
-.referral-mesh-bg::before {
-  width: 300px;
-  height: 300px;
-  background: oklch(0.65 0.2 260);
-  opacity: 0.04;
-  top: -80px;
-  right: -60px;
-}
-
-.referral-mesh-bg::after {
-  width: 250px;
-  height: 250px;
-  background: oklch(0.6 0.18 180);
-  opacity: 0.04;
-  bottom: -60px;
-  left: -40px;
-  animation-delay: -12s;
-  animation-direction: alternate-reverse;
-}
-
-@keyframes mesh-drift {
-  0% {
-    transform: translate(0, 0) scale(1);
-  }
-  33% {
-    transform: translate(30px, -20px) scale(1.05);
-  }
-  66% {
-    transform: translate(-20px, 15px) scale(0.95);
-  }
-  100% {
-    transform: translate(10px, -10px) scale(1.02);
-  }
-}
-
-/* 3D perspective-tilt card */
-.tilt-card {
-  --tilt-x: 0deg;
-  --tilt-y: 0deg;
-  --highlight-x: 50%;
-  --highlight-y: 50%;
-  --highlight-opacity: 0;
-  transform-style: preserve-3d;
-  transform: perspective(800px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
-  transition: transform 0.6s cubic-bezier(0.03, 0.98, 0.52, 0.99);
-  position: relative;
-  isolation: isolate;
-  will-change: transform;
-}
-
-.tilt-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(
-    circle at var(--highlight-x) var(--highlight-y),
-    oklch(1 0 0 / 0.07),
-    transparent 60%
-  );
-  opacity: var(--highlight-opacity);
-  transition: opacity 0.3s ease;
-  pointer-events: none;
-  z-index: 2;
-}
-
-.tilt-card::after {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  background: conic-gradient(
-    from 180deg at 50% 50%,
-    oklch(0.65 0.2 260 / 0.2),
-    oklch(0.55 0.2 320 / 0.1),
-    oklch(0.6 0.18 180 / 0.15),
-    oklch(0.55 0.2 100 / 0.1),
-    oklch(0.65 0.2 260 / 0.2)
-  );
-  z-index: -1;
-  opacity: 0;
-  transition: opacity 0.4s ease;
-}
-
-.tilt-card:hover::after {
-  opacity: 1;
-}
-
-/* Stat gauge — accent bottom bar */
-.stat-gauge {
-  position: relative;
-  overflow: hidden;
-}
-
-.stat-gauge::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: oklch(0.65 0.2 260 / 0.4);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.3s;
-}
-
-.stat-gauge[data-active="true"]::after {
-  transform: scaleX(1);
-}
-
 /* Spectrogram playback scan line — synced to audio */
-@keyframes spectrogram-play {
-  0% {
-    left: 0%;
-    opacity: 1;
-  }
-  95% {
-    opacity: 1;
-  }
-  100% {
-    left: 100%;
-    opacity: 0;
-  }
-}
-
-.spectrogram-play {
-  animation: spectrogram-play linear both;
-}
 
 /* Reduced motion: disable all referral effects */
 @media (prefers-reduced-motion: reduce) {
-  .referral-mesh-bg::before,
-  .referral-mesh-bg::after {
-    animation: none;
-  }
-
-  .tilt-card {
-    transform: none !important;
-    transition: none;
-  }
-
-  .tilt-card::before,
-  .tilt-card::after {
-    display: none;
-  }
-
-  .stat-gauge::after {
-    transition: none;
-    transform: scaleX(1);
-  }
-
-  .spectrogram-play {
-    animation: none;
-    opacity: 0;
-  }
-
   .scanner-sweep-line {
     animation: none !important;
     top: 50% !important;

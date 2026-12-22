@@ -859,7 +859,7 @@ export default function SettingsPage({ navigation }: SettingsPageProps) {
     audioRetentionDays
   );
 
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { toast } = useToast();
 
   const [isRemovingModels, setIsRemovingModels] = useState(false);

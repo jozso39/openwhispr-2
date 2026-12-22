@@ -607,11 +607,18 @@ async function installHappyDom(t, { initialStorage = {} } = {}) {
   return happyWindow;
 }
 
-// A fresh OpenWispr 2 profile records notes with a local model, and a start with no
-// model downloaded waits on the model chooser. Note recording tests that exercise a
-// Cloud session seed the profile with Cloud meeting transcription instead, which is
-// also what turns the local-first seed off (src/stores/localFirstDefaults.ts).
-const CLOUD_MEETING_STORAGE = Object.freeze({ meetingTranscriptionMode: "openwhispr" });
+// A fresh profile records notes with a local model, and a start with no model
+// downloaded waits on the model chooser. Note recording tests that aren't about the
+// model seed an online provider on the user's own key instead, which is also what
+// turns the local-first seed off (src/stores/localFirstDefaults.ts).
+const CLOUD_MEETING_STORAGE = Object.freeze({
+  _providerSettingsMigrated: "1",
+  meetingFollowsTranscription: "false",
+  meetingTranscriptionMode: "providers",
+  meetingCloudTranscriptionMode: "byok",
+  meetingCloudTranscriptionProvider: "openai",
+  meetingCloudTranscriptionModel: "gpt-4o-mini-transcribe",
+});
 
 // The real useAuth loads the auth client, whose session work outlives a test's
 // browser globals; hooks that only read the user get a signed-out stand-in.
