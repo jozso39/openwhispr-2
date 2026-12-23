@@ -3,34 +3,47 @@ import { LIVE_TRANSCRIPT_SURFACE_LIMITS } from "./voiceSurfaceGeometry.mjs";
 
 export { LIVE_TRANSCRIPT_SURFACE_LIMITS };
 
-// The pill's two rendered footprints (px). This is a real cross-process
+// The pill's rendered footprints (px). This is a real cross-process
 // contract: WINDOW_SIZES.RECORDING in src/helpers/windowConfig.js sizes the
 // native overlay window around the compact recording pill, so these values
 // and that window size may only change together.
-// The recording pill is a row of lanes: the live waveform, then the elapsed
-// time. The timer lane fits "59:59"; a longer time spills into the space
-// beside it. Every other state shows only the mark.
+// The recording pill is a row of lanes: the live waveform, the elapsed time,
+// then the mode's label when there is more than one mode. The timer lane fits
+// "59:59"; a longer time spills into the space beside it. Every other state
+// shows only the mark, with the active mode's label under it.
 export const VOICE_PILL_ICON_SIZE = 22;
 export const VOICE_PILL_WAVEFORM_BAR_COUNT = 11;
 export const VOICE_PILL_LANE_GAP = 6;
 export const VOICE_PILL_TIMER_LANE_WIDTH = 36;
+// Fits three capitals at 10px.
+export const VOICE_PILL_MODE_LANE_WIDTH = 24;
+export const VOICE_PILL_MODE_LANE_GAP = 2;
 // Both insets include the 1px border. The bars' edge fade makes the waveform
 // side look emptier, but its rounded end needs the extra air.
 export const VOICE_PILL_WAVEFORM_INSET = 12;
 export const VOICE_PILL_TIMER_INSET = 10;
 
+const RECORDING_WIDTH =
+  VOICE_PILL_WAVEFORM_INSET +
+  waveformLaneWidth(VOICE_PILL_WAVEFORM_BAR_COUNT) +
+  VOICE_PILL_LANE_GAP +
+  VOICE_PILL_TIMER_LANE_WIDTH +
+  VOICE_PILL_TIMER_INSET;
+
 export const VOICE_PILL_FOOTPRINT = Object.freeze({
   idle: Object.freeze({ width: 40, height: 40 }),
-  recording: Object.freeze({
-    width:
-      VOICE_PILL_WAVEFORM_INSET +
-      waveformLaneWidth(VOICE_PILL_WAVEFORM_BAR_COUNT) +
-      VOICE_PILL_LANE_GAP +
-      VOICE_PILL_TIMER_LANE_WIDTH +
-      VOICE_PILL_TIMER_INSET,
+  recording: Object.freeze({ width: RECORDING_WIDTH, height: 36 }),
+  recordingWithMode: Object.freeze({
+    width: RECORDING_WIDTH + VOICE_PILL_MODE_LANE_GAP + VOICE_PILL_MODE_LANE_WIDTH,
     height: 36,
   }),
 });
+
+/** The one place that picks a footprint, so the pill and its cancel skin always agree. */
+export function resolveVoicePillFootprint({ compact, modeLabel }) {
+  if (!compact) return VOICE_PILL_FOOTPRINT.idle;
+  return modeLabel ? VOICE_PILL_FOOTPRINT.recordingWithMode : VOICE_PILL_FOOTPRINT.recording;
+}
 
 // The hover cancel control that emerges beside the pill (px). Same contract:
 // WINDOW_SIZES.RECORDING must fit pill + gap + cancel inside its dock insets,
@@ -48,7 +61,7 @@ export const LISTENING_ENTRANCE_TIMING = Object.freeze({
   waveformDelayMs: 20,
 });
 
-// The pill's morph between the two VOICE_PILL_FOOTPRINT boxes. The cancel
+// The pill's morph between the VOICE_PILL_FOOTPRINT boxes. The cancel
 // skin tweens its capsule geometry against the same duration and curve
 // (usePillFootprintTween), so a fused outline never drifts off the real pill —
 // one definition keeps them from diverging.

@@ -15,6 +15,7 @@ import { playStartCue, playStopCue } from "../utils/dictationCues";
 import {
   getLanguageProfile,
   getLanguageProfileSettings,
+  languageProfileName,
   getSettings,
   useSettingsStore,
 } from "../stores/settingsStore";
@@ -119,6 +120,7 @@ export const useAudioRecording = (toast, options = {}) => {
   const [isAssistantVoice, setIsAssistantVoice] = useState(false);
   const [isPreparing, setIsPreparing] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
+  const [recordingLanguageProfileId, setRecordingLanguageProfileId] = useState(null);
   const [micCaptureStatus, setMicCaptureStatus] = useState("inactive");
   const [transcript, setTranscript] = useState("");
   const [partialTranscript, setPartialTranscript] = useState("");
@@ -289,6 +291,7 @@ export const useAudioRecording = (toast, options = {}) => {
         if (!canStartDictation(manager.getState())) return false;
 
         captureLanguageProfile(manager, languageProfile);
+        setRecordingLanguageProfileId(languageProfile?.id ?? null);
         const preparationGeneration = ++preparationGenerationRef.current;
         attempt = reserveRecording();
         const current = () =>
@@ -852,8 +855,13 @@ export const useAudioRecording = (toast, options = {}) => {
           // text-only retry) are notices, not failures: no card, no Retry.
           toast({ title, description, variant: "default" });
         } else {
+          // A failure may come from the mode's own model, so say which mode ran.
+          const mode = audioManagerRef.current?.languageProfile;
           showDictationError({
-            title,
+            title:
+              mode && useSettingsStore.getState().languageProfiles.length > 1
+                ? t("languageProfiles.errorTitle", { title, mode: languageProfileName(mode) })
+                : title,
             description,
             duration: error?.code === "AUTH_EXPIRED" ? 8000 : undefined,
             code: error?.code,
@@ -1619,5 +1627,6 @@ export const useAudioRecording = (toast, options = {}) => {
     cancelProcessing,
     toggleListening,
     getAudioLevel,
+    recordingLanguageProfileId,
   };
 };

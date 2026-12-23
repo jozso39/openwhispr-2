@@ -4,10 +4,12 @@ import { PillWaveform } from "./PillWaveform";
 import { RecordingTimer } from "./RecordingTimer";
 import { VoiceIdentityIcon } from "./VoiceIdentityIcon";
 import {
-  VOICE_PILL_FOOTPRINT,
+  resolveVoicePillFootprint,
   VOICE_PILL_GROW_TRANSITION,
   VOICE_PILL_ICON_SIZE,
   VOICE_PILL_LANE_GAP,
+  VOICE_PILL_MODE_LANE_GAP,
+  VOICE_PILL_MODE_LANE_WIDTH,
   VOICE_PILL_TIMER_INSET,
   VOICE_PILL_TIMER_LANE_WIDTH,
   VOICE_PILL_WAVEFORM_BAR_COUNT,
@@ -30,6 +32,8 @@ interface VoicePillProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"
   /** The cancel button's liquid skin owns the fused surface; go headless. */
   liquidFused?: boolean;
   agentMode?: boolean;
+  /** The mode's few letters, after the time or under the resting mark. Empty hides them. */
+  modeLabel?: string;
   isDragging?: boolean;
   horizontalDirection?: "left" | "right";
 }
@@ -51,6 +55,8 @@ const STATE_APPEARANCE: Record<VoicePillState, string> = {
 const LANE_FADE_OUT = "80ms ease-out";
 const LANE_FADE_IN = "120ms ease-out 80ms";
 
+const MODE_TEXT = "text-[10px] font-semibold";
+
 /** One persistent control that resizes between the floating and panel layouts. */
 export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function VoicePill(
   {
@@ -63,6 +69,7 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
     integratedWithPanel = false,
     liquidFused = false,
     agentMode = false,
+    modeLabel = "",
     isDragging = false,
     horizontalDirection = "right",
     className,
@@ -84,7 +91,9 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
   const collapseToIdentity = collapseToLogo || isThinking;
   const showCompactPill = !collapseToIdentity && (isRecording || expanded);
   const floatingHover = !isPanel && state === "hover";
-  const footprint = showCompactPill ? VOICE_PILL_FOOTPRINT.recording : VOICE_PILL_FOOTPRINT.idle;
+  const footprint = resolveVoicePillFootprint({ compact: showCompactPill, modeLabel });
+  const showModeLane = showCompactPill && Boolean(modeLabel);
+  const showRestingMode = !isPanel && Boolean(modeLabel) && (state === "idle" || floatingHover);
 
   const lanesVisible = showCompactPill && waveformVisible;
   const laneStyle = {
@@ -135,7 +144,9 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
           width: showCompactPill ? 0 : VOICE_PILL_ICON_SIZE,
           height: VOICE_PILL_ICON_SIZE,
           opacity: showCompactPill ? 0 : 1,
-          transition: `width ${VOICE_PILL_GROW_TRANSITION}, opacity ${showCompactPill ? LANE_FADE_OUT : LANE_FADE_IN}`,
+          // Makes room for the mode's label under the mark.
+          transform: showRestingMode ? "translateY(-6px) scale(0.8)" : undefined,
+          transition: `width ${VOICE_PILL_GROW_TRANSITION}, transform ${VOICE_PILL_GROW_TRANSITION}, opacity ${showCompactPill ? LANE_FADE_OUT : LANE_FADE_IN}`,
         }}
         aria-hidden="true"
       >
@@ -178,6 +189,34 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
         {/* A lost microphone doesn't end the recording, so its time keeps counting. */}
         <RecordingTimer running={isRecording || isUnavailable} />
       </div>
+
+      <div
+        className={cn("voice-pill-mode flex shrink-0 justify-center whitespace-nowrap", MODE_TEXT)}
+        style={{
+          width: showModeLane ? VOICE_PILL_MODE_LANE_WIDTH : 0,
+          marginLeft: showModeLane ? VOICE_PILL_MODE_LANE_GAP : 0,
+          ...laneStyle,
+          opacity: showModeLane ? laneStyle.opacity : 0,
+        }}
+        aria-hidden="true"
+      >
+        {showModeLane && modeLabel}
+      </div>
+
+      <span
+        className={cn(
+          "voice-pill-resting-mode pointer-events-none absolute inset-x-0 bottom-[5px] text-center",
+          MODE_TEXT,
+          "leading-none"
+        )}
+        style={{
+          opacity: showRestingMode ? 1 : 0,
+          transition: `opacity ${showRestingMode ? LANE_FADE_IN : LANE_FADE_OUT}`,
+        }}
+        aria-hidden="true"
+      >
+        {showRestingMode && modeLabel}
+      </span>
 
       {isUnavailable && (
         <div className="pointer-events-none absolute inset-0 rounded-full border-2 border-text-primary/30 animate-pulse" />

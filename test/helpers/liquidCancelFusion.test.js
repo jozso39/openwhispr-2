@@ -3,7 +3,8 @@ const assert = require("node:assert/strict");
 
 // Mirrors of the shared pill contract, pinned against it below so these
 // fixtures can never drift from the geometry the component actually renders.
-const PILL = { w: 106, h: 36 };
+// The widest pill: the one that shows a mode's label.
+const PILL = { w: 132, h: 36 };
 const R = 14;
 const GAP = 8;
 const SIZE = 28;
@@ -12,7 +13,10 @@ test("the fusion fixtures still match the shared pill contract", async () => {
   const { VOICE_PILL_FOOTPRINT, VOICE_PILL_CANCEL } =
     await import("../../src/helpers/voicePillPresentation.js");
   assert.deepEqual(
-    { w: VOICE_PILL_FOOTPRINT.recording.width, h: VOICE_PILL_FOOTPRINT.recording.height },
+    {
+      w: VOICE_PILL_FOOTPRINT.recordingWithMode.width,
+      h: VOICE_PILL_FOOTPRINT.recordingWithMode.height,
+    },
     PILL
   );
   assert.equal(VOICE_PILL_CANCEL.size, SIZE);
