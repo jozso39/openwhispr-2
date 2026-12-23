@@ -1813,7 +1813,7 @@
     },
     "privacy": {
       "cloudBackup": "云端备份",
-      "description": "控制哪些数据会离开你的设备。默认全部关闭。",
+      "description": "控制哪些数据会离开你的设备。",
       "title": "隐私",
       "modelListUpdates": "模型列表更新",
       "modelListUpdatesDescription": "每 15 分钟检查 GitHub 上 OpenWhispr 的公开模型列表，获取新增和已停用的模型。更改将在重启后完全生效。",
@@ -1823,7 +1823,7 @@
       "transcriptRetentionDescription": "在此期限后自动删除已保存的转录、其音频及其 Insights 计数。",
       "transcriptRetentionForever": "永久",
       "audioRetention": "音频保留",
-      "audioRetentionDescription": "在本地存储听写和会议音频以便重新转录和下载。此设备上的音频文件会在保留期过后自动删除，无论由哪个账户录制。删除笔记会同时删除其录音。",
+      "audioRetentionDescription": "在本地存储听写和会议音频以便重新转录和下载。此设备上的音频文件会在保留期过后自动删除。删除笔记会同时删除其录音。",
       "audioRetentionDisabled": "已禁用",
       "audioRetentionDisabledNote": "不会保存新的音频。此设备上已有的音频会一直保留，直到你清除。",
       "retentionDays_one": "{{count}} 天",

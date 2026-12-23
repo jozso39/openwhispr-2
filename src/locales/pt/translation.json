@@ -1807,7 +1807,7 @@
     },
     "privacy": {
       "cloudBackup": "Backup na nuvem",
-      "description": "Controle quais dados saem do seu dispositivo. Tudo está desativado por padrão.",
+      "description": "Controle quais dados saem do seu dispositivo.",
       "title": "Privacidade",
       "modelListUpdates": "Atualizações da lista de modelos",
       "modelListUpdatesDescription": "Verifica a cada 15 minutos a lista pública de modelos do OpenWhispr no GitHub para encontrar modelos novos e descontinuados. As alterações entram totalmente em vigor após reiniciar.",
@@ -1817,7 +1817,7 @@
       "transcriptRetentionDescription": "Excluir automaticamente as transcrições salvas, o áudio delas e os contadores do Insights delas após este período.",
       "transcriptRetentionForever": "Para sempre",
       "audioRetention": "Retenção de áudio",
-      "audioRetentionDescription": "Armazena o áudio de ditados e reuniões localmente para retranscrição e download. Os arquivos de áudio deste dispositivo são excluídos automaticamente após o período de retenção, seja qual for a conta que os gravou. Excluir uma nota exclui suas gravações.",
+      "audioRetentionDescription": "Armazena o áudio de ditados e reuniões localmente para retranscrição e download. Os arquivos de áudio deste dispositivo são excluídos automaticamente após o período de retenção. Excluir uma nota exclui suas gravações.",
       "audioRetentionDisabled": "Desativado",
       "audioRetentionDisabledNote": "Nenhum áudio novo é salvo. O áudio que já está neste dispositivo fica até você limpá-lo.",
       "retentionDays_one": "{{count}} dia",

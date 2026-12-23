@@ -1819,7 +1819,7 @@
     },
     "privacy": {
       "cloudBackup": "Respaldo en la nube",
-      "description": "Controla qué datos salen de tu dispositivo. Todo está desactivado por defecto.",
+      "description": "Controla qué datos salen de tu dispositivo.",
       "title": "Privacidad",
       "modelListUpdates": "Actualizaciones de la lista de modelos",
       "modelListUpdatesDescription": "Consulta cada 15 minutos la lista pública de modelos de OpenWhispr en GitHub para ver modelos nuevos y retirados. Los cambios se aplican por completo tras reiniciar.",
@@ -1829,7 +1829,7 @@
       "transcriptRetentionDescription": "Eliminar automáticamente las transcripciones guardadas, su audio y sus contadores de Insights después de este período.",
       "transcriptRetentionForever": "Para siempre",
       "audioRetention": "Retención de audio",
-      "audioRetentionDescription": "Almacena el audio de dictados y reuniones localmente para volver a transcribir y descargar. Los archivos de audio de este dispositivo se eliminan automáticamente tras el periodo de retención, sea cual sea la cuenta que los grabó. Al eliminar una nota se eliminan sus grabaciones.",
+      "audioRetentionDescription": "Almacena el audio de dictados y reuniones localmente para volver a transcribir y descargar. Los archivos de audio de este dispositivo se eliminan automáticamente tras el periodo de retención. Al eliminar una nota se eliminan sus grabaciones.",
       "saveDiscarded": "Guardar dictados descartados",
       "saveDiscardedDescription": "Cuando cancelas un dictado con Escape, conserva su audio en el historial para poder recuperarlo. Requiere tener activadas la retención de datos y de audio.",
       "audioRetentionDisabled": "Desactivado",

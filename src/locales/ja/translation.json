@@ -1813,7 +1813,7 @@
     },
     "privacy": {
       "cloudBackup": "クラウドバックアップ",
-      "description": "デバイスからのデータ送信を管理します。初期設定ではすべてオフです。",
+      "description": "デバイスからのデータ送信を管理します。",
       "title": "プライバシー",
       "modelListUpdates": "モデル一覧の更新",
       "modelListUpdatesDescription": "15分ごとにGitHub上のOpenWhispr公開モデル一覧を確認し、新しいモデルと提供終了したモデルを反映します。変更は再起動後に完全に反映されます。",
@@ -1823,7 +1823,7 @@
       "transcriptRetentionDescription": "保存された文字起こし、その音声、およびその Insights カウンターを、この期間の経過後に自動的に削除します。",
       "transcriptRetentionForever": "無期限",
       "audioRetention": "音声の保持",
-      "audioRetentionDescription": "再文字起こしやダウンロードのために、ディクテーションと会議の音声をローカルに保存します。このデバイス上の音声ファイルは、どのアカウントで録音されたかにかかわらず、保持期間が過ぎると自動的に削除されます。ノートを削除すると、その録音も削除されます。",
+      "audioRetentionDescription": "再文字起こしやダウンロードのために、ディクテーションと会議の音声をローカルに保存します。このデバイス上の音声ファイルは、保持期間が過ぎると自動的に削除されます。ノートを削除すると、その録音も削除されます。",
       "audioRetentionDisabled": "無効",
       "audioRetentionDisabledNote": "新しい音声は保存されません。このデバイスにすでにある音声は、消去するまで残ります。",
       "retentionDays_one": "{{count}}日",
