@@ -1555,6 +1555,10 @@ async function startApp() {
   const effectivePolicyReady = ipcHandlers.refreshEffectivePolicy();
   if (managedDevicePolicy.getSnapshot().localOnly) await effectivePolicyReady;
   await environmentManager.init();
+  // Before anything reads a setting: no window is open and no hotkey registered yet.
+  if (await ipcHandlers.stagedSettingsImport.apply()) {
+    changeLanguage(environmentManager.getUiLanguage(app.getLocale()));
+  }
   // After any upgrade the GPU gets one fresh attempt: clear the remembered
   // failure before the whisper pre-warm below resolves its GPU backend.
   resetWhisperGpuFailureOnUpgrade(environmentManager);

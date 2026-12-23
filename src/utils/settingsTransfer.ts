@@ -89,7 +89,7 @@ export function buildSettingsFile(source: ExportSource): string {
   // Main's copy is the one in use; the dictation key alone starts from the renderer's.
   const readSetting = (key: string): string | null =>
     key === "dictationKey"
-      ? (source.readStorage(key) ?? source.mainSettings[key] ?? null)
+      ? source.readStorage(key) || source.mainSettings[key] || null
       : (source.mainSettings[key] ?? source.readStorage(key));
   const settings: Record<string, unknown> = {};
   // A microphone picked by name belongs to this computer, and so does having picked one.
@@ -281,6 +281,17 @@ export interface SettingsImportPlan extends PersonalLists {
   storage: StoredSettings;
   modelListUpdates: boolean | null;
 }
+
+/** What the confirmation found missing on this computer, repeated after the restart. */
+export interface SettingsImportNotices {
+  missingModels: string[];
+  unusableHotkeys: string[];
+}
+
+export type SettingsImportResult =
+  | { status: "failed" }
+  /** `failedHotkeys` could not be registered: another app or the system holds them. */
+  | { status: "done"; notices: SettingsImportNotices; failedHotkeys: string[] };
 
 const HOTKEY_SETTINGS = settingsOfKind(hotkeys);
 
