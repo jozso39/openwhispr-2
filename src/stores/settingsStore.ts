@@ -81,6 +81,7 @@ import {
   retiredReplacement,
 } from "../models/modelLifecycle.js";
 import { getCloudModelProviders } from "../models/cloudModelCatalog";
+import { localModelName } from "../models/localModelName";
 import { pickDefaultModelId } from "../models/providerDefaultModel";
 import { OPENROUTER_DEFAULT_MODEL } from "../utils/openRouterModels";
 // Both are leaves: tinfoilModelCache imports only a type from ModelRegistry and
@@ -4114,15 +4115,9 @@ function noteLanguageProfileModelGone(selectionKey: string, modelId: string): vo
   const selection = parseLanguageProfileSelectionKey(selectionKey);
   if (!selection || !isBrowser) return;
   const { languageProfiles } = useSettingsStore.getState();
-  const model =
-    modelRegistryData.localProviders
-      .flatMap((provider) => provider.models)
-      .find((entry) => entry.id === modelId) ??
-    modelRegistryData.whisperModels[modelId] ??
-    modelRegistryData.parakeetModels[modelId];
   queueRetiredModelSwitch({
     provider: "",
-    from: model?.name ?? modelId,
+    from: localModelName(modelId),
     to: languageProfileName(resolveLanguageProfile(languageProfiles, selection.id)),
     messageKey: "languageProfiles.modelGone",
   });

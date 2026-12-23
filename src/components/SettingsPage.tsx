@@ -51,6 +51,7 @@ import { useDialogs } from "../hooks/useDialogs";
 import { usePermissions } from "../hooks/usePermissions";
 import { useSystemAudioPermission } from "../hooks/useSystemAudioPermission";
 import SystemUpdates from "./settings/SystemUpdates";
+import { SettingsTransfer } from "./settings/SettingsTransfer";
 import HotkeysSection from "./settings/HotkeysSection";
 import ModesSection from "./settings/ModesSection";
 import { getCachedPlatform } from "../utils/platform";
@@ -2532,6 +2533,8 @@ EOF`,
               />
 
               <div className="space-y-4">
+                <SettingsTransfer />
+
                 <SettingsPanel>
                   <SettingsPanelRow>
                     <SettingsRow

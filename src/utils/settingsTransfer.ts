@@ -199,9 +199,10 @@ const readableProfile = ({ language, transcription, cleanup, ...profile }: Langu
  * and address a recording goes to is spread over several keys, and half of such a group
  * would mix the file's choice with this computer's.
  */
-export function readSettingsFile(
-  content: string
-): { file: SettingsFile; error?: undefined } | { error: SettingsFileError } {
+export function readSettingsFile(content: string): {
+  file?: SettingsFile;
+  error?: SettingsFileError;
+} {
   let raw: unknown;
   try {
     raw = JSON.parse(content.replace(/^\uFEFF/, ""));

@@ -37,9 +37,9 @@ export const isKnownActionId = (id) =>
 /**
  * @template T
  * @param {readonly T[]} incoming
- * @param {readonly T[]} current
- * @param {(entry: T) => string} idOf
- * @param {(a: T, b: T) => boolean} same
+ * @param {readonly any[]} current
+ * @param {(entry: any) => string} idOf
+ * @param {(a: any, b: any) => boolean} same
  */
 function split(incoming, current, idOf, same) {
   const held = new Map(current.map((entry) => [idOf(entry), entry]));
@@ -56,9 +56,14 @@ function split(incoming, current, idOf, same) {
 }
 
 /**
- * @template {{ dictionary: string[], snippets: { trigger: string, replacement: string }[], actions: Record<string, any>[] }} Lists
- * @param {Lists} incoming
- * @param {Lists} current
+ * @template {{ client_id: string, kind: string, name: string }} Action
+ * @typedef {{ dictionary: string[], snippets: { trigger: string, replacement: string }[], actions: Action[] }} Lists
+ */
+
+/**
+ * @template {{ client_id: string, kind: string, name: string }} Action
+ * @param {Lists<Action>} incoming
+ * @param {Lists<any>} current
  */
 export function mergePersonalLists(incoming, current) {
   const actions = split(
