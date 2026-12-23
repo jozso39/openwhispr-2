@@ -1,7 +1,6 @@
 import type { TFunction } from "i18next";
 import type { Workspace } from "../types/electron";
 import { workspaceCan } from "./capabilities.ts";
-import { isEnterpriseWorkspaceEntitled } from "../components/onboarding/flow.ts";
 
 export type WorkspaceSwitcherState =
   | { kind: "hidden" }
@@ -17,6 +16,13 @@ interface WorkspaceSwitcherInput {
   error: boolean;
   workspaces: Workspace[];
   activeWorkspaceId: string | null;
+}
+
+function isEnterpriseWorkspaceEntitled(workspace: Pick<Workspace, "plan" | "status">): boolean {
+  return (
+    workspace.plan === "enterprise" &&
+    (workspace.status === "active" || workspace.status === "trialing")
+  );
 }
 
 type DefaultCandidate = Pick<Workspace, "id" | "plan" | "status"> &

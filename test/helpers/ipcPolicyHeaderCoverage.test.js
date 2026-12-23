@@ -14,15 +14,6 @@ const helperSources = fs
     source: fs.readFileSync(path.join(helpersDirectory, fileName), "utf8"),
   }));
 
-const NON_POLICY_ROUTE_REASONS = new Map([
-  ["usage", "entitlement and recovery status must remain available"],
-  ["stripe/switch-plan", "billing recovery must remain available"],
-  ["stripe/preview-switch", "billing recovery must remain available"],
-  ["referrals/stats", "referral data is outside the policy capability surface"],
-  ["referrals/invite", "referral actions are outside the policy capability surface"],
-  ["referrals/invites", "referral data is outside the policy capability surface"],
-]);
-
 test("all OpenWhispr multipart transcription transports use policy headers", () => {
   assert.match(source, /async function chunkedCloudTranscribe\([\s\S]*?policyHeaders/);
   assert.doesNotMatch(source, /postMultipart\(url, body, boundary, authHeader/);
@@ -32,7 +23,7 @@ test("all OpenWhispr multipart transcription transports use policy headers", () 
       source.match(
         /postMultipart\(\s*url,\s*body,\s*boundary,\s*(?:policyHeaders|withPolicyHeaders\(authHeader\))/g
       ) ?? []
-    ).length >= 4
+    ).length >= 3
   );
 });
 
@@ -80,25 +71,16 @@ test("the structural inventory discovers newly added unprotected API routes", ()
   ]);
 });
 
-test("every direct OpenWhispr API route is policy-protected or explicitly exempt", () => {
+test("every direct OpenWhispr API route is policy-protected", () => {
   const calls = helperSources.flatMap(({ fileName, source: helperSource }) =>
     inspectDirectOpenWhisprApiCalls(helperSource, fileName)
   );
   assert.ok(calls.length > 0, "the helper inventory must discover OpenWhispr API calls");
 
-  const unclassified = calls
-    .filter((call) => !call.hasPolicyHeaders && !NON_POLICY_ROUTE_REASONS.has(call.route))
+  const unprotected = calls
+    .filter((call) => !call.hasPolicyHeaders)
     .map((call) => `${call.fileName}:${call.line} /api/${call.route}`);
-  assert.deepEqual(
-    unclassified,
-    [],
-    "new direct OpenWhispr routes must use policy headers or declare a non-policy reason"
-  );
-
-  const unusedExemptions = [...NON_POLICY_ROUTE_REASONS.keys()].filter(
-    (route) => !calls.some((call) => call.route === route && !call.hasPolicyHeaders)
-  );
-  assert.deepEqual(unusedExemptions, [], "remove stale non-policy route exemptions");
+  assert.deepEqual(unprotected, [], "direct OpenWhispr routes must use policy headers");
 });
 
 test("policy headers are not injected into BYOK or self-hosted transports", () => {
@@ -109,9 +91,9 @@ test("policy headers are not injected into BYOK or self-hosted transports", () =
   }
 });
 
-test("cloud requests and the usage request name the active workspace", () => {
+test("cloud requests name the active workspace", () => {
   // Every limit check is scoped to the workspace the user is in (the API's
-  // x-openwhispr-workspace-id); usage stays outside the policy headers.
+  // x-openwhispr-workspace-id).
   assert.match(
     source,
     /const withPolicyHeaders = \(headers\) =>\s*withPolicyRequestHeaders\(headers, app\.getVersion\(\), this\.databaseManager\.activeWorkspaceId\)/
@@ -122,10 +104,6 @@ test("cloud requests and the usage request name the active workspace", () => {
         /createCloudApiRequestHandler\(\{[\s\S]{0,200}?getWorkspaceId: getActiveWorkspaceId,/g
       ) ?? []
     ).length,
-    2
-  );
-  assert.match(
-    source,
-    /proxyFetch\(`\$\{apiUrl\}\/api\/usage`, \{\s*headers: withWorkspaceHeader\(authHeader, this\.databaseManager\.activeWorkspaceId\),/
+    1
   );
 });

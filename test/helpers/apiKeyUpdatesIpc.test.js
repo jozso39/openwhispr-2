@@ -496,7 +496,6 @@ test("local-only device policy refuses direct remote IPC despite saved keys and 
   assert.equal(target.assemblyAiStreaming, null);
   for (const channel of [
     "assemblyai-streaming-start",
-    "cloud-health-check",
     "agent-web-search",
     "process-anthropic-reasoning",
     "process-enterprise-reasoning",
@@ -769,7 +768,7 @@ test("an invalid trusted device policy blocks remote work", async () => {
   };
   for (const listener of deviceListeners) listener(deviceSnapshot);
   assert.equal(target.effectivePolicyManager.getCurrent().code, "DEVICE_POLICY_INVALID");
-  assert.equal((await invoke("cloud-health-check")).code, "DEVICE_POLICY_BLOCKED");
+  assert.equal((await invoke("agent-web-search")).code, "DEVICE_POLICY_BLOCKED");
 });
 
 // Managed starts mint from the account, which needs an API URL.
@@ -2331,13 +2330,13 @@ test("a token rotation on a managed device lets a request already in flight fini
     sent.resolve();
     return answer.promise;
   });
-  const pending = invoke("cloud-health-check");
+  const pending = invoke("agent-web-search");
   await sent.promise;
   authGeneration++;
   assert.equal(target.effectivePolicyManager.getCurrent().status, "loading");
   assert.equal(target.effectivePolicyManager.getCurrent().managed, true);
-  answer.resolve({ ok: true, status: 200 });
-  assert.deepEqual(await pending, { ok: true, status: 200 });
+  answer.resolve(Response.json({ results: [] }));
+  assert.equal((await pending).success, true);
 });
 
 test("a token rotation on a managed device doesn't cut off an agent answer", async (t) => {

@@ -1,54 +1,36 @@
 # Network Allowlist
 
-Outbound hosts the OpenWhispr desktop app contacts. For firewall, proxy, and
+Outbound hosts the JožinWispr desktop app contacts. For firewall, proxy, and
 DNS filter configuration.
 
 Destination connections are client-initiated over TLS. A configured HTTP proxy
 uses an unencrypted CONNECT hop; use an HTTPS proxy when that hop also requires
 TLS. No inbound ports.
 
-## Required by default
+JožinWispr has no account and no cloud of its own. By default it contacts only
+the hosts of the two sections below; blocking them is safe.
 
-Contacted by every install using OpenWhispr Cloud (the default after
-onboarding).
+## Application updates
 
 | Host                                          | Protocol | Port | Purpose                                                                            |
 | --------------------------------------------- | -------- | ---- | ---------------------------------------------------------------------------------- |
-| `api.openwhispr.com`                          | HTTPS    | 443  | Cloud API: transcription, sync, agent reasoning, settings, usage.                  |
-| `auth.openwhispr.com`                         | HTTPS    | 443  | Account sign-in and session refresh (Better Auth).                                 |
 | `github.com`, `objects.githubusercontent.com` | HTTPS    | 443  | Application auto-update (release artifacts via electron-updater, GitHub provider). |
 
 ## Model catalog updates (on by default)
 
 Contacted by every install unless turned off in Settings → Privacy → Model list
-updates, or with `OPENWHISPR_MODEL_REGISTRY_MODE=bundled` in the app's `.env`.
+updates, or with `OPENWHISPR_MODEL_REGISTRY_MODE=off` in the app's `.env`.
 Blocking it is safe: the app keeps its bundled and last verified model list.
 
-| Host                        | Protocol | Port | Purpose                                                                                                                                                                                                                                                                                          |
-| --------------------------- | -------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `raw.githubusercontent.com` | HTTPS    | 443  | Signed model list (the `model-registry-published` branch of `OpenWhispr/openwhispr`; apps released before the list moved there read `OpenWhispr/model-registry`), fetched at launch and checked every 15 minutes; later checks in a session answer 304 with no body while the list is unchanged. |
-
-## Required for streaming transcription
-
-OpenWhispr Cloud routes live dictation and meeting streaming sessions through
-its hosted gateways and partner providers. Allowlist all rows below unless a
-specific provider is pinned in configuration.
-
-| Host                                        | Protocol   | Port | Purpose                                                                                 |
-| ------------------------------------------- | ---------- | ---- | --------------------------------------------------------------------------------------- |
-| `*.gizmovoice.ai`, `orukeet.openwhispr.com` | WSS, HTTPS | 443  | OpenWhispr Hosted STT and regional streaming gateways.                                  |
-| `openwhispr-gemini-stt-*.run.app`           | WSS        | 443  | OpenWhispr regional Gemini Live streaming gateway.                                      |
-| `api.deepgram.com`                          | WSS        | 443  | Deepgram streaming transcription.                                                       |
-| `api.openai.com`                            | WSS, HTTPS | 443  | OpenAI Realtime streaming transcription.                                                |
-| `streaming.assemblyai.com`                  | WSS, HTTPS | 443  | AssemblyAI streaming transcription. Token endpoint is HTTPS; live session is WSS.       |
-| `generativelanguage.googleapis.com`         | WSS, HTTPS | 443  | Gemini Live streaming transcription. Live session is WSS; batch transcription is HTTPS. |
+| Host                        | Protocol | Port | Purpose                                                                                                                                                                                                                                                                   |
+| --------------------------- | -------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `raw.githubusercontent.com` | HTTPS    | 443  | Signed model list that OpenWhispr publishes (the `model-registry-published` branch of `OpenWhispr/openwhispr`; JožinWispr publishes none), fetched at launch and checked every 15 minutes; later checks in a session answer 304 with no body while the list is unchanged. |
 
 ## Required for local model downloads
 
 Contacted only when a user opts into a local speech model (Ribbon 1, Whisper,
 Parakeet, Cohere Transcribe, Orukeet, or Fourier) or a local GGUF language
-model (such as OpenWhispr Text Edit or Qwen). Not required for cloud-only
-installs.
+model (such as OpenWhispr Text Edit or Qwen).
 
 | Host                                                    | Protocol | Port | Purpose                                                                                                                                                |
 | ------------------------------------------------------- | -------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -181,10 +163,7 @@ credentials, CA and proxy profile. A curl HTTP response alone does not prove WSS
 session messages, capture, recognition or fleet readiness.
 
 ```sh
-# OpenWhispr Cloud reachability
-curl -v https://api.openwhispr.com/api/health
-
-# Streaming providers
+# Streaming providers (only with your own API key)
 curl -v https://api.deepgram.com/v1/projects
 curl -v https://api.openai.com/v1/models
 curl -v https://streaming.assemblyai.com/v3/token

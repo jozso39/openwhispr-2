@@ -1,9 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import {
   LEGACY_SUB_TAB,
-  SECTION_ALIASES,
-  parsePlansBillingTarget,
-  type PlansBillingRequest,
+  resolveSettingsSection,
   type SettingsSectionType,
 } from "../lib/settingsNav";
 
@@ -20,30 +18,8 @@ export const LLM_TABS = [
 export type LlmTab = (typeof LLM_TABS)[number];
 export const AGENT_LLM_TABS = new Set<LlmTab>(["dictationAgent", "chatIntelligence"]);
 
-// Record guarantees compile-time exhaustiveness whenever SettingsSectionType grows.
-const SECTION_SET: Record<SettingsSectionType, true> = {
-  account: true,
-  general: true,
-  toneStyle: true,
-  hotkeys: true,
-  plansBilling: true,
-  workspaceGeneral: true,
-  workspacePeople: true,
-  workspaceTeamspaces: true,
-  workspaceDeveloper: true,
-  speechToText: true,
-  llms: true,
-  privacyData: true,
-  system: true,
-  help: true,
-};
-const SECTIONS = new Set<string>(Object.keys(SECTION_SET));
-// Legacy aliases remain requests, not saved section preferences.
-const ALIASES = SECTION_ALIASES;
-const ALIAS_TABS = LEGACY_SUB_TAB;
 const LLM_KEY = "settings.llmsTab";
 const SPEECH_KEY = "settings.speechToTextTab";
-const PERSONAL_BILLING: PlansBillingRequest = { kind: "personal" };
 
 function readTab(key: string): unknown {
   try {
@@ -77,8 +53,6 @@ interface NavigationState {
   requestedSubTab: string | null;
   speechTab: SpeechTab | null;
   llmTab: LlmTab | null;
-  billingRequest: PlansBillingRequest;
-  setBillingRequest: (request: PlansBillingRequest) => void;
   gpuBannerDismissed: boolean;
   dismissGpuBanner: () => void;
   openSettings: (section?: string, subTab?: string) => void;
@@ -91,7 +65,6 @@ interface NavigationState {
   openTeamspace: ((localSpaceId: number) => void) | null;
   openIntegrations: ((section: string) => void) | null;
   openVocabulary: ((tab: "dictionary" | "snippets") => void) | null;
-  openUpgradePrompt: (() => void) | null;
 }
 
 // A private instance belongs to one host. Construction reads but never writes
@@ -101,26 +74,19 @@ export function createSettingsNavigationStore(
   readAgentAllowed: () => boolean = () => true,
   onNamedNavigation?: () => void
 ) {
-  const resolve = (request: string): SettingsSectionType =>
-    ALIASES[request] ?? (SECTIONS.has(request) ? (request as SettingsSectionType) : "account");
-  const initial: Pick<
-    NavigationState,
-    "section" | "requestedSubTab" | "speechTab" | "llmTab" | "billingRequest"
-  > = {
+  const initial: Pick<NavigationState, "section" | "requestedSubTab" | "speechTab" | "llmTab"> = {
     section: null,
     requestedSubTab: null,
     speechTab: null,
     llmTab: null,
-    billingRequest: PERSONAL_BILLING,
   };
   const prepare = (
     current: typeof initial,
-    request: string,
+    request?: string,
     explicitSubTab?: string
   ): typeof initial => {
-    const billingTarget = parsePlansBillingTarget(request);
-    const section = billingTarget ? "plansBilling" : resolve(request);
-    const requestedSub = explicitSubTab ?? ALIAS_TABS[request] ?? null;
+    const section = resolveSettingsSection(request);
+    const requestedSub = explicitSubTab ?? (request && LEGACY_SUB_TAB[request]) ?? null;
     const nextSpeechTab =
       section === "speechToText"
         ? speechTab(requestedSub ?? current.speechTab ?? readTab(SPEECH_KEY))
@@ -137,7 +103,6 @@ export function createSettingsNavigationStore(
           : section === "llms" && requestedSub
             ? nextLlmTab
             : requestedSub,
-      billingRequest: billingTarget ?? PERSONAL_BILLING,
       speechTab: nextSpeechTab,
       llmTab: nextLlmTab,
     };
@@ -145,11 +110,9 @@ export function createSettingsNavigationStore(
   const state = initialSection ? prepare(initial, initialSection) : initial;
   return createStore<NavigationState>()((set, get) => ({
     ...state,
-    setBillingRequest: (billingRequest) => set({ billingRequest }),
     openTeamspace: null,
     openIntegrations: null,
     openVocabulary: null,
-    openUpgradePrompt: null,
     gpuBannerDismissed: (() => {
       try {
         return localStorage.getItem("gpuBannerDismissedUnified") === "true";
@@ -169,7 +132,7 @@ export function createSettingsNavigationStore(
       const current = get();
       if (!request && current.section !== null) return;
       if (request) onNamedNavigation?.();
-      set(prepare(current, request || "account", subTab));
+      set(prepare(current, request, subTab));
       get().persistCurrentTab();
     },
     setSettingsOpen: (open) => {

@@ -217,55 +217,6 @@ test("forgetting the active workspace makes the next one active, even if the ref
   assert.equal(store.getState().error, true);
 });
 
-for (const action of ["leaveWorkspace", "deleteWorkspace"]) {
-  test(`${action} with a lost response clears the departed roster and invalidates its pending fetch`, async (t) => {
-    const { store, storage, vite } = await loadStore(t, {
-      list: async () => [GONE, ...WORKSPACES],
-    });
-    const actions = await vite.ssrLoadModule("/services/workspaceActions.ts");
-    const departedMembers = [{ user_id: "departed-user", role: "member" }];
-    globalThis.__workspaceCacheTest.listMembers = async () => departedMembers;
-    await store.getState().refresh();
-    await store.getState().refreshMembers("gone");
-
-    let answerStale;
-    globalThis.__workspaceCacheTest.listMembers = () =>
-      new Promise((resolve) => (answerStale = () => resolve(departedMembers)));
-    const stale = store.getState().refreshMembers("gone");
-    let membersAtSwitch;
-    let membersWorkspaceAtSwitch;
-    const unsubscribe = store.subscribe((state, previous) => {
-      if (state.activeWorkspaceId !== previous.activeWorkspaceId) {
-        membersAtSwitch = state.members;
-        membersWorkspaceAtSwitch = state.membersWorkspaceId;
-      }
-    });
-    t.after(unsubscribe);
-    globalThis.__workspaceCacheTest.remove = async (id) => {
-      assert.equal(id, "gone");
-      globalThis.__workspaceCacheTest.list = async () => WORKSPACES;
-      throw new Error("response lost");
-    };
-
-    await actions[action]("gone", "departed-user");
-
-    assert.equal(store.getState().activeWorkspaceId, "team");
-    assert.equal(storage.getItem("activeWorkspaceId"), "team");
-    assert.deepEqual(store.getState().workspaces, WORKSPACES);
-    assert.deepEqual(membersAtSwitch, []);
-    assert.equal(membersWorkspaceAtSwitch, null);
-    assert.deepEqual(store.getState().members, []);
-    answerStale();
-    await stale;
-    assert.deepEqual(store.getState().members, []);
-    assert.equal(store.getState().membersWorkspaceId, null);
-
-    globalThis.__workspaceCacheTest.listMembers = failing;
-    await assert.rejects(store.getState().refreshMembers("team"), /offline/);
-    assert.deepEqual(store.getState().members, []);
-  });
-}
-
 test("refreshing an unchanged active workspace preserves its roster and pending member fetch", async (t) => {
   const { store } = await loadStore(t);
   const members = [{ user_id: "existing-user", role: "member" }];

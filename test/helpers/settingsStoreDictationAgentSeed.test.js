@@ -48,8 +48,8 @@ test("the Voice Assistant scope is seeded from Chat once for profiles that never
   });
 
   await t.test("a Voice Assistant scope the user configured is left alone", async () => {
-    const state = await load({ ...localChat, dictationAgentMode: "openwhispr" });
-    assert.equal(state.dictationAgentMode, "openwhispr");
+    const state = await load({ ...localChat, dictationAgentMode: "providers" });
+    assert.equal(state.dictationAgentMode, "providers");
     assert.equal(state.dictationAgentProvider, "");
     assert.equal(storage.getItem("_dictationAgentSeeded"), "1");
   });
@@ -60,9 +60,9 @@ test("the Voice Assistant scope is seeded from Chat once for profiles that never
       dictationAgentProvider: "groq",
       dictationAgentModel: "openai/gpt-oss-20b",
     });
-    assert.equal(state.dictationAgentMode, "openwhispr");
-    assert.equal(state.dictationAgentProvider, "groq");
-    assert.equal(state.dictationAgentModel, "openai/gpt-oss-20b");
+    // Its unset mode used to mean OpenWhispr Cloud, so it goes local without Chat's model.
+    assert.equal(state.dictationAgentMode, "local");
+    assert.equal(state.dictationAgentModel, "");
   });
 
   // OpenWispr 2: a fresh profile's every AI model scope starts local with no model
@@ -77,7 +77,7 @@ test("the Voice Assistant scope is seeded from Chat once for profiles that never
 
   await t.test("a seeded profile is not seeded again after Chat changes", async () => {
     const state = await load({ ...localChat, _dictationAgentSeeded: "1" });
-    assert.equal(state.dictationAgentMode, "openwhispr");
-    assert.equal(storage.getItem("dictationAgentMode"), null);
+    assert.equal(state.dictationAgentMode, "local");
+    assert.equal(state.dictationAgentModel, "");
   });
 });

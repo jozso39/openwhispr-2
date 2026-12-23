@@ -108,17 +108,11 @@ test("none of the six shared codes falls back to Slack's wording for Linear (fou
   }
 });
 
-test("the Linear row, browser page, card note, link and receipts have copy in every locale", () => {
+test("the Linear connect errors, browser page, card note and link have copy in every locale", () => {
   for (const locale of LOCALES) {
     const connectors = connectorsIn(locale);
     const linear = connectors.linear;
     const strings = [
-      ...["title", "description", "connect", "reconnect", "disconnect", "connecting"].map((key) => [
-        key,
-        linear[key],
-      ]),
-      ["connectedAs", linear.connectedAs],
-      ["needsReconnect", linear.needsReconnect],
       ...ROW_ERRORS.map((code) => [`errors.${code}`, linear.errors[code]]),
       ...["connectedTitle", "connectedBody", "failedTitle", "failedBody"].map((key) => [
         `browser.${key}`,
@@ -132,26 +126,14 @@ test("the Linear row, browser page, card note, link and receipts have copy in ev
       ]),
       ["notes.assignedToYou", linear.notes.assignedToYou],
       ["approval.openIn.linear", connectors.approval.openIn.linear],
-      ["recent.actions.linear_create_issue", connectors.recent.actions.linear_create_issue],
-      ["recent.actions.linear_comment", connectors.recent.actions.linear_comment],
-      [
-        "recent.unlabeledActions.linear_create_issue",
-        connectors.recent.unlabeledActions.linear_create_issue,
-      ],
-      ["recent.unlabeledActions.linear_comment", connectors.recent.unlabeledActions.linear_comment],
     ];
     for (const [key, text] of strings) {
       assert.equal(typeof text, "string", `${locale}: ${key}`);
       assert.doesNotMatch(text, /Slack|Gmail/, `${locale}: ${key}`);
     }
-    assert.match(
-      linear.connectedAs,
-      /\{\{account\}\}.*\{\{workspace\}\}|\{\{workspace\}\}.*\{\{account\}\}/
-    );
     for (const note of [...Object.values(linear.notes.priority), linear.notes.assignedToYou]) {
       assert.doesNotMatch(note, /\{\{/, `${locale}: a note with nothing left to fill in`);
     }
-    assert.equal(linear.title, "Linear");
   }
 });
 
@@ -170,10 +152,6 @@ test("the Linear copy sits at the foundation's anchors, right after Gmail's", ()
     after(connectors.approval.errors, "gmail", "linear");
     after(connectors.toolStatus.errors, "gmail", "linear");
     after(connectors.approval.openIn, "gmail", "linear");
-    after(connectors.recent.actions, "gmail_send", "linear_create_issue");
-    after(connectors.recent.actions, "linear_create_issue", "linear_comment");
-    after(connectors.recent.unlabeledActions, "gmail_send", "linear_create_issue");
-    after(connectors.recent.unlabeledActions, "linear_create_issue", "linear_comment");
   }
 });
 

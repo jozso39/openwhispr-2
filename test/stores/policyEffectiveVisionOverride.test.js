@@ -62,7 +62,7 @@ test("a managed policy never invents a target for an unconfigured vision overrid
   assert.equal(raw.dictationAgentVisionModel, "", "precondition: nothing chosen");
 
   const effective = selectPolicyEffectiveSettings(
-    { ...raw, isSignedIn: true },
+    { ...raw, isSignedIn: true, dictationAgentMode: "openwhispr" },
     managedByokPolicy(["openai", "anthropic", "gemini"])
   );
 

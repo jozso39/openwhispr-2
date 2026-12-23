@@ -933,37 +933,6 @@ test("a roster lost during sending cannot leave a blocking ceiling after refusal
   assert.equal(globalThis.__sendCalls.length, 2);
 });
 
-test("Upgrade shows from every entry point", async (t) => {
-  const { container } = await mountWithWorkspace(
-    t,
-    { ...NO_SEATS_LEFT, role: "owner" },
-    { initialEmail: "a@x.com" },
-    { realView: true }
-  );
-  await React.act(async () => {});
-
-  assert.ok(findUpgrade(container), container.textContent);
-});
-
-test("the seat-limit Upgrade opens the invited-to workspace's plan", async (t) => {
-  const steps = [];
-  const { container } = await mountWithWorkspace(
-    t,
-    { ...NO_SEATS_LEFT, role: "owner" },
-    {
-      initialEmail: "a@x.com",
-      onOpenChange: (open) => steps.push(`open:${open}`),
-    },
-    { realView: true }
-  );
-  await React.act(async () => {});
-
-  await pressButton(findUpgrade(container));
-
-  assert.deepEqual(steps, ["open:false"]);
-  assert.deepEqual(globalThis.__settingsRequests, ["plansBilling:workspace:w1"]);
-});
-
 test("admins never see it", async (t) => {
   const { container } = await mountWithWorkspace(
     t,
@@ -976,84 +945,6 @@ test("admins never see it", async (t) => {
   assert.ok(!findUpgrade(container), "no Upgrade for admins");
   assert.match(container.textContent, /workspaces\.invite\.seatsNoneAskOwner/);
   assert.equal(globalThis.__settingsRequests, undefined);
-});
-
-test("Upgrade can't interrupt a send with seats already over", async (t) => {
-  let release;
-  globalThis.__sendGate = new Promise((resolve) => {
-    release = resolve;
-  });
-  t.after(() => release());
-  const opens = [];
-  const invited = [];
-  const { container } = await mountWithWorkspace(
-    t,
-    { ...NO_SEATS_LEFT, role: "owner", seats_used: 22 },
-    {
-      initialEmail: "a@x.com",
-      onOpenChange: (open) => opens.push(open),
-      onInvited: (emails) => invited.push(emails),
-    },
-    { realView: true }
-  );
-  await React.act(async () => {});
-  assert.ok(findUpgrade(container), "offered before the send");
-
-  const send = findNode(
-    container,
-    (node) => node.localName === "button" && /invite\.submit/.test(node.textContent)
-  );
-  let sending;
-  await React.act(async () => {
-    sending = propsOf(send).onClick();
-  });
-
-  assert.equal(globalThis.__sendCalls.length, 1);
-  assert.ok(!findUpgrade(container), "no Upgrade while sending");
-  assert.deepEqual(opens, []);
-
-  release();
-  await React.act(async () => {
-    await sending;
-  });
-  assert.deepEqual(invited, [["a@x.com"]]);
-});
-
-test("Upgrade pressed as a send starts leaves the run alone", async (t) => {
-  let release;
-  globalThis.__sendGate = new Promise((resolve) => {
-    release = resolve;
-  });
-  t.after(() => release());
-  const opens = [];
-  const invited = [];
-  const { latest } = await mountWithWorkspace(
-    t,
-    { ...NO_SEATS_LEFT, role: "owner" },
-    {
-      initialEmail: "a@x.com",
-      onOpenChange: (open) => opens.push(open),
-      onInvited: (emails) => invited.push(emails),
-    }
-  );
-  // A press the render hadn't caught up with: the handler is the view's, from before the send.
-  let sending;
-  await React.act(async () => {
-    sending = latest().onSend();
-  });
-  assert.equal(latest().state.phase, "sending");
-
-  await React.act(async () => latest().onUpgrade());
-
-  assert.deepEqual(opens, []);
-  assert.equal(globalThis.__settingsRequests, undefined);
-  assert.equal(globalThis.__sendCalls[0].signal.aborted, false);
-
-  release();
-  await React.act(async () => {
-    await sending;
-  });
-  assert.deepEqual(invited, [["a@x.com"]]);
 });
 
 test("opening reads the workspace list, since canceled invitations free seats", async (t) => {

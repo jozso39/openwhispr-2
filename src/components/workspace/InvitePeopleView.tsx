@@ -64,8 +64,6 @@ export interface InvitePeopleViewProps {
   canManageBilling: boolean;
   /** Who to ask for more seats, for admins who can't buy them. */
   billingManager: string | null;
-  /** Opens Plan & Billing from the seats warning, for those who can manage billing. */
-  onUpgrade: () => void;
   /** Accepting adds the invitee to a team or teamspace too, which a skipped address misses. */
   addsToContainer: boolean;
   cancelLabel: string;
@@ -134,7 +132,6 @@ export function InvitePeopleView({
   seatCostLine,
   canManageBilling,
   billingManager,
-  onUpgrade,
   addsToContainer,
   cancelLabel,
   profiles,
@@ -247,10 +244,6 @@ export function InvitePeopleView({
     warningBars.push({
       key: "seats",
       message: seatsWarningMessage(t, summary.overSeats, canManageBilling, billingManager),
-      action:
-        canManageBilling && !sending
-          ? { label: t("workspaces.invite.upgrade"), onClick: onUpgrade }
-          : undefined,
     });
   }
   // On a team or teamspace, "skipped" alone would read as if they were added anyway.

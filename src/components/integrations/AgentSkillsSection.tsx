@@ -7,7 +7,6 @@ import { Button } from "../ui/button";
 import { ConfirmDialog } from "../ui/dialog";
 import { SectionLabel, SettingsPanel, SettingsPanelRow } from "../ui/SettingsSection";
 import { useToast } from "../ui/useToast";
-import type { ApiAccessRestriction } from "../../stores/policyRules";
 import type {
   AgentSkillActionError,
   AgentSkillAgentId,
@@ -15,13 +14,11 @@ import type {
   AgentSkillId,
   AgentSkillsStatusResult,
 } from "../../types/electron";
-import { ApiAccessNotice } from "./ApiAccessNotice";
 
 interface AgentSkillsSectionProps {
   status: AgentSkillsStatusResult | null;
   loading: boolean;
   loadFailed: boolean;
-  apiRestriction: ApiAccessRestriction | null;
   onRefresh: () => Promise<void>;
 }
 
@@ -32,10 +29,7 @@ interface PendingOverwrite {
   displayPath: string;
 }
 
-const SKILL_OPTIONS: Array<{ id: AgentSkillId; labelKey: string }> = [
-  { id: "openwhispr-cli", labelKey: "integrations.cli.agentSkill.skills.cli" },
-  { id: "openwhispr-api", labelKey: "integrations.cli.agentSkill.skills.api" },
-];
+const SKILL_ID: AgentSkillId = "openwhispr-cli";
 
 const LOADING_SKELETON_ROWS = 4;
 
@@ -60,16 +54,14 @@ export function AgentSkillsSection({
   status,
   loading,
   loadFailed,
-  apiRestriction,
   onRefresh,
 }: AgentSkillsSectionProps): ReactElement {
   const { t } = useTranslation();
   const { toast } = useToast();
-  const [selectedSkill, setSelectedSkill] = useState<AgentSkillId>("openwhispr-cli");
   const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [pendingOverwrite, setPendingOverwrite] = useState<PendingOverwrite | null>(null);
 
-  const skillAvailable = status?.skills[selectedSkill]?.available ?? false;
+  const skillAvailable = status?.skills[SKILL_ID]?.available ?? false;
 
   const setBusy = (actionKey: string, busy: boolean): void => {
     setBusyKeys((prev) => {
@@ -187,47 +179,11 @@ export function AgentSkillsSection({
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <SectionLabel>{t("integrations.cli.agentSkill.label")}</SectionLabel>
-        <div
-          role="group"
-          aria-label={t("integrations.cli.agentSkill.skillToggleLabel")}
-          className="inline-flex items-center rounded-md border border-default bg-surface-secondary p-0.5 mb-2"
-        >
-          {SKILL_OPTIONS.map((option) => {
-            const active = selectedSkill === option.id;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setSelectedSkill(option.id)}
-                className={`px-2 py-0.5 text-[11px] font-medium rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-focus/40 transition-colors cursor-pointer ${
-                  active
-                    ? "bg-surface-primary text-primary shadow-xs"
-                    : "text-secondary hover:text-primary"
-                }`}
-              >
-                {t(option.labelKey)}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <SectionLabel>{t("integrations.cli.agentSkill.label")}</SectionLabel>
 
       <p className="text-xs text-secondary/80 leading-relaxed ps-1 mb-2">
-        {t(
-          selectedSkill === "openwhispr-cli"
-            ? "integrations.cli.agentSkill.cliDescription"
-            : "integrations.cli.agentSkill.apiDescription"
-        )}
+        {t("integrations.cli.agentSkill.cliDescription")}
       </p>
-
-      {selectedSkill === "openwhispr-api" && apiRestriction && (
-        <div className="mb-2">
-          <ApiAccessNotice restriction={apiRestriction} />
-        </div>
-      )}
 
       {status && !skillAvailable && (
         <p className="text-xs text-amber mb-2 ps-1">
@@ -238,8 +194,8 @@ export function AgentSkillsSection({
       {status ? (
         <SettingsPanel>
           {status.agents.map((agent) => {
-            const target = agent.statuses[selectedSkill];
-            const isBusy = busyKeys.has(`${agent.id}:${selectedSkill}`);
+            const target = agent.statuses[SKILL_ID];
+            const isBusy = busyKeys.has(`${agent.id}:${SKILL_ID}`);
             return (
               <SettingsPanelRow key={agent.id}>
                 <div
@@ -293,7 +249,7 @@ export function AgentSkillsSection({
                           agent: agent.name,
                         })}
                         disabled={isBusy || !skillAvailable}
-                        onClick={() => void handleInstall(agent, selectedSkill, false)}
+                        onClick={() => void handleInstall(agent, SKILL_ID, false)}
                       >
                         {t("integrations.cli.agentSkill.install")}
                       </Button>
@@ -307,7 +263,7 @@ export function AgentSkillsSection({
                             agent: agent.name,
                           })}
                           disabled={isBusy || !skillAvailable}
-                          onClick={() => void handleInstall(agent, selectedSkill, false)}
+                          onClick={() => void handleInstall(agent, SKILL_ID, false)}
                         >
                           {t("integrations.cli.agentSkill.update")}
                         </Button>
@@ -318,7 +274,7 @@ export function AgentSkillsSection({
                             agent: agent.name,
                           })}
                           disabled={isBusy}
-                          onClick={() => void handleRemove(agent, selectedSkill)}
+                          onClick={() => void handleRemove(agent, SKILL_ID)}
                         >
                           {t("integrations.cli.agentSkill.remove")}
                         </Button>
@@ -332,7 +288,7 @@ export function AgentSkillsSection({
                           agent: agent.name,
                         })}
                         disabled={isBusy}
-                        onClick={() => void handleRemove(agent, selectedSkill)}
+                        onClick={() => void handleRemove(agent, SKILL_ID)}
                       >
                         {t("integrations.cli.agentSkill.remove")}
                       </Button>

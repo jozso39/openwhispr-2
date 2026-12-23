@@ -2,8 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
 
-const MODES = ["self-hosted", "local", "enterprise", "providers", "openwhispr"];
-const CLOUD_MODES = new Set(["providers", "openwhispr"]);
+const MODES = ["self-hosted", "local", "enterprise", "providers"];
+const CLOUD_MODES = new Set(["providers"]);
 
 test("cloud model reconciliation respects each scope's active mode", async (t) => {
   const { storage, window } = installBrowserGlobals(t);

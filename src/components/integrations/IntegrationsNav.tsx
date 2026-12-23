@@ -1,45 +1,36 @@
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { BookOpen } from "../icons";
-import { Badge } from "../ui/badge";
 import { cn } from "../lib/utils";
 import {
   INTEGRATIONS_SECTION_GROUPS,
   INTEGRATIONS_SECTION_ICONS,
   type IntegrationsSection,
-  type SectionMeta,
 } from "./integrationsSections";
 
 export const INTEGRATIONS_DOCS_URL = "https://docs.openwhispr.com";
 
 interface IntegrationsNavProps {
   active: IntegrationsSection;
-  meta: Record<IntegrationsSection, SectionMeta | null>;
+  /** What is connected in a section, shown beside its name when there is anything. */
+  connectedCounts: Partial<Record<IntegrationsSection, number>>;
   onSelect: (section: IntegrationsSection) => void;
   className?: string;
 }
 
-function SectionMetaTag({ meta }: { meta: SectionMeta | null }): ReactElement | null {
-  const { t } = useTranslation();
-  if (!meta) return null;
-  if (meta.kind === "count") {
-    return (
-      <span className="ms-auto flex items-center gap-1.5 text-[11px] tabular-nums text-secondary">
-        <span className="h-1.5 w-1.5 rounded-full bg-green-solid" aria-hidden="true" />
-        {meta.value}
-      </span>
-    );
-  }
+function ConnectedCount({ count }: { count: number | undefined }): ReactElement | null {
+  if (!count) return null;
   return (
-    <Badge variant="outline" className="ms-auto text-[10px] px-1.5 py-0 font-normal">
-      {meta.badge === "pro" ? t("integrations.plan.pro") : t("integrations.cli.local.freeBadge")}
-    </Badge>
+    <span className="ms-auto flex items-center gap-1.5 text-[11px] tabular-nums text-secondary">
+      <span className="h-1.5 w-1.5 rounded-full bg-green-solid" aria-hidden="true" />
+      {count}
+    </span>
   );
 }
 
 export function IntegrationsNav({
   active,
-  meta,
+  connectedCounts,
   onSelect,
   className,
 }: IntegrationsNavProps): ReactElement {
@@ -93,7 +84,7 @@ export function IntegrationsNav({
                   >
                     {t(`integrations.nav.sections.${section}`)}
                   </span>
-                  <SectionMetaTag meta={meta[section]} />
+                  <ConnectedCount count={connectedCounts[section]} />
                 </button>
               );
             })}
@@ -110,6 +101,9 @@ export function IntegrationsNav({
         <BookOpen size={14} className="shrink-0" />
         {t("integrations.nav.docs")}
       </button>
+      <p className="-mt-3 px-2.5 text-[11px] text-secondary/70">
+        {t("help.helpCenter.description")}
+      </p>
     </nav>
   );
 }

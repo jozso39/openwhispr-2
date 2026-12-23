@@ -4,7 +4,7 @@ import { EnterpriseAudioSettings } from "./EnterpriseAudioSettings";
 import { useRegistryVersion } from "../../hooks/useRegistryVersion";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslation } from "react-i18next";
-import { Cloud, Key, Cpu, Network } from "../icons";
+import { Key, Cpu, Network } from "../icons";
 import {
   selectMeetingLocalModel,
   selectSavedMeetingLocalModel,
@@ -12,7 +12,6 @@ import {
 } from "../../stores/settingsStore";
 import { usePolicyModeOptions, usePolicySnapshot } from "../../hooks/usePolicy";
 import { isModeAllowedByPolicy } from "../../stores/policyRules";
-import { requestSignIn } from "../../utils/requestSignIn";
 import { Button } from "../ui/button";
 import { InferenceModeSelector, SettingsRow } from "../ui/SettingsSection";
 import type { InferenceModeOption } from "../ui/SettingsSection";
@@ -149,7 +148,6 @@ export function MeetingTranscriptionPanel() {
   const enterpriseAvailable = enterprise.kind === "managed";
 
   const {
-    isSignedIn,
     meetingTranscriptionMode,
     setMeetingTranscriptionMode,
     setMeetingUseLocalWhisper,
@@ -172,7 +170,6 @@ export function MeetingTranscriptionPanel() {
     enterpriseTranscriptionSetupMode,
   } = useSettingsStore(
     useShallow((s) => ({
-      isSignedIn: s.isSignedIn,
       meetingTranscriptionMode: s.meetingTranscriptionMode,
       setMeetingTranscriptionMode: s.setMeetingTranscriptionMode,
       setMeetingUseLocalWhisper: s.setMeetingUseLocalWhisper,
@@ -209,14 +206,6 @@ export function MeetingTranscriptionPanel() {
     isModeAllowed,
   } = usePolicyModeOptions<InferenceModeOption>(
     [
-      {
-        id: "openwhispr",
-        label: t("settingsPage.transcription.modes.openwhispr"),
-        description: t("settingsPage.transcription.modes.openwhisprDesc"),
-        icon: <Cloud className="w-4 h-4" />,
-        disabled: !isSignedIn,
-        signInRequired: !isSignedIn,
-      },
       {
         id: "providers",
         label: t("settingsPage.transcription.modes.providers"),
@@ -255,10 +244,6 @@ export function MeetingTranscriptionPanel() {
   );
   const handleTranscriptionModeSelect = (mode: InferenceMode) => {
     if (!isModeAllowed(mode)) return;
-    if (mode === "openwhispr" && !isSignedIn) {
-      requestSignIn();
-      return;
-    }
     // Only the explicit enterprise controls change the setup mode dictation and uploads
     // share. Managed setup outranks the personal mode, which stays as the user left it
     // so "Use personal setup" returns to it.
@@ -269,7 +254,7 @@ export function MeetingTranscriptionPanel() {
     if (mode === effectiveTranscriptionMode) return;
     setMeetingTranscriptionMode(mode);
     setMeetingUseLocalWhisper(mode === "local");
-    setMeetingCloudTranscriptionMode(mode === "openwhispr" ? "openwhispr" : "byok");
+    setMeetingCloudTranscriptionMode("byok");
   };
 
   const renderTranscriptionPicker = (mode: "cloud" | "local") => (
@@ -347,14 +332,6 @@ export function MeetingTranscriptionPanel() {
         />
       )}
 
-      {managed.kind === "manual" && effectiveTranscriptionMode === "openwhispr" && !isSignedIn && (
-        <p className="text-sm text-secondary">
-          {t("settingsPage.transcription.meetingCloudSignedOut")}{" "}
-          <Button variant="link" className="h-auto p-0" onClick={requestSignIn}>
-            {t("common.signIn")}
-          </Button>
-        </p>
-      )}
       {managed.kind === "manual" &&
         effectiveTranscriptionMode === "providers" &&
         renderTranscriptionPicker("cloud")}

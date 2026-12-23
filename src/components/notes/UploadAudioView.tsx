@@ -21,7 +21,6 @@ import { CARD_SURFACE_CLASS } from "../ui/surfaces";
 import { GRADIENT_CIRCLE } from "../ui/gradientCircle";
 import { Toggle } from "../ui/toggle";
 import EmptyStateCard from "../ui/EmptyStateCard";
-import CreatorLinkField from "../CreatorLinkField";
 import { DropZone } from "../ui/DropZone";
 import { cn } from "../lib/utils";
 import {
@@ -47,9 +46,6 @@ import {
   MEETINGS_FOLDER_NAME,
   folderMutationErrorDescription,
 } from "./shared";
-import { useAuth } from "../../hooks/useAuth";
-import { useUsage } from "../../hooks/useUsage";
-import { requestSignIn } from "../../utils/requestSignIn";
 import { describeProviderError } from "../../utils/describeProviderError";
 import {
   getBatchTranscriptionModel,
@@ -109,9 +105,6 @@ import { UploadCompleteWarnings, UploadModelSettingsButton } from "./UploadAudio
 import { isSupportedUploadFile, uploadFileUrlPattern } from "../../utils/uploadAudioFormats";
 
 type UploadState = "idle" | "selected" | "downloading" | "transcribing" | "complete" | "error";
-
-const CLOUD_FREE_MAX_FILE_SIZE = 25 * 1024 * 1024; // 25 MB — free plan cloud limit
-const CLOUD_PRO_MAX_FILE_SIZE = 500 * 1024 * 1024; // 500 MB — pro plan cloud limit
 
 const MAX_BATCH_URLS = 50;
 
@@ -296,12 +289,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
 
   const [providerReady, setProviderReady] = useState<boolean | null>(null);
 
-  const { isSignedIn } = useAuth();
-  const usage = useUsage();
-  // The server enforces the free-tier size limit regardless, so an unresolved
-  // entitlement should not block a payer's upload.
-  const isProUser = usage?.hasPaidAccessOptimistic ?? false;
-
   const apiKeys = useSettingsStore(
     useShallow((settings) => ({
       openaiApiKey: settings.openaiApiKey,
@@ -347,7 +334,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
     cloudTranscriptionProvider,
     cloudTranscriptionModel,
     cloudTranscriptionBaseUrl,
-    cloudTranscriptionMode,
     transcriptionMode,
     remoteTranscriptionUrl,
     remoteTranscriptionModel,
@@ -362,12 +348,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   const uploadFeatureAllowed = isAudioFeatureAllowed(policyState, "upload");
   const uploadRestrictionId = useId();
   const uploadRestrictionDescription = uploadFeatureAllowed ? undefined : uploadRestrictionId;
-
-  const setUploadTranscriptionMode = useSettingsStore((s) => s.setUploadTranscriptionMode);
-  const setUploadCloudTranscriptionMode = useSettingsStore(
-    (s) => s.setUploadCloudTranscriptionMode
-  );
-  const setUploadUseLocalWhisper = useSettingsStore((s) => s.setUploadUseLocalWhisper);
 
   const cortiClientId = useSettingsStore((s) => s.cortiClientId);
   const cortiClientSecret = useSettingsStore((s) => s.cortiClientSecret);
@@ -396,12 +376,9 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   const managed = useManagedScopeResolution("transcription", enterpriseTranscriptionSetupMode);
   const managedActive = managed.kind === "managed";
 
-  const isOpenWhisprCloud =
-    !managedActive && isSignedIn && cloudTranscriptionMode === "openwhispr" && !useLocalWhisper;
-
   // Mode detection
   const isSelfHosted = transcriptionMode === "self-hosted" && !useLocalWhisper;
-  const isByok = !useLocalWhisper && !isOpenWhisprCloud;
+  const isByok = !useLocalWhisper;
   // OpenRouter uploads (its tab, or a Custom endpoint on its host) go out in
   // 4-minute pieces and Sarvam's in 30-second ones, so no whole-file cap applies
   // and progress is per piece.
@@ -427,17 +404,11 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
 
   // Mode-aware file size validation
   // Local: no limits at all
-  // BYOK: 25 MB hard max regardless of plan (14 MB for Gemini's inline cap;
-  // Zoom Scribe re-encodes over-cap files in the main process instead)
-  // Cloud free: 25 MB max (upgrade to Pro for more)
-  // Cloud pro: 500 MB max
+  // BYOK: 25 MB (14 MB for Gemini's inline cap; Zoom Scribe re-encodes over-cap
+  // files in the main process instead)
   const byokMaxFileSize = byokFileSizeLimit(cloudTranscriptionProvider);
   const byokMaxFileSizeMb = Math.floor(byokMaxFileSize / (1024 * 1024));
-  let fileTooLarge = false;
-  let requiresUpgrade = false;
-  let requiresAccount = false;
   let byokTooLarge = false;
-  let isLargeFile = false;
 
   if (file) {
     if (managedActive || useLocalWhisper) {
@@ -445,16 +416,8 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
     } else if (isSelfHosted || cloudTranscriptionProvider === "custom" || uploadInPieces) {
       // Self-hosted / custom endpoints set their own limits; OpenRouter and Sarvam
       // uploads go out in pieces far under their per-request caps
-    } else if (isByok) {
-      byokTooLarge = file.sizeBytes > byokMaxFileSize;
-      if (byokTooLarge && !isSignedIn) {
-        requiresAccount = true;
-      }
     } else {
-      // Cloud (OpenWhispr) — user is always signed in here
-      fileTooLarge = file.sizeBytes > CLOUD_PRO_MAX_FILE_SIZE;
-      requiresUpgrade = !isProUser && file.sizeBytes > CLOUD_FREE_MAX_FILE_SIZE;
-      isLargeFile = file.sizeBytes > CLOUD_FREE_MAX_FILE_SIZE;
+      byokTooLarge = file.sizeBytes > byokMaxFileSize;
     }
   }
 
@@ -525,10 +488,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
         setProviderReady(true);
         return;
       }
-      if (isOpenWhisprCloud) {
-        setProviderReady(true);
-        return;
-      }
       if (!useLocalWhisper) {
         if (isSelfHosted) {
           if (!cancelled) setProviderReady(!!remoteTranscriptionUrl?.trim());
@@ -595,7 +554,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
     };
   }, [
     managedActive,
-    isOpenWhisprCloud,
     isSelfHosted,
     remoteTranscriptionUrl,
     useLocalWhisper,
@@ -626,7 +584,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   const getActiveModelLabel = (): string => {
     if (managed.kind === "managed")
       return `${enterpriseProviderName(managed.provider)} · ${managed.model}`;
-    if (isOpenWhisprCloud) return t("notes.upload.openwhisprCloud");
     if (useLocalWhisper) {
       if (uploadChoiceRefusal) return t("models.policy.chooseModel");
       if (localTranscriptionProvider === "nvidia")
@@ -663,7 +620,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
     whisperModel,
     parakeetModel,
     cohereModel,
-    isOpenWhisprCloud,
     getApiKey: () => getTranscriptionApiKey(cloudTranscriptionProvider, apiKeys),
     cloudTranscriptionProvider: cloudTranscriptionProvider as string,
     cloudTranscriptionBaseUrl: cloudTranscriptionBaseUrl || "",
@@ -691,10 +647,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
     ) {
       return null;
     }
-    if (isByok) return sizeBytes > byokMaxFileSize ? "byokTooLarge" : null;
-    if (sizeBytes > CLOUD_PRO_MAX_FILE_SIZE) return "fileTooLarge";
-    if (!isProUser && sizeBytes > CLOUD_FREE_MAX_FILE_SIZE) return "paidPlanRequired";
-    return null;
+    return sizeBytes > byokMaxFileSize ? "byokTooLarge" : null;
   };
 
   const generateTitle = async (text: string, requestId?: string): Promise<string> => {
@@ -860,12 +813,11 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
     // Managed, local, OpenRouter and Sarvam uploads go out in pieces, and a single piece
     // reports nothing until it is done, so the simulated bar covers it.
     const uploadsPieces = managedActive || uploadInPieces;
-    const useChunkProgress = uploadsPieces || (isOpenWhisprCloud && isLargeFile);
 
-    if (useChunkProgress) {
+    if (uploadsPieces) {
       progressCleanupRef.current =
         window.electronAPI.onUploadTranscriptionProgress?.((data) => {
-          if (data.chunksTotal === 0 || (uploadsPieces && data.chunksTotal === 1)) return;
+          if (data.chunksTotal === 0 || data.chunksTotal === 1) return;
           if (progressRef.current) clearInterval(progressRef.current);
           setChunkProgress({
             chunksTotal: data.chunksTotal,
@@ -874,7 +826,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
           setProgress((prev) => Math.max(prev, (data.chunksCompleted / data.chunksTotal) * 90));
         }) ?? null;
     }
-    if (!useChunkProgress || uploadsPieces) {
+    if (!uploadsPieces || uploadsPieces) {
       progressRef.current = setInterval(() => {
         setProgress((prev) => {
           if (prev >= 90) {
@@ -1159,18 +1111,11 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
     }
   };
 
-  const switchToCloud = () => {
-    setUploadTranscriptionMode("openwhispr");
-    setUploadCloudTranscriptionMode("openwhispr");
-    setUploadUseLocalWhisper(false);
-  };
-
   const getTranscribingLabel = (): string => {
     if (managed.kind === "managed")
       return t("notes.upload.transcribingProvider", {
         provider: enterpriseProviderName(managed.provider),
       });
-    if (isOpenWhisprCloud) return t("notes.upload.transcribingCloud");
     if (useLocalWhisper) return t("notes.upload.transcribingLocal");
     if (isSelfHosted) {
       return t("notes.upload.transcribingProvider", {
@@ -1374,17 +1319,8 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
             reset={reset}
             handleTranscribe={handleTranscribe}
             transcribeDisabled={batch.isProcessing || !uploadAllowedByPolicy}
-            requiresUpgrade={!!requiresUpgrade}
-            fileTooLarge={fileTooLarge}
-            isLargeFile={isLargeFile}
-            isOpenWhisprCloud={isOpenWhisprCloud}
             byokTooLarge={byokTooLarge}
             byokMaxFileSizeMb={byokMaxFileSizeMb}
-            requiresAccount={requiresAccount}
-            isProUser={!!isProUser}
-            onUpgrade={() => usage?.openCheckout()}
-            onCreateAccount={requestSignIn}
-            onSwitchToCloud={switchToCloud}
             onOpenSettings={onOpenSettings}
           />
         )}
@@ -1500,7 +1436,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
                     </p>
                   )}
 
-                  {diarizationEnabled && (isOpenWhisprCloud || managedActive) && (
+                  {diarizationEnabled && managedActive && (
                     <p className="mt-1.5 text-xs leading-relaxed text-secondary">
                       {t("notes.upload.diarizationRunsLocally")}
                     </p>
@@ -1716,17 +1652,8 @@ interface SelectedViewProps {
   reset: () => void;
   handleTranscribe: () => void;
   transcribeDisabled: boolean;
-  requiresUpgrade: boolean;
-  fileTooLarge: boolean;
-  isLargeFile: boolean;
-  isOpenWhisprCloud: boolean;
   byokTooLarge: boolean;
   byokMaxFileSizeMb: number;
-  requiresAccount: boolean;
-  isProUser: boolean;
-  onUpgrade: () => void;
-  onCreateAccount: () => void;
-  onSwitchToCloud: () => void;
   onOpenSettings?: (section: string) => void;
 }
 
@@ -1737,21 +1664,10 @@ function SelectedView({
   reset,
   handleTranscribe,
   transcribeDisabled,
-  requiresUpgrade,
-  fileTooLarge,
-  isLargeFile,
-  isOpenWhisprCloud,
   byokTooLarge,
   byokMaxFileSizeMb,
-  requiresAccount,
-  isProUser,
-  onUpgrade,
-  onCreateAccount,
-  onSwitchToCloud,
   onOpenSettings,
 }: SelectedViewProps) {
-  const canTranscribe = !fileTooLarge && !requiresUpgrade && !byokTooLarge;
-
   return (
     <div className="flex flex-col gap-3" style={{ animation: "float-up 0.3s ease-out" }}>
       <div className={cn(CARD_SURFACE_CLASS, "flex items-center gap-4 p-4")}>
@@ -1786,14 +1702,7 @@ function SelectedView({
         </button>
       </div>
 
-      {/* Cloud absolute limit (500 MB) */}
-      {fileTooLarge && (
-        <div className="rounded-xl border border-red-solid/20 bg-red-solid/5 px-4 py-3 dark:bg-red-solid/10">
-          <p className="text-[13px] leading-relaxed text-red">{t("notes.upload.fileTooLarge")}</p>
-        </div>
-      )}
-
-      {/* BYOK file too large — shared explanation */}
+      {/* The provider refuses a file this big; the local models take any size. */}
       {byokTooLarge && (
         <div className="rounded-xl border border-brand-solid/15 bg-brand-solid/5 px-4 py-3 dark:bg-brand-solid/10">
           <p className="text-[13px] leading-relaxed text-primary/80">
@@ -1802,67 +1711,11 @@ function SelectedView({
           <p className="mt-1.5 text-[13px] leading-relaxed text-secondary">
             {t("notes.upload.byokTooLargeDetail", { size: byokMaxFileSizeMb })}
           </p>
-          <p className="mt-1.5 text-[13px] font-medium leading-relaxed text-primary">
-            {requiresAccount
-              ? t("notes.upload.byokTooLargeNeedsAccount")
-              : isProUser
-                ? t("notes.upload.switchToCloudForLargeFiles")
-                : t("notes.upload.byokTooLargeNeedsUpgrade")}
-          </p>
-        </div>
-      )}
-
-      {/* Cloud free user, file > 25 MB → needs paid plan */}
-      {requiresUpgrade && !fileTooLarge && (
-        <div className="rounded-xl border border-brand-solid/15 bg-brand-solid/5 px-4 py-3 dark:bg-brand-solid/10">
-          <p className="text-[13px] leading-relaxed text-primary/80">
-            {t("notes.upload.paidPlanRequired")}
-          </p>
-        </div>
-      )}
-
-      {/* Cloud large file info (Pro user, will be chunked) */}
-      {isLargeFile && !requiresUpgrade && !fileTooLarge && isOpenWhisprCloud && (
-        <p className="text-center text-[13px] text-secondary">{t("notes.upload.largeFileNote")}</p>
-      )}
-
-      {(requiresUpgrade || (byokTooLarge && !requiresAccount && !isProUser)) && (
-        <div className="w-full max-w-sm">
-          <CreatorLinkField />
         </div>
       )}
 
       <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-        {/* BYOK too large — not signed in: Create Account */}
-        {byokTooLarge && requiresAccount && (
-          <Button onClick={onCreateAccount} className={PRIMARY_ACTION_CLASS}>
-            {t("notes.upload.createAccount")}
-          </Button>
-        )}
-
-        {/* BYOK too large — signed in, Pro: Switch to Cloud */}
-        {byokTooLarge && !requiresAccount && isProUser && (
-          <Button onClick={onSwitchToCloud} className={PRIMARY_ACTION_CLASS}>
-            {t("notes.upload.switchToCloud")}
-          </Button>
-        )}
-
-        {/* BYOK too large — signed in, Free: Upgrade */}
-        {byokTooLarge && !requiresAccount && !isProUser && (
-          <Button onClick={onUpgrade} className={PRIMARY_ACTION_CLASS}>
-            {t("notes.upload.upgrade")}
-          </Button>
-        )}
-
-        {/* Cloud requires upgrade */}
-        {!byokTooLarge && requiresUpgrade && (
-          <Button onClick={onUpgrade} className={PRIMARY_ACTION_CLASS}>
-            {t("notes.upload.upgrade")}
-          </Button>
-        )}
-
-        {/* Normal: can transcribe */}
-        {canTranscribe && (
+        {!byokTooLarge && (
           <Button
             onClick={handleTranscribe}
             disabled={transcribeDisabled}

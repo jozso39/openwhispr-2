@@ -45,9 +45,7 @@ import {
   wroteNoteOrFolder,
 } from "./noteCardRecord";
 import { useNoteApprovalStore } from "../../stores/noteApprovalStore";
-import { getUsageState } from "../../lib/usageStore";
 import { readIsSubscribed } from "../../lib/subscriptionFlag";
-import { hasConnectorPlan } from "../../utils/connectorEligibility";
 import { gmailSendStatus, resolveEmailDraftTarget } from "../../utils/emailDraftTarget";
 import {
   ensureConnectorStatus,
@@ -314,11 +312,10 @@ export interface ChatTurnOptions {
   allowNoteApprovals?: boolean;
   /**
    * Name capabilities that exist but aren't usable here, and how to turn them
-   * on. Off only where the request already says what to do without them (the
-   * onboarding demo answers with suggested times instead).
+   * on. Off only where the request already says what to do without them.
    */
   nameUnavailableCapabilities?: boolean;
-  /** Disable product-help tools on guided surfaces such as the onboarding demo. */
+  /** Disable product-help tools on guided surfaces. */
   productHelpEnabled?: boolean;
   /** The user's skills reach the model. Off unless a surface opts in. */
   skillsEnabled?: boolean;
@@ -790,7 +787,7 @@ export function createChatTurnEngine(
       // Policy rules already gate hosted web search (including Anthropic-only
       // workspaces via keepsTextOffHostedProcessing) and connectors.
       const webSearchEnabled = isWebSearchAllowed(policy);
-      const connectorPlan = hasConnectorPlan(getUsageState(), readIsSubscribed());
+      const connectorPlan = readIsSubscribed();
       const connectorsAvailable =
         allowConnectors && settings.isSignedIn && connectorPlan && isConnectorsAllowed(policy);
       let registry: ToolRegistry | null = null;
@@ -906,8 +903,6 @@ export function createChatTurnEngine(
             }
           : undefined,
         locations: {
-          account: `${t("sidebar.settings")} → ${t("settingsModal.sections.account.label")}`,
-          plans: `${t("sidebar.settings")} → ${t("settingsModal.sections.plansBilling.label")}`,
           calendars: `${t("sidebar.integrations")} → ${t("integrations.nav.sections.calendars")}`,
           connectors: `${t("sidebar.integrations")} → ${t("integrations.nav.sections.connectors")}`,
           models: `${t("sidebar.settings")} → ${t("settingsModal.sections.llms.label")}`,

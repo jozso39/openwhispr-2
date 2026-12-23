@@ -2,9 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
 
-// Help for a fully local profile never leaves the renderer, and a fresh OpenWispr 2
-// profile is fully local, so these tests start from Cloud dictation.
-const CLOUD_DICTATION_STORAGE = { transcriptionMode: "openwhispr" };
+// Help for a fully local profile never leaves the renderer, and a fresh JožinWispr
+// profile is fully local, so these tests start from a provider for dictation.
+const PROVIDER_DICTATION = { transcriptionMode: "providers" };
 
 test("help tools remain read-only and return bounded evidence", async (t) => {
   const calls = [];
@@ -21,7 +21,6 @@ test("help tools remain read-only and return bounded evidence", async (t) => {
     ],
   };
   installBrowserGlobals(t, {
-    initialStorage: CLOUD_DICTATION_STORAGE,
     window: {
       electronAPI: {
         productHelp: async (id, input) => {
@@ -42,7 +41,7 @@ test("help tools remain read-only and return bounded evidence", async (t) => {
   const { createToolRegistry } = await vite.ssrLoadModule("/services/tools/index.ts");
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
-  useSettingsStore.setState({ isSignedIn: true });
+  useSettingsStore.setState({ ...PROVIDER_DICTATION, isSignedIn: true });
   usePolicyStore.setState({ status: "unmanaged" });
   const registry = createToolRegistry({
     isSignedIn: true,
@@ -112,7 +111,6 @@ test("help tools remain read-only and return bounded evidence", async (t) => {
 test("signed-out, fully-local and disabled-agent help never leaves the renderer; unresolved policy reaches main's cache", async (t) => {
   let calls = 0;
   installBrowserGlobals(t, {
-    initialStorage: CLOUD_DICTATION_STORAGE,
     window: {
       electronAPI: {
         productHelp: async () => {
@@ -131,7 +129,7 @@ test("signed-out, fully-local and disabled-agent help never leaves the renderer;
   useSettingsStore.setState({ isSignedIn: false });
   assert.equal((await lookupHelp("hotkeys", signal)).reason, "privacy");
   assert.equal(calls, 0);
-  useSettingsStore.setState({ isSignedIn: true });
+  useSettingsStore.setState({ ...PROVIDER_DICTATION, isSignedIn: true });
   usePolicyStore.setState({
     status: "managed",
     policy: {
@@ -176,7 +174,6 @@ test("signed-out, fully-local and disabled-agent help never leaves the renderer;
 
 test("tool registration excludes demos and model output bounds articles; durable evidence excludes content/settings", async (t) => {
   installBrowserGlobals(t, {
-    initialStorage: CLOUD_DICTATION_STORAGE,
     window: {
       electronAPI: {
         productHelp: async () => ({
@@ -205,7 +202,7 @@ test("tool registration excludes demos and model output bounds articles; durable
   const vite = await createRendererServer(t, { cachePrefix: "openwhispr-help-persistence-test-" });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
-  useSettingsStore.setState({ isSignedIn: true });
+  useSettingsStore.setState({ ...PROVIDER_DICTATION, isSignedIn: true });
   usePolicyStore.setState({ status: "unmanaged" });
   const { createToolRegistry } = await vite.ssrLoadModule("/services/tools/index.ts");
   const { productHelpMetadata } = await vite.ssrLoadModule("/services/help/productHelp.ts");

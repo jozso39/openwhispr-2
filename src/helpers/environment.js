@@ -7,6 +7,7 @@ const { normalizeUiLanguage } = require("./i18nMain");
 const secretCrypto = require("./secretCrypto");
 const { BYOK_API_KEYS, SECRET_STORE_KEYS_BY_ENV } = require("../config/secretKeys");
 const { broadcastToWindows } = require("./windowBroadcast");
+const { REGISTRY_UPDATES_OFF } = require("./registryLoader");
 
 const SECRET_KEYS = Object.keys(SECRET_STORE_KEYS_BY_ENV);
 
@@ -604,11 +605,11 @@ class EnvironmentManager {
     return envWriteQueue;
   }
 
-  // Off (the default) keeps the app on its bundled model catalog: no cached update, no
-  // network check. On is saved explicitly, since an unset mode means off.
+  // Off keeps the app on its bundled model catalog: no cached update, no network check.
+  // On is the default, so it is saved by dropping the key.
   saveModelRegistryUpdates(enabled) {
-    // The same values registryLoader.js reads: "live" is on, anything else off.
-    process.env.OPENWHISPR_MODEL_REGISTRY_MODE = enabled ? "live" : "bundled";
+    if (enabled) delete process.env.OPENWHISPR_MODEL_REGISTRY_MODE;
+    else process.env.OPENWHISPR_MODEL_REGISTRY_MODE = REGISTRY_UPDATES_OFF;
     return this._writeEnvFileAtomic(path.join(app.getPath("userData"), ".env"));
   }
 

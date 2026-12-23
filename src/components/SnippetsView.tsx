@@ -6,7 +6,6 @@ import {
   ClipboardCheck,
   Clock,
   Eye,
-  Gift,
   Globe,
   Link,
   Mail,
@@ -36,7 +35,6 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Textarea } from "./ui/textarea";
 import { useSettingsStore } from "../stores/settingsStore";
-import { useAuth } from "../hooks/useAuth";
 import { useListsOwnerRevision } from "../hooks/useListsOwnerRevision";
 import {
   SNIPPET_PICKER_VARIABLES,
@@ -65,11 +63,10 @@ const VARIABLE_ICONS: Record<SnippetVariableName, IconComponent> = {
   locale: Globe,
 };
 
-const CATEGORY_ORDER: readonly SnippetVariableCategory[] = ["context", "datetime", "profile"];
+const CATEGORY_ORDER: readonly SnippetVariableCategory[] = ["context", "datetime"];
 
 function useSnippetPreviewContext(active: boolean): SnippetVariableContext {
   const { i18n } = useTranslation();
-  const { user } = useAuth();
   const [clipboard, setClipboard] = useState<string | undefined>(undefined);
 
   useEffect(() => {
@@ -89,10 +86,8 @@ function useSnippetPreviewContext(active: boolean): SnippetVariableContext {
     () => ({
       locale: snippetLocale(i18n.language),
       clipboard,
-      userName: typeof user?.name === "string" && user.name.trim() ? user.name : undefined,
-      userEmail: typeof user?.email === "string" && user.email.trim() ? user.email : undefined,
     }),
-    [i18n.language, clipboard, user?.name, user?.email]
+    [i18n.language, clipboard]
   );
 }
 
@@ -101,17 +96,12 @@ function formatPreviewSample(
   context: SnippetVariableContext,
   t: (key: string) => string
 ): { text: string; muted: boolean } {
-  const token = `{{${name}}}`;
-  const resolved = resolveSnippetVariables(token, context);
   if (name === "clipboard") {
     const trimmed = (context.clipboard ?? "").replace(/\s+/g, " ").trim();
     if (!trimmed) return { text: t("dictionary.snippets.variables.emptyClipboard"), muted: true };
     return { text: trimmed.length > 30 ? `${trimmed.slice(0, 29)}…` : trimmed, muted: false };
   }
-  if (resolved === token) {
-    return { text: t("dictionary.snippets.variables.signInToFill"), muted: true };
-  }
-  return { text: resolved, muted: false };
+  return { text: resolveSnippetVariables(`{{${name}}}`, context), muted: false };
 }
 
 function typedSlashTrigger(value: string, selectionStart: number | null): boolean {
@@ -509,12 +499,10 @@ function SnippetsEditor({
   const { t } = useTranslation();
   const snippets = useSettingsStore((settings) => settings.snippets);
   const setSnippets = useSettingsStore((settings) => settings.setSnippets);
-  const { isSignedIn } = useAuth();
   const [editorState, setEditorState] = useState<{ open: boolean; snippet: Snippet | null }>({
     open: false,
     snippet: null,
   });
-  const [referralLink, setReferralLink] = useState<string | null>(null);
   const lastCreateRequest = useRef(createRequest);
 
   useEffect(() => {
@@ -524,31 +512,13 @@ function SnippetsEditor({
     lastCreateRequest.current = createRequest;
   }, [createRequest]);
 
-  useEffect(() => {
-    if (!isSignedIn) {
-      setReferralLink(null);
-      return;
-    }
-    let cancelled = false;
-    void Promise.resolve(window.electronAPI?.getReferralStats?.())
-      .then((stats) => {
-        if (!cancelled && typeof stats?.referralLink === "string" && stats.referralLink.trim()) {
-          setReferralLink(stats.referralLink.trim());
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [isSignedIn]);
-
   const presets = useMemo<SnippetPreset[]>(() => {
     const items: SnippetPreset[] = [
       {
         id: "signoff",
         label: t("dictionary.snippets.presets.signoffLabel"),
         trigger: t("dictionary.snippets.presets.signoffTrigger"),
-        replacement: `${t("dictionary.snippets.presets.signoffGreeting")}\n{{first_name}}`,
+        replacement: t("dictionary.snippets.presets.signoffGreeting"),
         icon: Mail,
       },
       {
@@ -559,17 +529,8 @@ function SnippetsEditor({
         icon: Link,
       },
     ];
-    if (referralLink) {
-      items.splice(1, 0, {
-        id: "referral",
-        label: t("dictionary.snippets.presets.referralLabel"),
-        trigger: t("dictionary.snippets.presets.referralTrigger"),
-        replacement: t("dictionary.snippets.presets.referralReplacement", { link: referralLink }),
-        icon: Gift,
-      });
-    }
     return items;
-  }, [referralLink, t]);
+  }, [t]);
 
   const triggerExists = (value: string, except?: string) => {
     const lower = value.toLowerCase();

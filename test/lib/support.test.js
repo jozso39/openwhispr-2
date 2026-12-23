@@ -3,30 +3,6 @@ const test = require("node:test");
 
 const load = () => import("../../src/lib/support.ts");
 
-test("engines name public providers and models but never private endpoints", async () => {
-  const { describeEngine } = await load();
-
-  assert.equal(
-    describeEngine({ mode: "local", provider: "nvidia", model: "parakeet-tdt-0.6b-v3" }),
-    "local · nvidia · parakeet-tdt-0.6b-v3"
-  );
-  assert.equal(
-    describeEngine({ mode: "providers", provider: "openai", model: "gpt-4o-mini-transcribe" }),
-    "providers · openai · gpt-4o-mini-transcribe"
-  );
-  assert.equal(
-    describeEngine({ mode: "openwhispr", provider: "openwhispr", model: "" }),
-    "openwhispr"
-  );
-  for (const mode of ["self-hosted", "enterprise"]) {
-    assert.equal(describeEngine({ mode, provider: "acme-internal", model: "secret-model" }), mode);
-  }
-  assert.equal(
-    describeEngine({ mode: "providers", provider: "custom", model: "team-llm.corp" }),
-    "providers"
-  );
-});
-
 test("the OS reads the way a person would write it", async () => {
   const { describeOs } = await load();
 
@@ -44,27 +20,31 @@ test("the OS reads the way a person would write it", async () => {
   );
 });
 
-test("the GitHub issue form opens with version and OS filled in", async () => {
-  const { githubIssueUrl } = await load();
+test("the fork's bug report form opens with version and OS filled in", async () => {
+  const { bugReportUrl } = await load();
 
-  const url = new URL(githubIssueUrl({ appVersion: "1.12.3", os: "macOS 26.1 (arm64)" }));
-  assert.equal(url.origin + url.pathname, "https://github.com/OpenWhispr/openwhispr/issues/new");
+  const url = new URL(bugReportUrl({ appVersion: "1.12.3", os: "macOS 26.1 (arm64)" }));
+  assert.equal(url.origin + url.pathname, "https://github.com/jozso39/openwhispr-2/issues/new");
   assert.equal(url.searchParams.get("template"), "bug_report.yml");
   assert.equal(url.searchParams.get("version"), "1.12.3");
   assert.equal(url.searchParams.get("os"), "macOS 26.1 (arm64)");
-  assert.equal(new URL(githubIssueUrl({})).searchParams.has("version"), false);
+  assert.equal(new URL(bugReportUrl({})).searchParams.has("version"), false);
 });
 
-test("the email draft carries only the version and OS, in mailto and Gmail form", async () => {
-  const { supportMailto, supportGmailComposeUrl } = await load();
-  const diagnostics = { appVersion: "1.12.3", os: "macOS 26.1 (arm64)", plan: "pro" };
-
-  const mailto = new URL(supportMailto(diagnostics));
-  assert.equal(mailto.pathname, "support@openwhispr.com");
-  const body = decodeURIComponent(mailto.search.split("&body=")[1]);
-  assert.equal(body, "\n\n---\nApp version: 1.12.3\nOS: macOS 26.1 (arm64)");
-
-  const gmail = new URL(supportGmailComposeUrl(diagnostics));
-  assert.equal(gmail.searchParams.get("to"), "support@openwhispr.com");
-  assert.equal(gmail.searchParams.get("body"), body);
+test("the bug report details come from the app and the system", async (t) => {
+  const { collectBugReportDetails } = await load();
+  const previous = globalThis.window;
+  t.after(() => {
+    globalThis.window = previous;
+  });
+  globalThis.window = {
+    electronAPI: {
+      getAppVersion: async () => ({ version: "1.12.3" }),
+      getSystemInfo: () => ({ platform: "darwin", arch: "arm64", osVersion: "26.1" }),
+    },
+  };
+  assert.deepEqual(await collectBugReportDetails(), {
+    appVersion: "1.12.3",
+    os: "macOS 26.1 (arm64)",
+  });
 });

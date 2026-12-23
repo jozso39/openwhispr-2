@@ -250,7 +250,6 @@ test("focuses the foreground chooser, offers an installed alternative with langu
   assert.ok(ui.dialog().contains(browser.document.activeElement));
   assert.ok(ui.button("Record with Nemotron"));
   assert.match(ui.dialog().textContent, /used for Dictation/);
-  assert.equal(ui.button("Use Cloud"), undefined);
   const select = ui.dialog().querySelector("select");
   assert.match(select.textContent, /English/);
   await ui.act(() => {
@@ -275,8 +274,7 @@ test("keeps background focus until interaction and allows Escape to cancel", asy
   assert.deepEqual(choiceLog, [["original", { kind: "cancel" }]]);
 });
 
-test("offers a one-recording cloud action only while eligible, and download opens Note Recording", async (t) => {
-  settings.setState({ isSignedIn: true });
+test("download opens Note Recording and cancels the pending start", async (t) => {
   browser.electronAPI.listWhisperModels = browser.electronAPI.listParakeetModels = async () => ({
     success: true,
     models: [],
@@ -284,26 +282,9 @@ test("offers a one-recording cloud action only while eligible, and download open
   const opened = [];
   browser.electronAPI.openSettingsSection = (target) => opened.push(target);
   const ui = await mountChooser(t);
-  assert.match(ui.dialog().textContent, /sent to JožinWispr/);
-  const goOnline = (online) =>
-    ui.act(() => {
-      Object.defineProperty(browser.navigator, "onLine", { configurable: true, value: online });
-      browser.dispatchEvent(new browser.Event(online ? "online" : "offline"));
-    });
-  await goOnline(false);
-  assert.equal(ui.button("Use Cloud"), undefined);
-  await goOnline(true);
-  assert.deepEqual(choiceLog, []);
-  await ui.click(ui.button("Use Cloud for this recording"));
-  assert.deepEqual(choiceLog, [["original", { kind: "cloud" }]]);
-  await ui.act(() =>
-    prompt.setState({
-      request: { sessionId: "next", modelId: "base", background: false, inventoryError: false },
-    })
-  );
   await ui.click(ui.button("Download a local model"));
   assert.deepEqual(opened, ["noteRecording"]);
-  assert.deepEqual(choiceLog.at(-1), ["next", { kind: "cancel" }]);
+  assert.deepEqual(choiceLog.at(-1), ["original", { kind: "cancel" }]);
 });
 
 test("unreadable inventory offers Retry and leaves the pending start untouched until clicked", async (t) => {
@@ -332,8 +313,7 @@ test("an unreadable model or provider still allows a verified replacement from t
   ]);
 });
 
-test("a workspace with no approved downloads explains the restriction and can still offer Cloud", async (t) => {
-  settings.setState({ isSignedIn: true });
+test("a workspace with no approved downloads explains the restriction", async (t) => {
   const applyPolicy = (allowedModes, allowedLocalModels) =>
     policy.setState({
       status: "managed",
@@ -342,12 +322,10 @@ test("a workspace with no approved downloads explains the restriction and can st
   applyPolicy(["local"], []);
   const ui = await mountChooser(t);
   assert.ok(!ui.button("Download a local model"), "the workspace has no approved download");
-  assert.equal(ui.button("Use Cloud"), undefined);
   assert.match(ui.dialog().textContent, /no approved local model in common/i);
 
   await ui.act(() => applyPolicy(["local", "openwhispr"], ["unknown-local-model"]));
   assert.ok(!ui.button("Download a local model"), "the workspace has no approved download");
-  assert.ok(ui.button("Use Cloud for this recording"));
   assert.match(
     ui.dialog().textContent,
     /hasn't approved any on-device models this app version supports/i
@@ -355,13 +333,11 @@ test("a workspace with no approved downloads explains the restriction and can st
 
   await ui.act(() => applyPolicy(["local", "openwhispr"], ["tiny"]));
   assert.ok(ui.button("Download a local model"), "an approved uninstalled model can be downloaded");
-  assert.ok(ui.button("Use Cloud for this recording"));
   assert.equal(ui.button("Record with"), undefined);
   assert.deepEqual(choiceLog, []);
 });
 
 test("when policy permits one installed model, the chooser offers it directly and waits for confirmation", async (t) => {
-  settings.setState({ isSignedIn: true });
   policy.setState({
     status: "managed",
     policy: managedPolicy({
@@ -371,7 +347,6 @@ test("when policy permits one installed model, the chooser offers it directly an
   const ui = await mountChooser(t);
   assert.ok(ui.button("Record with Nemotron"));
   assert.equal(ui.dialog().querySelector("select"), null);
-  assert.equal(ui.button("Use Cloud"), undefined);
   await ui.act(() => browser.dispatchEvent(new browser.Event("openwhispr-local-models-changed")));
   assert.deepEqual(choiceLog, []);
   await ui.click(ui.button("Record with Nemotron"));
@@ -389,16 +364,6 @@ test("a recovered model is offered first and recording waits for explicit confir
   assert.deepEqual(choiceLog, [
     ["original", { kind: "local", modelId: "small", provider: "whisper" }],
   ]);
-});
-
-test("a failed inventory check offers Retry alongside explicit eligible Cloud use", async (t) => {
-  settings.setState({ isSignedIn: true });
-  const ui = await mountChooser(t, { inventoryError: true });
-  assert.ok(ui.button("Retry"));
-  assert.match(ui.dialog().textContent, /sent to JožinWispr/);
-  assert.deepEqual(choiceLog, []);
-  await ui.click(ui.button("Use Cloud for this recording"));
-  assert.deepEqual(choiceLog, [["original", { kind: "cloud" }]]);
 });
 
 test("installing the original model while the chooser is open updates the suggestion without starting", async (t) => {

@@ -62,7 +62,6 @@ const MEETING_NOTIFICATION_CARD_REGION = Object.freeze({
   height: NOTIFICATION_WINDOW_CONFIG.height - 8,
 });
 const { centeredBounds, clampedBounds } = require("./onboardingWindowBounds");
-const { ONBOARDING_DEMO_KINDS, isOnboardingInputAllowed } = require("./onboardingInputPolicy");
 const { createHotkeyRepeatGate } = require("./hotkeyRepeatGate");
 
 // The renderer asks for a window mode per onboarding step; each one names its
@@ -91,10 +90,8 @@ class WindowManager {
     // Fail closed until AppRouter has resolved persisted onboarding state and
     // committed the normal app. This covers the startup gap before React mounts.
     this._onboardingActive = true;
-    this._onboardingDemoKind = null;
     // Set by IPCHandlers so its demo session dies with the demo kind on every
     // teardown path (id-matched end, onboarding exit, control panel closed).
-    this.onOnboardingDemoTeardown = null;
     // Main observes accepted transitions for cleanup residency and the tray.
     this.onDictationStateChanged = null;
     // Set by IPCHandlers: the org-policy refusal of meeting recording, or null.
@@ -208,7 +205,6 @@ class WindowManager {
       // A reload has not resolved its route yet. AppRouter releases this gate
       // after it renders the normal app; fresh onboarding keeps it active.
       this.setOnboardingActive(true);
-      this.endOnboardingDemo();
       this.mainWindow.setTitle(i18nMain.t("window.voiceRecorderTitle"));
       this.enforceMainWindowOnTop();
       this._notifyMainWindowHorizontalDirection();
@@ -801,7 +797,7 @@ class WindowManager {
   }
 
   startMacCompoundPushToTalk(hotkey) {
-    if (!this._isOnboardingInputAllowed("dictation")) return;
+    if (this._onboardingActive) return;
     if (this.macCompoundPushState?.active || this.isDictationProcessing()) {
       return;
     }
@@ -949,7 +945,7 @@ class WindowManager {
   }
 
   startWindowsPushToTalk(key) {
-    if (!this._isOnboardingInputAllowed("dictation")) return;
+    if (this._onboardingActive) return;
     if (this.winPushState?.active || this.isDictationProcessing()) {
       return;
     }
@@ -1024,13 +1020,8 @@ class WindowManager {
     this.handleWindowsPushKeyUp(undefined, { reason: "reset" });
   }
 
-  _isOnboardingInputAllowed(inputKind) {
-    return isOnboardingInputAllowed(this._onboardingActive, this._onboardingDemoKind, inputKind);
-  }
-
-  // "meeting" is never a demo kind, so this is simply "not during onboarding".
   isMeetingInputAllowed() {
-    return this._isOnboardingInputAllowed("meeting");
+    return !this._onboardingActive;
   }
 
   // The one entry for starting a meeting by hand: the meeting hotkey, the pill's
@@ -1050,8 +1041,8 @@ class WindowManager {
     return Boolean(this.agentWindow?.isRecording());
   }
 
-  _sendDictationToggle(channel, inputKind) {
-    if (!this._isOnboardingInputAllowed(inputKind)) return;
+  _sendDictationToggle(channel) {
+    if (this._onboardingActive) return;
     if (this._shouldBlockDictationInput()) {
       return;
     }
@@ -1085,11 +1076,9 @@ class WindowManager {
       });
       // About-to-start guess: open the mic one IPC message ahead of the toggle.
       // A wrong guess (renderer declines) is bounded by the prepared capture's
-      // max-age expiry, and the renderer dedups its own prepare call. Pass the
-      // toggle's own kind so the pre-warm survives the assistant demo, whose
-      // gate rejects "dictation".
+      // max-age expiry, and the renderer dedups its own prepare call.
       if (isStarting) {
-        this.sendPrepareDictation({ inputKind });
+        this.sendPrepareDictation();
       }
       this.mainWindow.webContents.send(channel);
     }
@@ -1152,21 +1141,17 @@ class WindowManager {
   }
 
   sendToggleDictation() {
-    this._sendDictationToggle("toggle-dictation", "dictation");
+    this._sendDictationToggle("toggle-dictation");
   }
 
-  // The assistant lives in its own window. Onboarding's assistant demo is the
-  // exception: it still records in the dictation window, whose gate admits it.
+  // The assistant lives in its own window; its hotkey does nothing during onboarding.
   sendToggleVoiceAgent() {
-    if (this._onboardingActive) {
-      this._sendDictationToggle("toggle-voice-agent", "assistant");
-      return;
-    }
+    if (this._onboardingActive) return;
     this.agentWindow?.handleHotkey();
   }
 
   sendToggleTranslation() {
-    this._sendDictationToggle("toggle-translation", "translation");
+    this._sendDictationToggle("toggle-translation");
   }
 
   // The pill explains a refused meeting start the way it explains a refused
@@ -1190,7 +1175,7 @@ class WindowManager {
   }
 
   sendStartDictation() {
-    if (!this._isOnboardingInputAllowed("dictation")) return;
+    if (this._onboardingActive) return;
     if (this._shouldBlockDictationInput()) {
       return;
     }
@@ -1217,8 +1202,8 @@ class WindowManager {
     }
   }
 
-  sendPrepareDictation({ inputKind = "dictation" } = {}) {
-    if (!this._isOnboardingInputAllowed(inputKind)) return;
+  sendPrepareDictation() {
+    if (this._onboardingActive) return;
     if (this._shouldBlockDictationInput()) {
       return;
     }
@@ -1250,7 +1235,7 @@ class WindowManager {
   }
 
   startDictationExternal() {
-    if (!this._isOnboardingInputAllowed("dictation")) return false;
+    if (this._onboardingActive) return false;
     if (this._shouldBlockDictationInput()) return false;
     if (this.hotkeyManager.isInListeningMode()) return false;
     if (this.isDictationProcessing()) return false;
@@ -1269,7 +1254,7 @@ class WindowManager {
       this._externalStartTimer = null;
     }, 1500);
     this._externalStartTimer.unref?.();
-    this.sendPrepareDictation({ inputKind: "dictation" });
+    this.sendPrepareDictation();
     this.sendStartDictation();
     return true;
   }
@@ -1627,7 +1612,6 @@ class WindowManager {
     this.controlPanelWindow.on("closed", () => {
       this.meetingDetectionEngine?.closeCurrentMeetingNote?.();
       this._clearControlPanelVisibilityTimer();
-      this.endOnboardingDemo();
       this.controlPanelWindow = null;
       this._settingsHost = null;
       this._pendingSettingsOpen = null;
@@ -1663,7 +1647,6 @@ class WindowManager {
       // only after it commits the normal app, so OAuth/onboarding reloads cannot
       // expose the dictation pill, hotkeys, or popup surfaces in between.
       this.setOnboardingActive(true);
-      this.endOnboardingDemo();
       this.controlPanelWindow.setTitle(i18nMain.t("window.controlPanelTitle"));
     });
 
@@ -1695,9 +1678,6 @@ class WindowManager {
           { reason: details.reason, exitCode: details.exitCode },
           "window"
         );
-        // The renderer owned any running demo; without this, its stale session
-        // keeps swallowing dictations after the reload.
-        this.endOnboardingDemo();
         setTimeout(() => this.loadControlPanel(), 1000);
       }
     });
@@ -2089,7 +2069,6 @@ class WindowManager {
       return true;
     }
 
-    this.endOnboardingDemo();
     this.sendCancelDictation();
     this.hideDictationPanel();
     this._onboardingActive = false;
@@ -2106,43 +2085,8 @@ class WindowManager {
     this.dismissMeetingNotification({ flushQueued: false });
   }
 
-  beginOnboardingDemo(kind) {
-    if (!ONBOARDING_DEMO_KINDS.has(kind)) return false;
-    this._onboardingActive = true;
-    this._onboardingDemoKind = kind;
-    // A prior recording must not leak into a new correlated demo session.
-    this.sendCancelDictation();
-    this.hideDictationPanel();
-    return true;
-  }
-
-  isOnboardingDemoActive() {
-    return this._onboardingDemoKind !== null;
-  }
-
   isOnboardingActive() {
     return this._onboardingActive;
-  }
-
-  stopOnboardingDemoRecording() {
-    if (!this._onboardingDemoKind) return false;
-    this.sendStopDictation();
-    this.hideDictationPanel();
-    return true;
-  }
-
-  endOnboardingDemo() {
-    // Before the early return on purpose: IPCHandlers' demo session must die
-    // on every teardown path even if the demo kind is already gone — a stale
-    // session broadcasts every later dictation on onboarding-demo-event.
-    this.onOnboardingDemoTeardown?.();
-    if (!this._onboardingDemoKind) return false;
-    // Leaving/retrying is cancellation, not a transcription request. The
-    // overlay owns AudioManager, so route cleanup must be delivered there.
-    this.sendCancelDictation();
-    this.hideDictationPanel();
-    this._onboardingDemoKind = null;
-    return true;
   }
 
   _clearControlPanelVisibilityTimer() {
@@ -2315,9 +2259,6 @@ class WindowManager {
     // rescue a window that never got shown, and letting it fire now would
     // pull the panel (and the Dock icon) back out of the tray.
     this._clearControlPanelVisibilityTimer();
-    // A demo left running when the panel hides would keep swallowing normal
-    // dictations (paste suppressed, transcripts rerouted to the demo session).
-    this.endOnboardingDemo();
     // The guide cannot watch the panel's hide event (occlusion fires it too),
     // so the one real hide path tells it.
     this.permissionGuide?.close(false, true);

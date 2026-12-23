@@ -18,6 +18,7 @@ function load() {
       if (id === "fs/promises") return {};
       if (id === "./debugLogger") return { error() {}, warn() {} };
       if (id === "./i18nMain") return { normalizeUiLanguage: (value) => value };
+      if (id === "./registryLoader") return { modelRegistryUpdatesEnabled: () => true };
       if (id === "./secretCrypto") return { isAvailable: () => true };
       if (id === "../config/secretKeys") return { BYOK_API_KEYS, SECRET_STORE_KEYS_BY_ENV };
       if (id === "./windowBroadcast")

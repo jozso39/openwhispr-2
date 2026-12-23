@@ -10,12 +10,14 @@ Keep responses focused and brief.
 ## What this is
 
 - **The project.** A personal, PUBLIC hard fork of OpenWhispr: an Electron app for dictation and meeting notes. The repo is `jozso39/openwhispr-2`.
-  - Never pull from upstream, and never open PRs there.
+  - Never pull from upstream, and never open PRs there. The one thing the app reads from it is the published model list (`registryLoader.js`), since the fork publishes none.
   - Unwanted upstream features are deleted outright.
 - **The goal.** Wispr Flow's behaviour, entirely local:
   - quick dictation that pastes at the cursor, with a side card when no text field is focused;
   - meeting recording, with notes and AI summaries.
-- **No sign-in and no OpenWhispr Cloud.** Local models are the default. Sign-in, Cloud, the chat and the voice assistant are being removed, so add nothing that calls openwhispr.com.
+- **No sign-in and no OpenWhispr Cloud.** Local models are the default; add nothing that calls openwhispr.com.
+  - Gone: sign-in screens, plans, Insights sync, Leaderboard, and Cloud in every model picker.
+  - Still in the code, unreachable while signed out: the account core (`useAuth`, `SyncService`, workspaces and sharing in Notes) and the Cloud branches of dictation. They, the chat and the voice assistant are being removed next.
 - **Hotkeys.** Only two: dictation (Globe/Fn by default on macOS) and meeting recording.
 - **Languages.** Czech, Slovak and English matter most. Output stays in the spoken language. When the language is unknown, summaries fall back to English.
 - **Names.**

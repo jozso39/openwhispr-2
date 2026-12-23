@@ -144,30 +144,17 @@ test("startup repairs transcription routing that disagrees with the selected mod
     assert.equal(storage.getItem("uploadUseLocalWhisper"), "true");
   });
 
-  await t.test("the local rule leaves the cloud mode alone", async () => {
+  await t.test("an unknown mode never triggers the cloud rule", async () => {
     await load({
       ...MIGRATED,
       ...COPIES_DONE,
-      transcriptionMode: "local",
+      transcriptionMode: "nonsense",
       useLocalWhisper: "false",
-      cloudTranscriptionMode: "openwhispr",
+      cloudTranscriptionMode: "byok",
     });
-    assert.equal(storage.getItem("useLocalWhisper"), "true", "repaired");
-    assert.equal(storage.getItem("cloudTranscriptionMode"), "openwhispr", "untouched");
+    assert.equal(storage.getItem("useLocalWhisper"), "false");
+    assert.equal(storage.getItem("cloudTranscriptionMode"), "byok");
   });
-
-  for (const mode of ["openwhispr", "enterprise", "nonsense"]) {
-    await t.test(`a "${mode}" mode never triggers the cloud rule`, async () => {
-      await load({
-        ...MIGRATED,
-        ...COPIES_DONE,
-        transcriptionMode: mode,
-        useLocalWhisper: "false",
-        cloudTranscriptionMode: "openwhispr",
-      });
-      assert.equal(storage.getItem("cloudTranscriptionMode"), "openwhispr");
-    });
-  }
 
   await t.test("both rules can fire on one launch", async () => {
     const state = await load({
@@ -203,6 +190,9 @@ test("startup repairs transcription routing that disagrees with the selected mod
       transcriptionMode: "local",
       useLocalWhisper: "true",
       cloudTranscriptionMode: "byok",
+      meetingTranscriptionMode: "local",
+      uploadTranscriptionMode: "local",
+      uploadUseLocalWhisper: "true",
     });
     assert.equal(state.useLocalWhisper, true);
     assert.deepEqual(
@@ -214,10 +204,10 @@ test("startup repairs transcription routing that disagrees with the selected mod
     );
   });
 
-  await t.test("a profile with no stored mode is left untouched", async () => {
+  await t.test("a profile with no stored mode runs locally", async () => {
     const state = await load({ ...MIGRATED, ...COPIES_DONE, useLocalWhisper: "true" });
     assert.equal(state.useLocalWhisper, true);
-    assert.equal(storage.getItem("useLocalWhisper"), "true");
-    assert.equal(storage.getItem("uploadUseLocalWhisper"), null);
+    assert.equal(state.transcriptionMode, "local");
+    assert.equal(state.uploadTranscriptionMode, "local");
   });
 });

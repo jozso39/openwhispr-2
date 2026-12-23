@@ -74,7 +74,6 @@ async function mountUseAuth(t, { initialStorage, extraConsumers = 0, loadWorkspa
           calls.cloudRequests.push({ options, response });
           return response;
         },
-        cloudUsage: async () => ({ success: true, plan: "pro", isSubscribed: true }),
         getActiveAccountScope: async () =>
           token.token === binding.token
             ? { accountId: binding.accountId, authGeneration: token.generation }
@@ -116,7 +115,6 @@ async function mountUseAuth(t, { initialStorage, extraConsumers = 0, loadWorkspa
         const calls = globalThis.__authTest.calls;
         export const useSettingsStore = { getState: () => ({
           setIsSignedIn: (value) => calls.setIsSignedIn.push(value),
-          setInsightsSyncEnabled() {},
         }) };
       `,
       "/policyStore": `
@@ -130,8 +128,6 @@ async function mountUseAuth(t, { initialStorage, extraConsumers = 0, loadWorkspa
         export const useEnterpriseIdentityStore = { getState: () => ({ clear() {}, refresh: async () => {} }) };
         export const bindInferenceRouteSetupMode = () => {};
       `,
-      "/stores/leaderboardParticipationStore":
-        "export const useLeaderboardParticipationStore = { getState: () => ({ reset() {} }) };",
       "/services/SyncService.js": `
         const calls = globalThis.__authTest.calls;
         export const syncService = {
@@ -159,7 +155,6 @@ async function mountUseAuth(t, { initialStorage, extraConsumers = 0, loadWorkspa
     },
   });
   const { useAuth } = await vite.ssrLoadModule("/hooks/useAuth.ts");
-  const { useUsage } = await vite.ssrLoadModule("/hooks/useUsage.ts");
   const authContext = await vite.ssrLoadModule("/lib/authRequestContext.ts");
   authContext.resetAuthRequestContextForTests();
   const workspaceModule = loadWorkspaces
@@ -174,11 +169,9 @@ async function mountUseAuth(t, { initialStorage, extraConsumers = 0, loadWorkspa
   function Harness() {
     result = useAuth();
     useWorkspace();
-    const usage = useUsage();
     history.push({
       isSignedIn: result.isSignedIn,
       isLoaded: result.isLoaded,
-      hasPaidAccess: usage?.hasPaidAccess,
     });
     return null;
   }
@@ -530,7 +523,6 @@ test("losing the network mid-session shows the account read-only until the serve
   await auth.answer(USER_A);
   const scopeCalls = auth.calls.setActiveAccountScope.length;
   auth.storage.setItem(PROFILE_KEY, JSON.stringify({ ...USER_A, validatedAt: stale }));
-  assert.equal(auth.storage.getItem("isSubscribed"), "true");
   auth.history.length = 0;
 
   await auth.loseNetwork();
@@ -552,10 +544,9 @@ test("losing the network mid-session shows the account read-only until the serve
   assert.equal(auth.result().isOfflineAccount, false);
   assert.ok(JSON.parse(auth.storage.getItem(PROFILE_KEY)).validatedAt > stale);
   assert.deepEqual(
-    auth.history.filter((state) => !state.isSignedIn || !state.isLoaded || !state.hasPaidAccess),
+    auth.history.filter((state) => !state.isSignedIn || !state.isLoaded),
     []
   );
-  assert.equal(auth.storage.getItem("isSubscribed"), "true");
 });
 
 test("a proxy's 200 HTML page keeps the account signed in and purges nothing", async (t) => {

@@ -51,6 +51,7 @@ function loadSpokenLanguageDetector() {
   }
 }
 const { AsyncLocalStorage } = require("node:async_hooks");
+const { modelRegistryUpdatesEnabled } = require("./registryLoader");
 const debugLogger = require("./debugLogger");
 const { ANALYTICS_HISTORY_BACKFILL_VERSION } = require("./analytics");
 const { PARAKEET_UNSUPPORTED_OS_CODE } = require("./parakeetCapability");
@@ -74,13 +75,9 @@ const {
   getRendererAuthUrl: getRendererAuthUrlFor,
   getSessionUrl,
 } = require("./authSessionUrl");
-const affiliateLinks = require("./affiliateLinks");
 const { createNoteFilesSync } = require("./noteFilesSync");
 const { registerProductHelpIpc, remoteHelpPolicyState } = require("./productHelp");
 const { captureAuthFence, createCloudApiRequestHandler } = require("./cloudApiRequest");
-const { MetaActivation } = require("./metaActivation");
-const { ProductEvents, createFileStore: createProductEventsStore } = require("./productEvents");
-const { decodeLeaderboardPngDataUrl, leaderboardImageFilename } = require("./leaderboardImage");
 const { withPolicyRequestHeaders, withWorkspaceHeader } = require("./policyRequestHeaders");
 const {
   createWorkspacePolicyManager,
@@ -128,11 +125,7 @@ const {
   redactProviderBody,
 } = require("./providerHttpErrors");
 const { getLlmRequestTimeoutSeconds, llmRequestTimeoutError } = require("./llmRequestTimeout");
-const {
-  isSettingsTarget,
-  isPlansBillingTarget,
-  UPGRADE_PROMPT_TARGET,
-} = require("./settingsTargets");
+const { isSettingsTarget } = require("./settingsTargets");
 const {
   registerConnectorIpc,
   createConnectorPolicyResolver,
@@ -190,26 +183,6 @@ const serializeIpcError =
     }
   };
 
-// Analytics uploads cross two asynchronous boundaries: renderer -> main and
-// main -> cloud. Pin every local queue operation to the same authenticated
-// account generation so a delayed pass cannot adopt a replacement session.
-function assertAnalyticsSyncContext(context) {
-  if (context == null) return null;
-  const state = tokenStore.getState();
-  if (
-    typeof context !== "object" ||
-    typeof context.accountId !== "string" ||
-    context.accountId.length === 0 ||
-    !Number.isInteger(context.authGeneration) ||
-    !state.token ||
-    state.generation !== context.authGeneration
-  ) {
-    throw Object.assign(new Error("Authentication context changed during analytics sync"), {
-      code: "AUTH_CONTEXT_CHANGED",
-    });
-  }
-  return context.accountId;
-}
 const STALE_SYNC_ACK = { success: false, changes: 0, stale: true };
 const AUTH_CONTEXT_CHANGED = { success: false, code: "AUTH_CONTEXT_CHANGED" };
 
@@ -358,7 +331,6 @@ const {
   getCloudTranscriptionLanguageHint,
 } = require("../utils/languageSupport.ts");
 const { getCortiToken } = require("./cortiAuth");
-const { ONBOARDING_DEMO_KINDS, ONBOARDING_DEMO_STATUSES } = require("./onboardingInputPolicy");
 const { focusWindowsHotkeyCaptureWindow } = require("./hotkeyCaptureFocus");
 const { parseHotkeyList } = require("./hotkeyList");
 const { createTinfoilRealtimeSocket } = require("./tinfoilSecureClient");
@@ -489,7 +461,6 @@ const {
   fetchRealtimeTokenForProvider,
   isSignInRefusal,
 } = require("./realtimeTokenProviders");
-const { createMeetingUsageMeter, isCloudMeteredMeeting } = require("./meetingUsageMeter");
 const { getCalendarAvailability } = require("./calendarAvailabilityService");
 const { CALENDAR_LOOKBACK_MS } = require("./calendarCacheWindow");
 const { extractAttendeeNames } = require("./eventAttendees");
@@ -536,7 +507,6 @@ const { createAbortError } = require("./abortError");
 const { describeCortiTokenFailure, testProviderConnection } = require("./providerConnectionTest");
 const { createConnectionCheckCache } = require("./connectionCheckCache");
 const { PAID_KEY_CHECKS_FILE, createPaidKeyCheck } = require("./paidKeyCheck");
-const productEventsFile = () => path.join(app.getPath("userData"), "product-events.json");
 const {
   ENTERPRISE_AUDIO_DEVICE_ID_FILE,
   registerEnterpriseAudioSetup,
@@ -562,7 +532,6 @@ const {
   abortableSleep,
   createTeardownGate,
   createUploadSlots,
-  withoutChunkAnalytics,
 } = require("./cloudChunkPolicy");
 const { transcribeOpenRouterChunks } = require("./openRouterChunkedUpload");
 const { isAudioPolicyRefusal } = require("./audioPolicyRefusals");
@@ -864,7 +833,7 @@ async function chunkedCloudTranscribe({
               fs.readFileSync(chunkPaths[index]),
               path.basename(chunkPaths[index]),
               "audio/mpeg",
-              withoutChunkAnalytics(multipartFields)
+              multipartFields
             );
             const data = await postMultipart(url, body, boundary, policyHeaders, {
               signal: AbortSignal.any([jobSignal, timeoutSignal]),
@@ -1157,7 +1126,6 @@ class IPCHandlers {
     this._dictionaryHotwordHints = null;
     this.parakeetManager.setDictionaryProvider(() => this._getDictionaryHotwords());
     this._textEditHandler = null;
-    this._onboardingDemoSession = null;
     this.audioStorageManager = new AudioStorageManager();
     this.skillLibrary = new SkillLibrary({
       userDataDir: app.getPath("userData"),
@@ -2916,8 +2884,7 @@ class IPCHandlers {
     // Register file work before the product gate can await an effective policy.
     const handleRemoteFile = (channel, handler) =>
       ipcMain.handle(channel, (event, ...args) => {
-        const options = channel === "transcribe-audio-file-cloud" ? args[1] : args[0];
-        const { signal, release } = this._uploadCancelRegistry.register(options?.requestId);
+        const { signal, release } = this._uploadCancelRegistry.register(args[0]?.requestId);
         const guarded = createProductHandler(
           channel,
           () => handler({ signal }, event, ...args),
@@ -3098,14 +3065,6 @@ class IPCHandlers {
       return this.windowManager.agentWindow?.deliverCommand(command, { isCurrent }) ?? false;
     });
 
-    // WindowManager owns every teardown path for a demo (id-matched end,
-    // onboarding-set-active(false), control panel closed); without this hook a
-    // renderer crash mid-demo would leave the session set and broadcast every
-    // later dictation's transcripts on onboarding-demo-event forever.
-    this.windowManager.onOnboardingDemoTeardown = () => {
-      this._onboardingDemoSession = null;
-    };
-
     ipcMain.handle("onboarding-set-active", (event, active) => {
       if (typeof active !== "boolean") return false;
       this.windowManager.setSettingsBlocked(event, active);
@@ -3117,58 +3076,6 @@ class IPCHandlers {
         noticeWindow.webContents.send("gpu-pack-migration-notice-ready");
       }
       return result;
-    });
-
-    ipcMain.handle("onboarding-demo-begin", (_event, session) => {
-      if (
-        !session ||
-        typeof session.id !== "string" ||
-        session.id.length > 128 ||
-        !ONBOARDING_DEMO_KINDS.has(session.kind)
-      ) {
-        return false;
-      }
-      this._onboardingDemoSession = {
-        id: session.id,
-        kind: session.kind,
-        startedAt: Date.now(),
-      };
-      return this.windowManager.beginOnboardingDemo(session.kind);
-    });
-
-    ipcMain.handle("onboarding-demo-end", (_event, id) => {
-      if (this._onboardingDemoSession?.id === id) {
-        // Session cleanup rides on the teardown hook above.
-        this.windowManager.endOnboardingDemo();
-      }
-      return true;
-    });
-
-    ipcMain.handle("onboarding-demo-stop", (_event, id) => {
-      if (this._onboardingDemoSession?.id !== id) return false;
-      return this.windowManager.stopOnboardingDemoRecording();
-    });
-
-    ipcMain.handle("onboarding-demo-publish", (_event, event) => {
-      const session = this._onboardingDemoSession;
-      if (!session || !event || event.kind !== session.kind) return false;
-      if (!ONBOARDING_DEMO_STATUSES.has(event.status)) return false;
-      const text = typeof event.text === "string" ? event.text.slice(0, 20000) : undefined;
-      const message = typeof event.message === "string" ? event.message.slice(0, 500) : undefined;
-      const tool = typeof event.tool === "string" ? event.tool.slice(0, 64) : undefined;
-      const level = Number.isFinite(event.level)
-        ? Math.min(1, Math.max(0, event.level))
-        : undefined;
-      broadcastToWindows("onboarding-demo-event", {
-        demoId: session.id,
-        kind: session.kind,
-        status: event.status,
-        text,
-        message,
-        tool,
-        level,
-      });
-      return true;
     });
 
     // Every panel showing the same credentials and model shares one answer.
@@ -3252,12 +3159,7 @@ class IPCHandlers {
     });
 
     ipcMain.handle("open-settings-section", async (_event, section) => {
-      if (
-        !isSettingsTarget(section) &&
-        !isProviderSettingsTarget(section) &&
-        !isPlansBillingTarget(section) &&
-        section !== UPGRADE_PROMPT_TARGET
-      ) {
+      if (!isSettingsTarget(section) && !isProviderSettingsTarget(section)) {
         return { success: false };
       }
       await this.windowManager.openSettings(section);
@@ -3389,68 +3291,6 @@ class IPCHandlers {
       await this._ensureAnalyticsHistoryBackfilled();
       return this.databaseManager.getAnalyticsSummary();
     });
-
-    ipcMain.handle("analytics-get-pending", async (_event, limit, context) => {
-      const accountId = assertAnalyticsSyncContext(context);
-      await this._ensureAnalyticsHistoryBackfilled();
-      return this.databaseManager.getPendingAnalyticsEvents(limit, accountId);
-    });
-
-    ipcMain.handle("analytics-mark-synced", async (_event, eventIds, context) => {
-      const accountId = assertAnalyticsSyncContext(context);
-      return this.databaseManager.markAnalyticsEventsSynced(eventIds, accountId);
-    });
-
-    ipcMain.handle("analytics-get-pending-deletes", async (_event, limit, context) => {
-      const accountId = assertAnalyticsSyncContext(context);
-      return this.databaseManager.getPendingAnalyticsDeletes(limit, accountId);
-    });
-
-    ipcMain.handle("analytics-hard-delete", async (_event, eventIds, context) => {
-      const accountId = assertAnalyticsSyncContext(context);
-      return this.databaseManager.hardDeleteAnalyticsEvents(eventIds, accountId);
-    });
-
-    ipcMain.handle("analytics-get-pending-clear", async (_event, context) => {
-      const accountId = assertAnalyticsSyncContext(context);
-      return this.databaseManager.getPendingAnalyticsClear(accountId);
-    });
-
-    ipcMain.handle("analytics-complete-clear", async (_event, clearedThrough, context) => {
-      const accountId = assertAnalyticsSyncContext(context);
-      return this.databaseManager.completeAnalyticsClear(clearedThrough, accountId);
-    });
-
-    ipcMain.handle("analytics-count-unclaimed", async (_event, context) => {
-      assertAnalyticsSyncContext(context);
-      await this._ensureAnalyticsHistoryBackfilled();
-      return this.databaseManager.countUnclaimedAnalyticsEvents();
-    });
-
-    ipcMain.handle("analytics-count-awaiting-upload", async (_event, context) => {
-      const accountId = assertAnalyticsSyncContext(context);
-      await this._ensureAnalyticsHistoryBackfilled();
-      return this.databaseManager.countAnalyticsEventsAwaitingUpload(accountId);
-    });
-
-    ipcMain.handle(
-      "analytics-claim-anonymous",
-      async (_event, accountId, expectedAuthGeneration) => {
-        const state = tokenStore.getState();
-        if (!state.token || state.generation !== expectedAuthGeneration) {
-          return { success: false, claimed: 0, code: "AUTH_CONTEXT_CHANGED" };
-        }
-        const result = this.databaseManager.claimAnonymousAnalyticsEvents(accountId);
-        // Claimed rows are only pushed by the Insights view's reload, and the
-        // claim itself changes nothing it renders, so tell it to reload.
-        if (result?.claimed > 0) {
-          setImmediate(() => {
-            broadcastToWindows("analytics-changed");
-          });
-        }
-        return result;
-      }
-    );
 
     ipcMain.handle("db-clear-transcriptions", async (event) => {
       const result = this.databaseManager.clearTranscriptions();
@@ -4601,7 +4441,6 @@ class IPCHandlers {
         binding: accountScopeBinding.read(),
       });
       if ((previousScope?.accountId ?? null) === accountId) accountScopeBinding.retryPendingWrite();
-      affiliateLinks.setAccountScope(accountId, state.generation);
       const accountChanged = this.databaseManager.activeAccountId !== accountId;
       // Every window asks again whenever its auth state moves, so most calls repeat the scope
       // this process last applied. A repeat changes nothing below: the claims only find rows
@@ -4715,8 +4554,6 @@ class IPCHandlers {
       this.connectorManager?.accountChanged();
       this._calendarAccountsChanged({ retryOnly: !accountChanged && !calendarLoginsClaimed });
       void this.connectorManager?.notifyStatusChanged();
-      void this.metaActivation?.flush();
-      void this.productEvents?.flush();
       return { success: true };
     });
 
@@ -4795,16 +4632,9 @@ class IPCHandlers {
             remoteDeletionConfirmed,
           });
           if (completedDeletion?.generation === state.generation) completedDeletion = null;
-          let productEventsFailure;
-          try {
-            this.productEvents?.purge(accountId);
-          } catch (error) {
-            productEventsFailure = error;
-          }
           this._calendarAccountsChanged();
           this.audioStorageManager.deleteAudioForTranscriptions(result.deletedTranscriptionIds);
           this._sweepOrphanedMeetingAudio();
-          this.metaActivation?.purge(accountId);
           this.notifyVectorChanges();
           for (const noteId of result.deletedNoteIds) {
             this._asyncMirrorDelete(noteId, snapshots);
@@ -4822,7 +4652,6 @@ class IPCHandlers {
               error: error.message,
             });
           }
-          if (productEventsFailure) throw productEventsFailure;
           return { success: true, ...withoutOtherAccountsNotes(result) };
         } catch (error) {
           return {
@@ -5987,15 +5816,6 @@ class IPCHandlers {
     });
 
     ipcMain.handle("paste-text", async (event, text, options) => {
-      // An onboarding demo already puts the transcript in its own textarea from
-      // the demo event, and that textarea is what has focus — pasting on top of
-      // it appends the same sentence a second time. This is a successful no-op,
-      // not a completed paste, so callers can avoid reporting paste-dependent
-      // fallbacks as if text reached another application.
-      if (this.windowManager?.isOnboardingDemoActive()) {
-        return { success: true, pasted: false };
-      }
-
       // A raw paste lands exactly as given: no smart space, and no AutoLearn watching edits.
       const { raw, skipWithoutTextTarget, ...pasteOptions } = options ?? {};
 
@@ -6125,47 +5945,6 @@ class IPCHandlers {
 
     ipcMain.handle("write-clipboard", async (event, text) => {
       return this.clipboardManager.writeClipboard(text, event.sender);
-    });
-
-    ipcMain.handle("leaderboard-copy-image", async (_event, dataUrl) => {
-      try {
-        const { clipboard, nativeImage } = require("electron");
-        const image = nativeImage.createFromBuffer(decodeLeaderboardPngDataUrl(dataUrl));
-        if (image.isEmpty()) throw new Error("Leaderboard image could not be decoded");
-        clipboard.writeImage(image);
-        return { success: true };
-      } catch (error) {
-        debugLogger.error(
-          "Failed to copy leaderboard image",
-          { error: error.message },
-          "analytics"
-        );
-        return { success: false, error: error.message };
-      }
-    });
-
-    ipcMain.handle("leaderboard-save-image", async (event, dataUrl, suggestedName) => {
-      try {
-        const { dialog } = require("electron");
-        const parentWindow = BrowserWindow.fromWebContents(event.sender);
-        const options = {
-          defaultPath: leaderboardImageFilename(suggestedName),
-          filters: [{ name: "PNG image", extensions: ["png"] }],
-        };
-        const result = parentWindow
-          ? await dialog.showSaveDialog(parentWindow, options)
-          : await dialog.showSaveDialog(options);
-        if (result.canceled || !result.filePath) return { success: true, canceled: true };
-        await fs.promises.writeFile(result.filePath, decodeLeaderboardPngDataUrl(dataUrl));
-        return { success: true, canceled: false };
-      } catch (error) {
-        debugLogger.error(
-          "Failed to save leaderboard image",
-          { error: error.message },
-          "analytics"
-        );
-        return { success: false, error: error.message };
-      }
     });
 
     ipcMain.handle("check-paste-tools", async () => {
@@ -7075,23 +6854,6 @@ class IPCHandlers {
         errors.push(`Connector revoke: ${errorCode ?? errorName}`);
       }
 
-      try {
-        this.metaActivation?.dispose();
-        this.metaActivation = null;
-        const activationPath = path.join(app.getPath("userData"), "meta-activation.db");
-        for (const suffix of ["", "-wal", "-shm"])
-          fs.rmSync(activationPath + suffix, { force: true });
-      } catch (e) {
-        errors.push(`Activation data cleanup: ${e.message}`);
-      }
-      try {
-        this.productEvents?.dispose();
-        this.productEvents = null;
-        createProductEventsStore(productEventsFile()).erase();
-      } catch (e) {
-        errors.push(`Product events cleanup: ${e.message}`);
-      }
-
       // Close DB connection before deleting the file
       try {
         this.databaseManager?.db?.close();
@@ -7190,8 +6952,13 @@ class IPCHandlers {
           "globe-preference-state.json",
           ".system-audio-permission",
           "account-scope-binding.json",
+          // Written by versions that still reported usage.
           "affiliate-candidate.json",
           "affiliate-candidate.json.tmp",
+          "meta-activation.db",
+          "meta-activation.db-wal",
+          "meta-activation.db-shm",
+          "product-events.json",
           "installed-models.json",
           "model-registry.json",
           "model-registry.json.backup",
@@ -9406,10 +9173,7 @@ class IPCHandlers {
         Boolean(panel) && !panel.isDestroyed?.() && panel.isVisible() && !panel.isMinimized();
       const hidePanel = isFromWindow(event, panel) && panelVisible;
       const focused = hidePanel && panel.isFocused();
-      // In the onboarding demo, mainWindow captures while controlPanelWindow shows the card.
-      const capturePanel =
-        hidePanel || (panelVisible && this.windowManager.isOnboardingDemoActive?.() === true);
-      const panelBounds = capturePanel ? panel.getBounds() : null;
+      const panelBounds = hidePanel ? panel.getBounds() : null;
       let restorePanel = hidePanel;
       const closed = () => {
         restorePanel = false;
@@ -9679,11 +9443,6 @@ class IPCHandlers {
     ipcMain.handle("auth-clear-session", async (event, expectedGeneration) => {
       if (generationChanged(expectedGeneration)) return AUTH_CONTEXT_CHANGED;
       try {
-        await Promise.race([
-          this.metaActivation?.close(),
-          new Promise((resolve) => setTimeout(resolve, 1500)),
-        ]).catch(() => {});
-        if (generationChanged(expectedGeneration)) return AUTH_CONTEXT_CHANGED;
         let cookieError;
         try {
           const win = BrowserWindow.fromWebContents(event.sender);
@@ -9997,122 +9756,6 @@ class IPCHandlers {
       tokenStore,
       logger: debugLogger,
     });
-    const backgroundCloudApiRequest = createCloudApiRequestHandler({
-      getApiUrl,
-      getAppVersion: () => app.getVersion(),
-      getWorkspaceId: getActiveWorkspaceId,
-      tokenStore,
-      proxyFetch: (url, init) => proxyFetch(url, { ...init, signal: AbortSignal.timeout(10_000) }),
-    });
-    // Collectors have no renderer IPC operation to own their policy checks or
-    // cancellation, but their uploads follow the same backup rules as sync.
-    const requestBackgroundCloudApi = createProductHandler(
-      "cloud-api-request",
-      (_event, opts) => backgroundCloudApiRequest(opts),
-      true
-    );
-    const handleBackgroundCloudApiRequest = async (opts) => {
-      const origin = this.effectivePolicyManager.getCurrent();
-      const result = await requestBackgroundCloudApi(undefined, opts);
-      if (result?.code !== "DEVICE_POLICY_BLOCKED") return result;
-      const current = this.effectivePolicyManager.getCurrent();
-      // A settled backup denial has the API's discard semantics. Loading or a
-      // replacement identity only delays the original account's pending facts.
-      if (
-        current.success &&
-        current.policy?.dataRetention.cloudBackupAllowed === false &&
-        current.accountId === origin.accountId &&
-        current.authGeneration === opts.expectedAuthGeneration &&
-        origin.authGeneration === opts.expectedAuthGeneration
-      ) {
-        return { ...result, status: 403, code: "POLICY_CLOUD_BACKUP_BLOCKED" };
-      }
-      return result;
-    };
-    try {
-      const ActivationDatabase = require("better-sqlite3");
-      const activationDb = new ActivationDatabase(
-        path.join(app.getPath("userData"), "meta-activation.db")
-      );
-      activationDb.pragma("foreign_keys = ON");
-      this.metaActivation = new MetaActivation({
-        db: activationDb,
-        getScope: () =>
-          accountScopeBinding.resolveActiveAccountScope({
-            ...tokenStore.getState(),
-            binding: accountScopeBinding.read(),
-          }),
-        request: handleBackgroundCloudApiRequest,
-        logger: debugLogger,
-      });
-      this.metaActivation.start();
-      // A machine that slept through the hourly re-sync takes server time
-      // again on wake, before its next batch.
-      powerMonitor.on("resume", () => void this.metaActivation?.resync());
-    } catch {
-      // Marketing bookkeeping must never prevent ordinary dictation/startup.
-      debugLogger.warn("Activation storage unavailable");
-    }
-    // Dashboard funnel milestones (app sign-in, onboarding completion). Like
-    // activation, it must never stand in the way of dictation or startup.
-    try {
-      this.productEvents = new ProductEvents({
-        store: createProductEventsStore(productEventsFile()),
-        getScope: () =>
-          accountScopeBinding.resolveActiveAccountScope({
-            ...tokenStore.getState(),
-            binding: accountScopeBinding.read(),
-          }),
-        request: handleBackgroundCloudApiRequest,
-        getAppVersion: () => app.getVersion(),
-        logger: debugLogger,
-      });
-      void this.productEvents.flush();
-    } catch {
-      debugLogger.warn("Product events storage unavailable");
-    }
-    ipcMain.handle("product-events-record-app-session", (_event, context) =>
-      this.productEvents?.recordAppSession(context)
-    );
-    ipcMain.handle("product-events-record-onboarding-completed", (_event, completion) =>
-      this.productEvents?.recordOnboardingCompleted(completion)
-    );
-    ipcMain.handle("product-events-record-dictation", (_event, dictation) => {
-      const startedAt = Date.parse(dictation?.startedAt);
-      // History's recovery fallback uses the current account. A funnel fact
-      // needs a proven live origin instead, including an explicitly guest one.
-      if (
-        !Number.isFinite(startedAt) ||
-        startedAt < this.databaseManager._accountTrackedSince ||
-        startedAt > Date.now()
-      ) {
-        return;
-      }
-      const accountId = this.databaseManager._accountSpokenUnder(dictation.startedAt);
-      if (!accountId) return;
-      return this.productEvents?.recordDictationCompleted(
-        {
-          ...dictation,
-          // While onboarding holds the app only its try-it dictation can run.
-          practice: this.windowManager?.isOnboardingActive() !== false,
-        },
-        { accountId, authGeneration: null }
-      );
-    });
-    ipcMain.handle("activation-close", async () => {
-      await Promise.race([
-        this.metaActivation?.close(),
-        new Promise((resolve) => setTimeout(resolve, 1500)),
-      ]).catch(() => {});
-    });
-    ipcMain.handle("activation-begin", () => this.metaActivation?.begin() ?? null);
-    ipcMain.handle("activation-stop", (_event, id) => {
-      if (typeof id === "string") this.metaActivation?.stopCapture(id);
-    });
-    ipcMain.handle("activation-finish", (_event, id, words) =>
-      this.metaActivation?.finish(id, words)
-    );
-    ipcMain.handle("activation-cancel", (_event, id) => this.metaActivation?.cancel(id));
     const workspacePolicyManager = createWorkspacePolicyManager({
       cachePath: path.join(app.getPath("userData"), "workspace-policy.json"),
       getApiUrl,
@@ -11289,8 +10932,6 @@ class IPCHandlers {
           clientVersion: app.getVersion(),
           sessionId: this.sessionId,
           clientTranscriptionId,
-          localDate: opts.localDate,
-          analyticsOccurredAt: opts.analyticsOccurredAt,
           streamingFallbackReason: opts.streamingFallbackReason,
           sttDetectedLanguage: opts.sttDetectedLanguage,
           sttDetectedLanguageConfidence: opts.sttDetectedLanguageConfidence,
@@ -11395,35 +11036,6 @@ class IPCHandlers {
           controller.abort(
             Object.assign(createAbortError("Cancelled"), { code: "TRANSCRIPTION_CANCELLED" })
           );
-      }
-    });
-
-    handleRemoteProduct("cloud-health-check", async () => {
-      const apiUrl = getApiUrl();
-      if (!apiUrl) {
-        return {
-          ok: false,
-          code: "NO_API_URL",
-          messageKey: "streaming.errors.cloudUnreachable.generic",
-        };
-      }
-      const url = `${apiUrl}/api/health`;
-      try {
-        const res = await proxyFetch(url, {
-          method: "GET",
-          signal: AbortSignal.timeout(3000),
-        });
-        return { ok: res.ok, status: res.status };
-      } catch (err) {
-        const classified = classifyAndLog(err, url);
-        if (classified.isNetworkError) {
-          return { ok: false, code: classified.code, messageKey: classified.messageKey };
-        }
-        return {
-          ok: false,
-          code: "UNKNOWN",
-          messageKey: "streaming.errors.cloudUnreachable.generic",
-        };
       }
     });
 
@@ -13526,7 +13138,6 @@ class IPCHandlers {
       this._meetingMicStreaming = null;
       this._meetingSystemStreaming = null;
       meetingConnectionKey = null;
-      meetingPreparedSessionId = null;
       await Promise.all(
         previousStreams
           .filter((stream) => stream?.isConnected)
@@ -13770,7 +13381,6 @@ class IPCHandlers {
     this.getMeetingTranscriptionOptions = () => meetingConnectionOptions;
     let meetingConnectionWin = null;
     let meetingConnectionKey = null;
-    let meetingPreparedSessionId = null;
     let policyMeetingStop = null;
     let meetingReconnectAudioBuffers = { mic: [], system: [] };
     let meetingReconnectAudioBytes = { mic: 0, system: 0 };
@@ -15640,7 +15250,6 @@ class IPCHandlers {
       meetingConnectionOptions = null;
       meetingConnectionWin = null;
       meetingConnectionKey = null;
-      meetingPreparedSessionId = null;
       meetingTranscriptIncomplete = false;
       resetMeetingReconnectAudio();
     };
@@ -16174,21 +15783,11 @@ class IPCHandlers {
           }
 
           const requestedConnectionKey = getMeetingConnectionKey(options);
-          const explicitSessionId =
-            typeof options.sessionId === "string" && options.sessionId.length > 0
-              ? options.sessionId
-              : null;
-          const prepareSessionId =
-            explicitSessionId || (isCloudMeteredMeeting(options) ? crypto.randomUUID() : null);
           assertMeetingCredential(options, startingKey);
 
           if (
             isMeetingStreamingConnected(systemAudioMode) &&
-            meetingConnectionKey === requestedConnectionKey &&
-            (isRecordingActive() ||
-              !isCloudMeteredMeeting(options) ||
-              (Boolean(meetingPreparedSessionId) &&
-                (!explicitSessionId || meetingPreparedSessionId === explicitSessionId)))
+            meetingConnectionKey === requestedConnectionKey
           ) {
             debugLogger.debug("Meeting transcription already prepared (warm connections)");
             return { success: true, alreadyPrepared: true };
@@ -16207,7 +15806,7 @@ class IPCHandlers {
 
           await connectRealtimeStreaming(
             event,
-            prepareSessionId ? { ...options, sessionId: prepareSessionId } : options,
+            options,
             AbortSignal.any(
               [signal, timeoutController.signal, cancelController.signal].filter(Boolean)
             ),
@@ -16222,7 +15821,6 @@ class IPCHandlers {
             }
             return { success: false, error: "Prepare cancelled" };
           }
-          meetingPreparedSessionId = prepareSessionId;
           clearMeetingPreparedIdleTimer();
           meetingPreparedIdleTimer = setTimeout(() => {
             meetingPreparedIdleTimer = null;
@@ -16455,17 +16053,11 @@ class IPCHandlers {
         }
 
         // If already prepared (warm connections from prepare), just re-attach handlers.
-        // Cloud-metered sessions must only reuse a warm socket admitted for the exact same sessionId.
-        const canReuseWarmSession =
-          !isCloudMeteredMeeting(options) ||
-          (Boolean(meetingPreparedSessionId) && meetingPreparedSessionId === options.sessionId);
         if (
           !meetingLocalMode &&
           isMeetingStreamingConnected(systemAudioMode) &&
-          meetingConnectionKey === requestedConnectionKey &&
-          canReuseWarmSession
+          meetingConnectionKey === requestedConnectionKey
         ) {
-          meetingPreparedSessionId = null;
           debugLogger.debug("Meeting transcription start: reusing warm connections");
           meetingConnectionOptions = options;
           const win = BrowserWindow.fromWebContents(event.sender);
@@ -17237,34 +16829,6 @@ class IPCHandlers {
       }
     };
 
-    const meetingUsageMeter = createMeetingUsageMeter({
-      report: async ({ sessionId, seconds }) => {
-        try {
-          const apiUrl = getApiUrl();
-          const authHeader = await getAuthHeaderFromWindow(null);
-          if (!apiUrl || !Object.keys(authHeader).length) return null;
-          const response = await proxyFetch(`${apiUrl}/api/meeting-usage`, {
-            method: "POST",
-            headers: withPolicyHeaders({ "Content-Type": "application/json", ...authHeader }),
-            body: JSON.stringify({ sessionId, seconds }),
-          });
-          if (!response.ok) {
-            debugLogger.warn(
-              "Meeting usage report refused",
-              { status: response.status },
-              "meeting"
-            );
-            return null;
-          }
-          return (await response.json()).meeting;
-        } catch (error) {
-          debugLogger.warn("Meeting usage report failed", { error: error.message }, "meeting");
-          return null;
-        }
-      },
-      onLimitReached: () => this.windowManager.sendToControlPanel("meeting-limit-reached"),
-    });
-
     // Every recording is kept as a file beside its note for as long as audio is
     // kept at all, written while the meeting runs so a crash loses nothing.
     const startMeetingAudioRecording = (noteId, sessionId) => {
@@ -17347,13 +16911,11 @@ class IPCHandlers {
               notificationMethod: admission.notificationMethod,
             }),
           });
-          if (isCloudMeteredMeeting(transcriptionOptions)) meetingUsageMeter.start(sessionId);
         }
         return result;
       },
       stop: (sessionId, reason) => {
         this.meetingAuditLog?.recordingStopped({ sessionId, reason });
-        void meetingUsageMeter.stop(sessionId);
         return stopMeetingTranscription(sessionId, reason).finally(() => {
           this._meetingAdmission.end(sessionId);
           void finishMeetingAudioRecording();
@@ -17387,9 +16949,7 @@ class IPCHandlers {
         const sessionId =
           typeof options.sessionId === "string" && options.sessionId.length > 0
             ? options.sessionId
-            : isCloudMeteredMeeting(options) && meetingPreparedSessionId
-              ? meetingPreparedSessionId
-              : crypto.randomUUID();
+            : crypto.randomUUID();
         // A refused start must not replace the owner's current recording in the lifecycle queue.
         if (requiresMeetingAdmission(this._audioFeaturePolicy.activeMeetingPolicy())) {
           const admission = this._meetingAdmission.checkStart(event.sender, {
@@ -18370,10 +17930,6 @@ class IPCHandlers {
               clientTotalMs: opts.clientTotalMs,
               sendLogs: opts.sendLogs,
               clientTranscriptionId: opts.clientTranscriptionId,
-              localDate: opts.localDate,
-              analyticsOccurredAt: opts.analyticsOccurredAt,
-              analyticsWordCount: opts.analyticsWordCount,
-              analyticsCounterVersion: opts.analyticsCounterVersion,
             }),
           });
 
@@ -18395,177 +17951,6 @@ class IPCHandlers {
         }
       }
     );
-
-    ipcMain.handle("cloud-usage", async (event) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
-
-        // Never serve entitlement from Chromium's HTTP cache: a cached
-        // response can outlive the account that produced it. The active
-        // workspace scopes the answer to that workspace's plan.
-        const response = await proxyFetch(`${apiUrl}/api/usage`, {
-          headers: withWorkspaceHeader(authHeader, this.databaseManager.activeWorkspaceId),
-          cache: "no-store",
-        });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            return { success: false, error: "Session expired", code: "AUTH_EXPIRED" };
-          }
-          if (response.status === 503) {
-            return { success: false, error: "Request timed out", code: "SERVER_ERROR" };
-          }
-          const errorData = await response.json().catch(() => ({}));
-          const message = errorData.error || `API error: ${response.status}`;
-          debugLogger.error(`Cloud usage fetch error: ${message}`);
-          return { success: false, error: message, code: errorData.code };
-        }
-
-        const data = await response.json();
-        return { success: true, ...data };
-      } catch (error) {
-        debugLogger.error("Cloud usage fetch error:", error);
-        return { success: false, error: error.message };
-      }
-    });
-
-    const fetchStripeUrl = async (event, endpoint, errorPrefix, body, expectedAuthGeneration) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
-
-        const fence =
-          expectedAuthGeneration === undefined
-            ? null
-            : captureAuthFence(tokenStore, expectedAuthGeneration);
-        const authHeader = fence
-          ? { Authorization: fence.authorization }
-          : await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
-
-        const headers = { ...authHeader };
-        const fetchOpts = { method: "POST", headers };
-        if (body) {
-          headers["Content-Type"] = "application/json";
-          fetchOpts.body = JSON.stringify(body);
-        }
-
-        const response = fence
-          ? await fence.awaitBound(() => proxyFetch(`${apiUrl}${endpoint}`, fetchOpts))
-          : await proxyFetch(`${apiUrl}${endpoint}`, fetchOpts);
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            return { success: false, error: "Session expired", code: "AUTH_EXPIRED" };
-          }
-          if (response.status === 503) {
-            return { success: false, error: "Request timed out", code: "SERVER_ERROR" };
-          }
-          const errorData = await response.json().catch(() => ({}));
-          const message = errorData.error || `API error: ${response.status}`;
-          debugLogger.error(`${errorPrefix}: ${message}`);
-          return { success: false, error: message, code: errorData.code };
-        }
-
-        const data = fence ? await fence.awaitBound(() => response.json()) : await response.json();
-        return { success: true, url: data.url };
-      } catch (error) {
-        debugLogger.error(`${errorPrefix}: ${error.message}`);
-        return {
-          success: false,
-          error: error.message,
-          ...(error.code ? { code: error.code } : {}),
-        };
-      }
-    };
-
-    ipcMain.handle("cloud-checkout", (event, opts, expectedAuthGeneration) =>
-      fetchStripeUrl(
-        event,
-        "/api/stripe/checkout",
-        "Cloud checkout error",
-        opts || undefined,
-        expectedAuthGeneration
-      )
-    );
-
-    ipcMain.handle("cloud-billing-portal", (event, expectedAuthGeneration) =>
-      fetchStripeUrl(
-        event,
-        "/api/stripe/portal",
-        "Cloud billing portal error",
-        undefined,
-        expectedAuthGeneration
-      )
-    );
-
-    ipcMain.handle("cloud-switch-plan", async (event, opts) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
-
-        const response = await proxyFetch(`${apiUrl}/api/stripe/switch-plan`, {
-          method: "POST",
-          headers: { ...authHeader, "Content-Type": "application/json" },
-          body: JSON.stringify(opts),
-        });
-
-        if (response.status === 401) {
-          return { success: false, error: "Session expired", code: "AUTH_EXPIRED" };
-        }
-        if (response.status === 503) {
-          return { success: false, error: "Request timed out", code: "SERVER_ERROR" };
-        }
-
-        const data = await response.json();
-        if (!response.ok) {
-          return { success: false, error: data.error || "Failed to switch plan" };
-        }
-        return data;
-      } catch (error) {
-        debugLogger.error(`Cloud switch plan error: ${error.message}`);
-        return { success: false, error: error.message };
-      }
-    });
-
-    ipcMain.handle("cloud-preview-switch", async (event, opts) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
-
-        const response = await proxyFetch(`${apiUrl}/api/stripe/preview-switch`, {
-          method: "POST",
-          headers: { ...authHeader, "Content-Type": "application/json" },
-          body: JSON.stringify(opts),
-        });
-
-        if (response.status === 401) {
-          return { success: false, error: "Session expired", code: "AUTH_EXPIRED" };
-        }
-        if (response.status === 503) {
-          return { success: false, error: "Request timed out", code: "SERVER_ERROR" };
-        }
-
-        const data = await response.json();
-        if (!response.ok) {
-          return { success: false, error: data.error || "Failed to preview plan change" };
-        }
-        return { success: true, ...data };
-      } catch (error) {
-        debugLogger.error(`Cloud preview switch error: ${error.message}`);
-        return { success: false, error: error.message };
-      }
-    });
 
     handleRemoteProduct("cloud-api-request", async (_event, opts) => {
       const operation = this._productRequestContext.getStore();
@@ -18619,18 +18004,6 @@ class IPCHandlers {
       }
       return handleCloudApiRequest(opts);
     });
-    ipcMain.handle("affiliate-get-candidate", () => ({
-      config: affiliateLinks.configuration(),
-      candidate: affiliateLinks.candidateForCurrentAccount(),
-      generation: tokenStore.getState().generation,
-    }));
-    ipcMain.handle("affiliate-save-candidate", (_event, input) =>
-      affiliateLinks.saveCandidate(input)
-    );
-    ipcMain.handle("affiliate-resolve-link", (_event, link, generation) =>
-      affiliateLinks.resolveLink(link, generation)
-    );
-
     ipcMain.handle("get-stt-config", handleSttConfigRequest);
 
     // Answers at once: only the device read gates a window, and the
@@ -18724,122 +18097,6 @@ class IPCHandlers {
     });
 
     ipcMain.handle("get-note-recording-config", handleNoteRecordingConfigRequest);
-
-    handleRemoteFile("transcribe-audio-file-cloud", async (cancel, event, filePath, opts = {}) => {
-      const requestId = typeof opts?.requestId === "string" ? opts.requestId : null;
-      const purpose = audioFilePurpose(filePath, opts.purpose);
-      return runAudioJob(event, purpose, cancel, async (signal) => {
-        let cleanupUpload = null;
-        try {
-          signal.throwIfAborted();
-          if (typeof filePath !== "string") {
-            return { success: false, error: "Invalid file path" };
-          }
-          const realCloud = resolveAllowedAudioPath(filePath);
-          if (!realCloud) return { success: false, error: "File path not allowed" };
-
-          const apiUrl = getApiUrl();
-          if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
-
-          const authHeader = await getAuthHeader(event);
-          if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
-
-          const multipartFields = {
-            source: purpose === "dictation" ? "dictation" : "file_upload",
-            ...(purpose === "dictation"
-              ? fourierDictationFields(opts.fourierAccount, opts.language, authHeader, event)
-              : opts.purpose !== "dictation"
-                ? {
-                    ...(opts.language && opts.language !== "auto"
-                      ? { language: opts.language }
-                      : {}),
-                    ...(typeof opts.prompt === "string" && opts.prompt.trim()
-                      ? { prompt: opts.prompt.trim() }
-                      : {}),
-                  }
-                : {}),
-            clientType: "desktop",
-            appVersion: app.getVersion(),
-            clientVersion: app.getVersion(),
-            sessionId: this.sessionId,
-          };
-
-          const fileSize = fs.statSync(realCloud).size;
-
-          if (fileSize > CLOUD_INLINE_LIMIT) {
-            debugLogger.debug("Large file detected, using client-side chunking", {
-              fileSize,
-              filePath: path.basename(realCloud),
-            });
-            const { text, segments, warning, failedChunks, totalChunks } =
-              await chunkedCloudTranscribe({
-                filePath: realCloud,
-                apiUrl,
-                policyHeaders: withPolicyHeaders(authHeader),
-                multipartFields,
-                onProgress: (payload) =>
-                  event.sender.send("upload-transcription-progress", payload),
-                signal,
-                snapToSilence: purpose !== "dictation",
-              });
-            return {
-              success: true,
-              text,
-              ...(segments?.length ? { segments } : {}),
-              ...(warning ? { warning, failedChunks, totalChunks } : {}),
-            };
-          }
-
-          const upload = await prepareProviderUpload(realCloud, { signal });
-          cleanupUpload = upload.cleanup;
-          const { body, boundary } = buildMultipartBody(
-            fs.readFileSync(upload.path),
-            path.basename(upload.path),
-            providerContentType(upload.path),
-            multipartFields
-          );
-          const url = new URL(`${apiUrl}/api/transcribe`);
-          const data = await postMultipart(url, body, boundary, withPolicyHeaders(authHeader), {
-            signal: AbortSignal.any([
-              ...(signal ? [signal] : []),
-              AbortSignal.timeout(CLOUD_UPLOAD_TIMEOUT_MS),
-            ]),
-            session: getInlineCloudUploadSession(),
-          });
-          const result = interpretTranscribeResponse(data);
-          const inlineSegments = Array.isArray(result.segments)
-            ? result.segments
-                .filter(
-                  (seg) =>
-                    typeof seg?.text === "string" &&
-                    seg.text.trim() &&
-                    Number.isFinite(seg.start) &&
-                    Number.isFinite(seg.end)
-                )
-                .map((seg) => ({
-                  start: Math.max(0, seg.start),
-                  end: Math.max(seg.start, seg.end),
-                  text: seg.text.trim(),
-                }))
-            : [];
-
-          return {
-            success: true,
-            text: result.text,
-            ...(inlineSegments.length > 0 ? { segments: inlineSegments } : {}),
-          };
-        } catch (error) {
-          if (signal?.aborted) {
-            debugLogger.debug("Cloud audio file transcription cancelled", { requestId });
-            return { success: false, error: "Cancelled", code: "UPLOAD_CANCELLED" };
-          }
-          debugLogger.error("Cloud audio file transcription error", { error: error.message });
-          return toPolicyFailure(error);
-        } finally {
-          cleanupUpload?.();
-        }
-      });
-    });
 
     // Unknown or already-finished request ids are a no-op.
     ipcMain.handle("cancel-upload-transcription", async (_event, requestId) => {
@@ -19341,116 +18598,6 @@ class IPCHandlers {
       }
     );
 
-    ipcMain.handle("get-referral-stats", async (event) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) {
-          throw new Error("OpenWhispr API URL not configured");
-        }
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) {
-          throw new Error("Not authenticated");
-        }
-
-        const response = await proxyFetch(`${apiUrl}/api/referrals/stats`, {
-          headers: {
-            ...authHeader,
-          },
-        });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            throw new Error("Unauthorized - please sign in");
-          }
-          if (response.status === 503) {
-            throw new Error("Service temporarily unavailable");
-          }
-          throw new Error(`Failed to fetch referral stats: ${response.status}`);
-        }
-
-        const data = await response.json();
-        return data;
-      } catch (error) {
-        debugLogger.error("Error fetching referral stats:", error);
-        throw error;
-      }
-    });
-
-    ipcMain.handle("send-referral-invite", async (event, email) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) {
-          throw new Error("OpenWhispr API URL not configured");
-        }
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) {
-          throw new Error("Not authenticated");
-        }
-
-        const response = await proxyFetch(`${apiUrl}/api/referrals/invite`, {
-          method: "POST",
-          headers: {
-            ...authHeader,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ email }),
-        });
-
-        if (!response.ok) {
-          let errorMessage = `Failed to send invite: ${response.status}`;
-          try {
-            const errorData = await response.json();
-            if (errorData.error) errorMessage = errorData.error;
-          } catch (_) {}
-          throw new Error(errorMessage);
-        }
-
-        const data = await response.json();
-        return data;
-      } catch (error) {
-        debugLogger.error("Error sending referral invite:", error);
-        throw error;
-      }
-    });
-
-    ipcMain.handle("get-referral-invites", async (event) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) {
-          throw new Error("OpenWhispr API URL not configured");
-        }
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) {
-          throw new Error("Not authenticated");
-        }
-
-        const response = await proxyFetch(`${apiUrl}/api/referrals/invites`, {
-          headers: {
-            ...authHeader,
-          },
-        });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            throw new Error("Unauthorized - please sign in");
-          }
-          if (response.status === 503) {
-            throw new Error("Service temporarily unavailable");
-          }
-          throw new Error(`Failed to fetch referral invites: ${response.status}`);
-        }
-
-        const data = await response.json();
-        return data;
-      } catch (error) {
-        debugLogger.error("Error fetching referral invites:", error);
-        throw error;
-      }
-    });
-
     ipcMain.handle("get-model-cache-root", () => {
       const { getCacheRoot } = require("./modelDirUtils");
       return getCacheRoot();
@@ -19515,10 +18662,7 @@ class IPCHandlers {
       }
     });
 
-    ipcMain.handle(
-      "get-model-registry-updates",
-      () => process.env.OPENWHISPR_MODEL_REGISTRY_MODE !== "bundled"
-    );
+    ipcMain.handle("get-model-registry-updates", () => modelRegistryUpdatesEnabled());
 
     ipcMain.handle("set-model-registry-updates", async (event, enabled) => {
       try {

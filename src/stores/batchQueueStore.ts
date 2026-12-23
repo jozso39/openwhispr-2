@@ -169,7 +169,6 @@ export function processBatchQueue(
   const usesSarvamKey =
     config.cloudTranscriptionProvider === "sarvam" &&
     !config.useLocalWhisper &&
-    !config.isOpenWhisprCloud &&
     config.transcriptionMode !== "self-hosted";
   const snapshotApiKey = usesSarvamKey ? "" : config.getApiKey();
   const transcription: FileTranscriptionConfig = {

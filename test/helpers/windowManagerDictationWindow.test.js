@@ -457,27 +457,6 @@ test("a real drag marks the pill as manually positioned", async () => {
   assert.equal(manager._mainWindowPlacementCoordinator.hasManualPosition(), true);
 });
 
-test("prepare-dictation goes out only for a press the onboarding demo allows", () => {
-  const manager = new WindowManager();
-  manager.hotkeyManager = { isInListeningMode: () => false };
-  const sent = [];
-  manager.mainWindow = {
-    isDestroyed: () => false,
-    isMinimized: () => false,
-    isVisible: () => true,
-    showInactive: () => undefined,
-    hide: () => undefined,
-    webContents: { send: (channel, payload) => sent.push({ channel, payload }) },
-  };
-  manager.beginOnboardingDemo("assistant");
-  sent.length = 0;
-
-  manager.sendPrepareDictation();
-  manager.sendPrepareDictation({ inputKind: "assistant" });
-
-  assert.deepEqual(sent, [{ channel: "prepare-dictation", payload: undefined }]);
-});
-
 // The normal app: onboarding is over.
 function normalWindowManager() {
   const manager = new WindowManager();
@@ -503,10 +482,9 @@ test("Ask assistant opens the agent window, never the dictation pill", () => {
   assert.deepEqual(events, [["agent", { layout: "typing" }]]);
 });
 
-// Every voice-assistant press ends in sendToggleVoiceAgent: during onboarding
-// it records in the dictation window for the assistant demo, and otherwise it
-// is the agent window's.
-test("agent hotkey presses reach the agent window, except onboarding's demo", () => {
+// Every voice-assistant press ends in sendToggleVoiceAgent, which onboarding holds
+// off until it is over.
+test("agent hotkey presses reach the agent window, except during onboarding", () => {
   const events = [];
   const fakeMainWindow = {
     isDestroyed: () => false,
@@ -524,13 +502,9 @@ test("agent hotkey presses reach the agent window, except onboarding's demo", ()
   const onboarding = new WindowManager();
   onboarding.mainWindow = fakeMainWindow;
   onboarding.agentWindow = agentWindow;
-  onboarding.beginOnboardingDemo("assistant");
   events.length = 0;
   onboarding.sendToggleVoiceAgent();
-  assert.deepEqual(events, [
-    ["main", "prepare-dictation"],
-    ["main", "toggle-voice-agent"],
-  ]);
+  assert.deepEqual(events, []);
 
   events.length = 0;
   const manager = normalWindowManager();

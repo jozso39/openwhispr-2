@@ -29,7 +29,7 @@ test("enterprise-only transcription policy resolves meeting mode and provider be
       _providerSettingsMigrated: "1",
       uploadTranscriptionMigrated: "true",
       meetingFollowsTranscription: "false",
-      meetingTranscriptionMode: "openwhispr",
+      meetingTranscriptionMode: "local",
       meetingCloudTranscriptionProvider: "openai",
     },
   });
@@ -59,7 +59,7 @@ test("enterprise-only transcription policy resolves meeting mode and provider be
       isTranscriptionContextAllowed(usePolicyStore.getState(), getSettings(), "meeting"),
       true
     );
-    assert.equal(useSettingsStore.getState().meetingTranscriptionMode, "openwhispr");
+    assert.equal(useSettingsStore.getState().meetingTranscriptionMode, "local");
   }
 });
 

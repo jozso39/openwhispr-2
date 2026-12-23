@@ -94,20 +94,11 @@ function productOperationAllowed(snapshot, appVersion, channel, args = []) {
     // Notes and folders also carry deliberate sharing/team work, so their
     // uploads follow the API's existing exception to the backup restriction.
     const backupOnly =
-      (!["GET", "DELETE"].includes(method) &&
-        (/^\/api\/(transcriptions|dictionary|snippets|skills|conversations)\/(create|batch-create|update|messages)$/.test(
-          path
-        ) ||
-          /^\/api\/v1\/(dictionary|snippets)\/(create|[^/]+)$/.test(path) ||
-          /^\/api\/(analytics\/events\/batch|activation\/(device|batch)|product-events\/(batch|app-session))$/.test(
-            path
-          ))) ||
-      (method === "PATCH" &&
-        path === "/api/analytics/participation" &&
-        request.body?.enabled === true) ||
-      (method === "GET" &&
-        (path === "/api/leaderboard/domain" ||
-          /^\/api\/workspaces\/[^/]+\/leaderboard$/.test(path)));
+      !["GET", "DELETE"].includes(method) &&
+      (/^\/api\/(transcriptions|dictionary|snippets|skills|conversations)\/(create|batch-create|update|messages)$/.test(
+        path
+      ) ||
+        /^\/api\/v1\/(dictionary|snippets)\/(create|[^/]+)$/.test(path));
     if (backupOnly && !rules.isCloudBackupAllowed(state)) return false;
     if (path === "/api/agent/screen-context" && !rules.isScreenContextAllowed(state)) return false;
     const operation =
@@ -164,8 +155,7 @@ function productOperationAllowed(snapshot, appVersion, channel, args = []) {
       ? rules.isModeAllowedByPolicy(state, "llm", "local")
       : rules.isLlmSelectionAllowed(state, { mode, provider });
   if (channel === "batch-transcription") return transcription(args[0]);
-  if (["cloud-transcribe", "transcribe-audio-file-cloud"].includes(channel))
-    return transcription({ mode: "openwhispr", provider: "" });
+  if (channel === "cloud-transcribe") return transcription({ mode: "openwhispr", provider: "" });
   if (
     [
       "transcribe-local-whisper",

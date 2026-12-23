@@ -4,14 +4,10 @@ import App from "./App.jsx";
 import appLogo from "./assets/logo.svg";
 import MeetingNotificationOverlay from "./components/MeetingNotificationOverlay.tsx";
 import { PermissionGuideOverlay } from "./components/onboarding/PermissionGuideOverlay";
-import ReauthenticationScreen from "./components/ReauthenticationScreen.tsx";
 import BackgroundModelDownloadTray from "./components/onboarding/BackgroundModelDownloadTray.tsx";
 import { SettingsHost } from "./components/SettingsHost.tsx";
 import {
-  createOnboardingSession,
   keepsOnboardingStepThroughPolicyRefetch,
-  LEGACY_ONBOARDING_STEP_KEY,
-  ONBOARDING_FLOW_VERSION,
   ONBOARDING_SESSION_KEY,
 } from "./components/onboarding/flow";
 import { useAuth } from "./hooks/useAuth";
@@ -20,17 +16,10 @@ import { useTheme } from "./hooks/useTheme";
 import { mirrorActiveAccountScope } from "./lib/accountScopeMirror";
 import { usePolicyStore } from "./stores/policyStore";
 import { useSettingsStore } from "./stores/settingsStore";
-import { signOut } from "./lib/auth";
-import { Button } from "./components/ui/button";
 import { resolveSettledControlPanelWindowMode } from "./utils/controlPanelWindowMode.ts";
-import { resolveMacAccessibilityReadiness } from "./utils/macAccessibilityReadiness.ts";
 import { isAgentWindow, isControlPanelWindow } from "./utils/windowContext.ts";
 
-// Either marker means the flow is mid-way: the legacy step key is kept for
-// back-compat, the v2 session is what the rebuilt flow actually persists.
-const isOnboardingInProgress = () =>
-  localStorage.getItem(LEGACY_ONBOARDING_STEP_KEY) !== null ||
-  localStorage.getItem(ONBOARDING_SESSION_KEY) !== null;
+const isOnboardingInProgress = () => localStorage.getItem(ONBOARDING_SESSION_KEY) !== null;
 
 const ControlPanel = React.lazy(() => import("./components/ControlPanel.tsx"));
 const OnboardingFlow = React.lazy(() => import("./components/OnboardingFlow.tsx"));
@@ -43,7 +32,6 @@ export default function AppRouter() {
   const policyCode = usePolicyStore((state) => state.code);
   const policyStatus = usePolicyStore((state) => state.status);
   const localOnly = usePolicyStore((state) => state.localOnly);
-  const workspaceRequired = usePolicyStore((state) => state.workspaceRequired);
   useEffect(() => {
     void usePolicyStore.getState().bootstrap();
   }, []);
@@ -60,19 +48,7 @@ export default function AppRouter() {
     return <LoadingFallback message={t("common.devicePolicyInvalid")} error />;
   }
   if (localOnly && policyStatus === "error") {
-    return (
-      <LoadingFallback
-        error
-        message={t(
-          workspaceRequired ? "common.deviceWorkspaceUnavailable" : "common.managedPolicyConflict"
-        )}
-        action={
-          workspaceRequired ? (
-            <Button onClick={() => void signOut()}>{t("common.logout")}</Button>
-          ) : undefined
-        }
-      />
-    );
+    return <LoadingFallback error message={t("common.managedPolicyConflict")} />;
   }
   const params = window.location.search;
 
@@ -96,6 +72,7 @@ export default function AppRouter() {
 }
 
 function MainApp() {
+  const { t } = useTranslation();
   const { isSignedIn, isGracePeriodOnly, isLoaded: authLoaded } = useAuth();
   const policyStatus = usePolicyStore((state) => state.status);
   const localOnly = usePolicyStore((state) => state.localOnly);
@@ -122,13 +99,11 @@ function MainApp() {
       policyAccountId,
       lastResolvedAccountId: lastResolvedPolicyAccount.current,
     });
-  const [needsReauth, setNeedsReauth] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [postOnboardingSettingsSection, setPostOnboardingSettingsSection] = useState(undefined);
 
   const isControlPanel = isControlPanelWindow();
   const isDictationPanel = !isControlPanel;
-  // Covers every surface this window hosts: onboarding, reauth, the panel.
+  // Covers every surface this window hosts: onboarding, the panel.
   useControlPanelWindowDrag(isControlPanel);
 
   useEffect(() => {
@@ -171,12 +146,8 @@ function MainApp() {
     if (!authLoaded) return;
 
     const onboardingCompleted = localStorage.getItem("onboardingCompleted") === "true";
-    const authSkipped =
-      localStorage.getItem("authenticationSkipped") === "true" ||
-      localStorage.getItem("skipAuth") === "true";
-    const onboardingInProgress = isOnboardingInProgress();
     const isReturningUser =
-      !onboardingCompleted && isSignedIn && !isGracePeriodOnly && !onboardingInProgress;
+      !onboardingCompleted && isSignedIn && !isGracePeriodOnly && !isOnboardingInProgress();
 
     if (isReturningUser) {
       localStorage.setItem("onboardingCompleted", "true");
@@ -184,19 +155,7 @@ function MainApp() {
 
     const resolved = localStorage.getItem("onboardingCompleted") === "true";
 
-    if (isControlPanel) {
-      if (!resolved) {
-        // Required sign-in mounts before the flow, but OAuth reloads still need its progress marker.
-        if (requireSignIn && !onboardingInProgress) {
-          localStorage.setItem(ONBOARDING_SESSION_KEY, JSON.stringify(createOnboardingSession()));
-        }
-        setShowOnboarding(true);
-      } else if (!isSignedIn && !localOnly && (requireSignIn || !authSkipped)) {
-        setNeedsReauth(true);
-      } else {
-        setNeedsReauth(false);
-      }
-    }
+    if (isControlPanel && !resolved) setShowOnboarding(true);
 
     if (isDictationPanel && !resolved) {
       // Keep the dictation overlay hidden during onboarding — OnboardingFlow
@@ -205,37 +164,22 @@ function MainApp() {
     }
 
     setIsLoading(false);
-  }, [
-    authLoaded,
-    isControlPanel,
-    isDictationPanel,
-    isGracePeriodOnly,
-    isSignedIn,
-    localOnly,
-    requireSignIn,
-  ]);
+  }, [authLoaded, isControlPanel, isDictationPanel, isGracePeriodOnly, isSignedIn]);
 
   useEffect(() => {
     if (!isControlPanel || !authLoaded) return;
-    // Fast path: a user who already finished onboarding can never enter the
-    // compact flow only when their session or guest choice is still valid.
-    // Signed-out account users fall through so reauthentication can select the
-    // compact window without first flashing restored control-panel dimensions.
+    // Fast path: a user who already finished onboarding never enters the compact flow.
     const completed = localStorage.getItem("onboardingCompleted") === "true";
-    const authSkipped =
-      localStorage.getItem("authenticationSkipped") === "true" ||
-      localStorage.getItem("skipAuth") === "true";
-    if (completed && !isOnboardingInProgress() && (isSignedIn || authSkipped)) {
+    if (completed && !isOnboardingInProgress()) {
       void window.electronAPI?.setOnboardingWindowMode?.("restore");
     }
-  }, [authLoaded, isControlPanel, isSignedIn]);
+  }, [authLoaded, isControlPanel]);
 
   const settledControlPanelWindowMode = resolveSettledControlPanelWindowMode({
     isControlPanel,
     isLoading,
     isWaitingForPolicyStart,
     showOnboarding,
-    needsReauth,
   });
 
   useEffect(() => {
@@ -250,46 +194,17 @@ function MainApp() {
     if (isLoading || isWaitingForPolicyStart) return;
 
     const onboardingCompleted = localStorage.getItem("onboardingCompleted") === "true";
-    const normalAppVisible =
-      onboardingCompleted && (!isControlPanel || (!showOnboarding && !needsReauth));
-    const authSkipped =
-      localStorage.getItem("authenticationSkipped") === "true" ||
-      localStorage.getItem("skipAuth") === "true";
+    const normalAppVisible = onboardingCompleted && (!isControlPanel || !showOnboarding);
     // Main starts fail-closed. Only a renderer that has resolved the route and
     // actually committed the normal app may release global hotkeys and popup
     // surfaces; fresh installs and onboarding reloads keep them suppressed.
     void window.electronAPI?.setOnboardingActive?.(!normalAppVisible);
-    let cancelled = false;
-    void resolveMacAccessibilityReadiness({
-      normalAppVisible,
-      isControlPanel,
-      isSignedIn,
-      authSkipped,
-      // The hidden dictation window cannot resolve Better Auth itself. Its
-      // persisted main-process scope proves this is a validated returning user.
-      readActiveAccountScope: window.electronAPI?.getActiveAccountScope,
-    }).then((readiness) => {
-      if (!cancelled && readiness) {
-        window.electronAPI?.markMacAccessibilityFeaturesReady?.(readiness.expectedAccountScope);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [isControlPanel, isLoading, isSignedIn, isWaitingForPolicyStart, needsReauth, showOnboarding]);
+    if (normalAppVisible) window.electronAPI?.markMacAccessibilityFeaturesReady?.();
+  }, [isControlPanel, isLoading, isWaitingForPolicyStart, showOnboarding]);
 
-  const handleOnboardingComplete = (options) => {
-    if (options?.openSettings) {
-      setPostOnboardingSettingsSection("transcription");
-    }
+  const handleOnboardingComplete = () => {
     setShowOnboarding(false);
     localStorage.setItem("onboardingCompleted", "true");
-    // The onboarding milestone: only this real completion records it, never the
-    // returning-user assignment above or a resumed session.
-    void window.electronAPI?.recordOnboardingCompleted?.({
-      setupMode: options?.setupMode ?? null,
-      flowVersion: `desktop-onboarding-${ONBOARDING_FLOW_VERSION}`,
-    });
   };
 
   // isLoading clears once the onboarding effect has run, which itself waits
@@ -300,7 +215,8 @@ function MainApp() {
   }
 
   if (isControlPanel && requireSignIn && !isSignedIn) {
-    return <ReauthenticationScreen requiredByDevice onAuthComplete={() => setNeedsReauth(false)} />;
+    // The device policy asks for an account, and JožinWispr has no sign-in.
+    return <LoadingFallback error message={t("common.managedPolicyConflict")} />;
   }
 
   if (isControlPanel && showOnboarding) {
@@ -312,22 +228,9 @@ function MainApp() {
     );
   }
 
-  if (isControlPanel && needsReauth) {
-    return (
-      <ReauthenticationScreen
-        onContinueWithoutAccount={() => {
-          localStorage.setItem("authenticationSkipped", "true");
-          localStorage.setItem("skipAuth", "true");
-          setNeedsReauth(false);
-        }}
-        onAuthComplete={() => setNeedsReauth(false)}
-      />
-    );
-  }
-
   return isControlPanel ? (
     <Suspense fallback={<LoadingFallback />}>
-      <SettingsHost initialSection={postOnboardingSettingsSection}>
+      <SettingsHost>
         {(settingsNavigation) => <ControlPanel settingsNavigation={settingsNavigation} />}
       </SettingsHost>
       <BackgroundModelDownloadTray />
@@ -337,7 +240,7 @@ function MainApp() {
   );
 }
 
-function LoadingFallback({ message, error = false, action }) {
+function LoadingFallback({ message, error = false }) {
   const { t } = useTranslation();
   const fallbackMessage = message || t("common.loading");
 
@@ -361,7 +264,6 @@ function LoadingFallback({ message, error = false, action }) {
             {fallbackMessage}
           </p>
         )}
-        {action}
       </div>
     </div>
   );

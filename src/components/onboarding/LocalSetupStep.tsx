@@ -272,7 +272,6 @@ function SetupRow({
   progress,
   started,
   switchable,
-  cloudAllowed,
   onToggle,
   onRetry,
 }: {
@@ -283,7 +282,6 @@ function SetupRow({
   progress: LocalSetupRowProgress;
   started: boolean;
   switchable: boolean;
-  cloudAllowed: boolean;
   onToggle: () => void;
   onRetry: () => void;
 }): ReactElement {
@@ -305,15 +303,7 @@ function SetupRow({
     >
       {t("onboarding.rehaul.localSetup.retry")}
     </button>
-  ) : unavailable ? (
-    // The organization's allow-list rules this row out, not the computer, so Cloud isn't the advice.
-    cloudAllowed &&
-    row.reason !== "organization" && (
-      <span className={`ms-1.5 shrink-0 ${BADGE_CLASS}`}>
-        {t("onboarding.rehaul.localSetup.badge.cloud")}
-      </span>
-    )
-  ) : switchable ? (
+  ) : switchable && !unavailable ? (
     <span className={`ms-1.5 shrink-0 ${BADGE_CLASS}`}>
       {t("onboarding.rehaul.localSetup.badge.optional")}
     </span>
@@ -398,12 +388,10 @@ function SetupRow({
 export function LocalSetupStep({
   plan,
   onProceed,
-  onUseCloud,
 }: {
   plan: LocalSetupPlan;
   /** handOff is taken once onboarding can finish, so a failed finish leaves the downloads here. */
   onProceed: (handOff: () => LocalSetupHandOff) => void;
-  onUseCloud?: () => void;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const { space, settled: spaceSettled } = useLocalSetupSpace();
@@ -564,8 +552,6 @@ export function LocalSetupStep({
               progress={downloads.rows[row.id]}
               started={downloads.started}
               switchable={row.id !== "dictation"}
-              // Cloud is advice only where this step can lead there (onUseCloud).
-              cloudAllowed={plan.cloudAllowed && Boolean(onUseCloud)}
               onToggle={() => row.id !== "dictation" && toggle(row.id)}
               onRetry={() => downloads.retry(row.id)}
             />
@@ -597,16 +583,6 @@ export function LocalSetupStep({
             t("onboarding.rehaul.localSetup.button.download")
           )}
         </Button>
-        {plan.cloudAllowed && onUseCloud && (
-          <button
-            type="button"
-            data-local-setup-use-cloud=""
-            onClick={onUseCloud}
-            className="onboarding-pressable h-9 w-full rounded-[38px] border border-[var(--onboarding-control-border)] px-5 text-xs font-medium leading-[1.4] text-[var(--onboarding-text-secondary)] hover:bg-[var(--onboarding-surface-hover)] hover:text-[var(--onboarding-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--onboarding-accent)_35%,transparent)]"
-          >
-            {t("onboarding.rehaul.localSetup.button.useCloud")}
-          </button>
-        )}
       </div>
       <p
         data-local-setup-foot=""

@@ -125,44 +125,12 @@ async function setup(t) {
   return { render, gates, setNarrowWithNote, finishes: () => finishes };
 }
 
-test("an accepted invitation hands the gate to the structure intro it opens", async (t) => {
-  const { render, gates, finishes } = await setup(t);
-
-  await render({ entry: ENTRY, handOff: true });
-
-  assert.equal(finishes(), 1);
-  assert.equal(globalThis.__structureIntro.open, true);
-  assert.deepEqual(gates(), ["notesStructureIntro"]);
-});
-
 test("a join with no intro to show releases the gate once Notes has mounted", async (t) => {
   const { render, gates, finishes } = await setup(t);
 
   await render({ entry: null, handOff: true });
 
   assert.equal(finishes(), 1);
-  assert.equal(globalThis.__structureIntro.open, false);
-  assert.deepEqual(gates(), []);
-});
-
-test("an invitation accepted in the side panel holds the gate until its intro can open", async (t) => {
-  const { render, gates, setNarrowWithNote } = await setup(t);
-  await setNarrowWithNote(true);
-
-  await render({ entry: ENTRY, handOff: true });
-  assert.equal(globalThis.__structureIntro.open, false);
-  assert.deepEqual(gates(), []);
-
-  await setNarrowWithNote(false);
-  assert.equal(globalThis.__structureIntro.open, true);
-  assert.deepEqual(gates(), ["notesStructureIntro"]);
-
-  // Closing it releases the gate although the invited space never synced, and the intro
-  // doesn't come back each time the side panel closes.
-  await React.act(async () => globalThis.__structureIntro.onOpenChange(false));
-  assert.deepEqual(gates(), []);
-  await setNarrowWithNote(true);
-  await setNarrowWithNote(false);
   assert.equal(globalThis.__structureIntro.open, false);
   assert.deepEqual(gates(), []);
 });

@@ -550,7 +550,7 @@ test("R1-L4: Sarvam baseKeyterms filters empty entries consistently with persona
   );
 });
 
-test("Gemini fallback checks cancellation after fetchProviders and keeps cloud mode on local-to-cloud recovery", async (t) => {
+test("Gemini fallback checks cancellation after fetchProviders", async (t) => {
   const { api, notes } = createElectronAPI();
   const startCalls = [];
   let releaseProvidersFetch;
@@ -594,7 +594,7 @@ test("Gemini fallback checks cancellation after fetchProviders and keeps cloud m
   );
   const store = await vite.ssrLoadModule("/stores/meetingRecordingStore.ts");
 
-  // Case 1: Start cancelled while fetchProviders() is in flight -> MUST NOT call fallback start.
+  // Start cancelled while fetchProviders() is in flight -> MUST NOT call fallback start.
   useSettingsStore.setState({ meetingTranscriptionMode: "openwhispr" });
   useStreamingProvidersStore.setState({
     providers: [
@@ -619,83 +619,5 @@ test("Gemini fallback checks cancellation after fetchProviders and keeps cloud m
     startCalls.length,
     1,
     "cancelled start must never launch an orphaned fallback meetingTranscriptionStart"
-  );
-
-  // Case 2: Local-to-cloud recovery fallback stays on cloud (mode: "openwhispr") instead of reverting to local.
-  startCalls.length = 0;
-  releaseProvidersFetch = null;
-  const auth = await vite.ssrLoadModule("/lib/authRequestContext.ts");
-  const recovery = await vite.ssrLoadModule("/stores/meetingModelRecovery.ts");
-  globalThis.window.location = { origin: "https://desktop.openwhispr.test" };
-  api.authGetTokenState = async () => ({ token: "fixture", generation: 1 });
-  api.getSpaces = async () => [{ id: 1, kind: "private", cloud_workspace_id: null }];
-  notes.set(NOTE_ID, { id: NOTE_ID, space_id: 1, transcript: "", deleted_at: null });
-  api.checkModelStatus = async () => ({ isDownloaded: true });
-  await auth.handleAuthRequestSuccess({
-    data: { user: { id: "member" }, session: { id: "session" } },
-    response: new Response("{}"),
-    request: {
-      url: "/get-session",
-      headers: new Headers({ Authorization: "Bearer fixture" }),
-      openWhisprAuthGeneration: 1,
-    },
-  });
-  assert.equal(auth.commitValidatedAuthContext(1, "member"), true);
-  useSettingsStore.setState({
-    meetingTranscriptionMode: "local",
-    meetingLocalTranscriptionProvider: "whisper",
-    meetingWhisperModel: "base",
-    whisperModel: "base",
-    isSignedIn: true,
-    cloudBackupEnabled: true,
-  });
-  useStreamingProvidersStore.setState({
-    providers: [
-      {
-        id: "gemini",
-        name: "Gemini",
-        models: [{ id: "gemini-3.5-transcribe-live", name: "Gemini", default: true }],
-      },
-      {
-        id: "deepgram",
-        name: "Deepgram",
-        models: [{ id: "nova-3", name: "Nova 3", default: true }],
-      },
-    ],
-  });
-  assert.equal(recovery.canUseMeetingRecoveryCloud(), true);
-  let localAttempted = false;
-  api.meetingTranscriptionStart = async (opts) => {
-    startCalls.push(opts);
-    if (opts.provider === "local" && !localAttempted) {
-      localAttempted = true;
-      return { success: false, code: "MEETING_LOCAL_MODEL_MISSING", error: "Missing model" };
-    }
-    if (opts.provider === "gemini-realtime") {
-      return { success: false, code: "MEETING_GEMINI_UNAVAILABLE", error: "Gateway unavailable" };
-    }
-    return { success: true, systemAudioMode: "native", systemAudioStrategy: "native" };
-  };
-
-  const recoverPromise = store.startRecording(START_ARGS);
-  let req = null;
-  for (let i = 0; i < 40 && !req; i += 1) {
-    req = recovery.useMeetingModelRecovery.getState().request;
-    if (!req) await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  assert.ok(req, "model recovery request should open after local model miss");
-  recovery.answerMeetingModelRecovery(req.sessionId, { kind: "cloud" });
-  const started = await recoverPromise;
-  assert.equal(started, true);
-  await store.stopRecording();
-  assert.equal(startCalls.length, 2, "cloud gemini -> cloud deepgram fallback");
-  assert.equal(startCalls[0].provider, "gemini-realtime");
-  assert.equal(startCalls[0].mode, "openwhispr");
-  assert.equal(startCalls[1].provider, "deepgram-realtime");
-  assert.equal(startCalls[1].mode, "openwhispr");
-  assert.equal(
-    useSettingsStore.getState().meetingTranscriptionMode,
-    "local",
-    "user setting stays local while recovered fallback stayed on cloud"
   );
 });

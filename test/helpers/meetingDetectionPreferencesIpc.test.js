@@ -155,7 +155,6 @@ test("disabled audio features refuse direct IPC calls before native, network or 
     "download-url-audio",
     "transcribe-audio-file",
     "diarize-audio-file",
-    "transcribe-audio-file-cloud",
     "transcribe-audio-file-byok",
   ]) {
     const result = await handlers.get(channel)({ sender: {} });

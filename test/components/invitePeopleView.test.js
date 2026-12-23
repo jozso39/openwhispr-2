@@ -381,39 +381,6 @@ test("suggestions render as a listbox while typing", async (t) => {
   assert.doesNotMatch(render({ draft: "bo" }), /role="listbox"/);
 });
 
-test("the seats warning offers Upgrade to billing managers and keeps Send enabled", async (t) => {
-  const { render } = await loadView(t);
-  const upgrades = [];
-  const state = { recipients: drafts(3), seats: { purchasedLeft: 1, ceilingLeft: 490 } };
-
-  const markup = render(state, { canManageBilling: true, onUpgrade: () => upgrades.push(true) });
-
-  const [bar, ...rest] = bars(markup);
-  assert.deepEqual(rest, []);
-  assert.equal(bar.tone, "warning");
-  assert.match(
-    bar.body,
-    /workspaces\.invite\.seatsLeft\|\{&quot;count&quot;:1,&quot;excess&quot;:2\}/
-  );
-  assert.equal(bar.action, "workspaces.invite.upgrade");
-  assert.doesNotMatch(primaryButton(markup), /disabled=""/);
-  assert.match(primaryButton(markup), /workspaces\.invite\.submit\|\{&quot;count&quot;:3\}/);
-});
-
-test("Upgrade isn't offered while a send is running", async (t) => {
-  const { render } = await loadView(t);
-
-  // A chip still counted as sendable, so the warning itself stays up.
-  const markup = render(
-    { phase: "sending", recipients: drafts(3), seats: { purchasedLeft: 1, ceilingLeft: 490 } },
-    { canManageBilling: true, onUpgrade: () => {} }
-  );
-
-  const [bar] = bars(markup);
-  assert.match(bar.body, /workspaces\.invite\.seatsLeft\|/);
-  assert.equal(bar.action, null);
-});
-
 test("admins without billing are told to ask the owner", async (t) => {
   const { render } = await loadView(t);
   const state = { recipients: drafts(3), seats: { purchasedLeft: 1, ceilingLeft: null } };
@@ -432,21 +399,6 @@ test("admins without billing are told to ask the owner", async (t) => {
     /workspaces\.invite\.seatsLeft\|\{&quot;count&quot;:1,&quot;excess&quot;:2\}/
   );
   assert.equal(unnamed.action, null);
-});
-
-test("no seats left offers Upgrade to billing managers and never says to remove everyone", async (t) => {
-  const { render } = await loadView(t);
-  const state = { recipients: drafts(3), seats: { purchasedLeft: -2, ceilingLeft: 490 } };
-
-  const markup = render(state, { canManageBilling: true, onUpgrade: () => {} });
-
-  const [bar, ...rest] = bars(markup);
-  assert.deepEqual(rest, []);
-  assert.equal(bar.tone, "warning");
-  assert.match(bar.body, /workspaces\.invite\.seatsNone/);
-  assert.doesNotMatch(bar.body, /seatsLeft/);
-  assert.equal(bar.action, "workspaces.invite.upgrade");
-  assert.doesNotMatch(primaryButton(markup), /disabled=""/);
 });
 
 test("no seats left tells admins without billing to ask the owner", async (t) => {

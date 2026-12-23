@@ -56,18 +56,12 @@ function inventoryByFile(inventory) {
 // multiple fields in the same component and makes any new or reclassified
 // consumer require an explicit policy decision in this test.
 const EXPECTED_SHARED_FIELD_DIRECTIONS = {
-  "src/components/ApiKeysSection.tsx": ["auto"],
-  "src/components/AuthenticationStep.tsx": ["ltr", "auto", "ltr", "ltr", "ltr"],
   "src/components/CreateWorkspaceDialog.tsx": ["auto"],
-  "src/components/CreatorLinkField.tsx": ["ltr"],
   "src/components/DictionaryView.tsx": ["auto"],
   "src/components/EnterpriseProviderConfig.tsx": ["ltr", "ltr", "ltr", "ltr", "ltr"],
-  "src/components/ForgotPasswordView.tsx": ["ltr"],
-  "src/components/LeaderboardSection.tsx": ["ltr"],
   "src/components/SnippetsView.tsx": ["auto", "auto", "auto"],
   // A typed answer in any script; an API key, always LTR.
   // A Salesforce sign-in host is always written left to right.
-  "src/components/connectors/ConnectorLoginRow.tsx": ["ltr"],
   "src/components/dictionary/DictionaryAddField.tsx": ["auto"],
   "src/components/dictionary/DictionaryToolbar.tsx": ["auto"],
   "src/components/dictionary/DictionaryWordList.tsx": ["auto"],
@@ -78,14 +72,8 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
   // Names, emails and teams typed in one field: a name may be in any script.
   "src/components/notes/UploadAudioView.tsx": ["auto"],
   "src/components/settings/EnterpriseAudioSettings.tsx": ["ltr"],
-  "src/components/settings/EnterpriseCheckoutDialog.tsx": ["inherit"],
-  "src/components/settings/ProfileSection.tsx": ["auto", "ltr", "ltr", "ltr"],
   "src/components/settings/WhisperVadSettings.tsx": ["ltr", "ltr", "ltr", "ltr", "ltr", "ltr"],
   // Teamspace search: names in any script.
-  "src/components/settings/TeamSpacesPanel.tsx": ["auto"],
-  "src/components/settings/WorkspaceDeveloperTab.tsx": ["auto"],
-  "src/components/settings/WorkspaceGeneralSection.tsx": ["auto"],
-  "src/components/settings/WorkspacePeopleSection.tsx": ["auto"],
   // Member search: names in any script.
   // A skill's name and the skills search accept text in any script.
   "src/components/skills/CreateSkillScreen.tsx": ["auto"],
@@ -98,16 +86,12 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
 };
 
 const EXPECTED_NATIVE_FIELD_DIRECTIONS = {
-  "src/components/CreateTeamDialog.tsx": ["auto"],
   // A teamspace's description is prose in any script.
   "src/components/notes/CreateSpaceDialog.tsx": ["auto"],
   "src/components/notes/SpacePeopleField.tsx": ["auto"],
-  "src/components/ApiKeysSection.tsx": ["inherit"],
   "src/components/CommandSearch.tsx": ["auto"],
   // Folder names and search accept user text in any script.
   "src/components/MeetingNotificationFolderPicker.tsx": ["auto", "auto"],
-  "src/components/ReferralDashboard.tsx": ["ltr"],
-  "src/components/SettingsPage.tsx": ["inherit"],
   // The agent's typed request: prose in any script.
   "src/components/agent/AgentComposer.tsx": ["auto"],
   // An answer card's title and message: prose in any script.
@@ -139,17 +123,8 @@ const EXPECTED_NATIVE_FIELD_DIRECTIONS = {
   "src/components/notes/SpaceSettingsDialog.tsx": ["auto", "auto"],
   "src/components/notes/SpacesTree.tsx": ["auto", "auto", "auto", "auto"],
   "src/components/notes/UploadAudioView.tsx": ["ltr", "ltr", "inherit"],
-  "src/components/onboarding/DemoStep.tsx": ["auto"],
-  "src/components/onboarding/LanguageSelectionStep.tsx": ["auto"],
-  "src/components/onboarding/UseCaseStep.tsx": ["auto"],
-  "src/components/settings/billing/AddSeatsDialog.tsx": ["inherit"],
   "src/components/settings/ChatAgentSettings.tsx": ["auto"],
-  // Feedback is prose in any script; the screenshot file picker is hidden.
-  "src/components/settings/FeedbackForm.tsx": ["auto", "inherit"],
-  "src/components/settings/ProfileSection.tsx": ["inherit"],
-  "src/components/settings/TeamSettingsDialog.tsx": ["auto"],
   // The workspace icon file picker is hidden.
-  "src/components/settings/WorkspaceGeneralSection.tsx": ["inherit"],
   // Email addresses are Latin-script identifiers.
   "src/components/workspace/InvitePeopleView.tsx": ["ltr"],
   // A skill's description is prose; the file pickers are hidden.
@@ -209,10 +184,6 @@ test("native text fields use the same reviewed direction policy", () => {
 });
 
 test("representative prose, identity, secret, and rich-editor surfaces keep their policy", () => {
-  assert.match(
-    source("src/components/AuthenticationStep.tsx"),
-    /<Input\s+dir="ltr"\s+type="password"/
-  );
   assert.match(
     source("src/components/ui/ProviderCheckField.tsx"),
     /<Input\s+dir="ltr"\s+\{\.\.\.inputProps\}/

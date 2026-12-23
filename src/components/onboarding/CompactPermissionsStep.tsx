@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, CircleCheck, Laptop } from "../icons";
+import { CircleCheck, Laptop } from "../icons";
 import { useTranslation } from "react-i18next";
 import { Button } from "../ui/button";
 // Imported (not referenced by path) so Vite fingerprints them and they resolve
@@ -40,7 +40,6 @@ interface CompactPermissionsStepProps {
     request: () => Promise<boolean>;
   };
   /** Omitted when there is no step to return to. */
-  onBack?: () => void;
   onContinue: () => void;
 }
 
@@ -129,7 +128,6 @@ export default function CompactPermissionsStep({
   permissions,
   systemAudio,
   screenContext,
-  onBack,
   onContinue,
 }: CompactPermissionsStepProps) {
   const { t } = useTranslation();
@@ -160,7 +158,7 @@ export default function CompactPermissionsStep({
   };
 
   return (
-    <CompactOnboardingFrame showLegalNotice={false}>
+    <CompactOnboardingFrame>
       <div className="onboarding-shell-scroll relative flex h-full flex-col overflow-y-auto px-5 pb-6 pt-45 text-center">
         {/* text-balance evens the two lines out ("Set up OpenWhispr" / "in 3
             minutes") instead of leaving one word stranded. Preferred over a
@@ -263,17 +261,6 @@ export default function CompactPermissionsStep({
             relaunch hint and the two warnings below the buttons — and, on Linux
             where the paste guidance is the point of the screen, out of view. */}
         <div className="mt-auto flex w-full shrink-0 items-center justify-between gap-3 pt-3">
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="onboarding-pressable inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--onboarding-control-border)] bg-[var(--onboarding-surface)] px-5 text-sm font-medium text-[var(--onboarding-text-primary)] transition-colors hover:bg-[var(--onboarding-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--onboarding-accent)_30%,transparent)]"
-            >
-              <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
-              {t("common.back")}
-            </button>
-          )}
-
           <Button
             type="button"
             onClick={onContinue}

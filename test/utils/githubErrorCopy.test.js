@@ -102,14 +102,10 @@ test("every code GitHub returns has its own copy on both surfaces, in English", 
   }
 });
 
-test("GitHub cards and receipts name GitHub", () => {
+test("GitHub cards name GitHub", () => {
   const copy = connectorsCopy("en");
   assert.equal(copy.approval.openIn.github, "Open in GitHub");
   assert.match(copy.approval.github.notes.mentions, /\{\{mentions\}\}/);
-  assert.match(copy.recent.actions.github_create_issue, /\{\{destination\}\}/);
-  assert.match(copy.recent.actions.github_comment, /\{\{destination\}\}/);
-  assert.equal(typeof copy.recent.unlabeledActions.github_create_issue, "string");
-  assert.equal(typeof copy.recent.unlabeledActions.github_comment, "string");
 });
 
 test("a repository main couldn't find among those it read has its own copy, in every locale", () => {

@@ -343,7 +343,7 @@ test("a refused managed Orukeet session starts a batch recording instead of fail
   assert.equal(errors.length, 0);
 });
 
-test("the weekly word quota on a managed Orukeet start opens the upgrade prompt", async (t) => {
+test("the weekly word quota on a managed Orukeet start is refused without a batch fallback", async (t) => {
   const { createManager, window } = await loadAudioManager(t, {
     cachePrefix: "openwhispr-streaming-routing-test-",
     settingsKey: "__streamingRoutingSettings",
@@ -351,8 +351,6 @@ test("the weekly word quota on a managed Orukeet start opens the upgrade prompt"
   const manager = createManager();
   manager.sttConfig = hostedSttConfig;
   managedSettings({ preferredLanguage: "fr" });
-  const prompts = [];
-  window.electronAPI.notifyLimitReached = (data) => prompts.push(data);
 
   assert.throws(
     () =>
@@ -368,7 +366,6 @@ test("the weekly word quota on a managed Orukeet start opens the upgrade prompt"
       ),
     { code: "LIMIT_REACHED", message: "Weekly word limit reached" }
   );
-  assert.deepEqual(prompts, [{ wordsUsed: 2000, limit: 2000 }]);
   // A quota denial is not a fallback: batch would be refused the same way.
   assert.ok(!manager.streamingFallbackReason);
 });

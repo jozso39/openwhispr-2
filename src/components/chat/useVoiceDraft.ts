@@ -20,7 +20,7 @@ import {
 import i18n from "../../i18n";
 import { analyserRms } from "../../utils/audioLevel";
 import { subscribeAuthBoundary } from "../../lib/authRequestContext";
-import { refreshFourierOffer, savedAudioFourierAccount } from "../../helpers/fourierPilotSelection";
+import { refreshFourierOffer } from "../../helpers/fourierPilotSelection";
 import {
   canUseStreamingForByokOnlyProvider,
   ensureVoiceDraftSttConfig,
@@ -156,7 +156,6 @@ export function useVoiceDraft({
     whisperModel,
     parakeetModel,
     cohereModel,
-    isOpenWhisprCloud: isSignedIn && cloudTranscriptionMode === "openwhispr" && !useLocalWhisper,
     getApiKey: () => getTranscriptionApiKey(cloudTranscriptionProvider as string, settings),
     cloudTranscriptionProvider: cloudTranscriptionProvider as string,
     cloudTranscriptionBaseUrl: cloudTranscriptionBaseUrl || "",
@@ -174,10 +173,7 @@ export function useVoiceDraft({
   // provider cannot serve; the caller disables the mic rather than letting a
   // take record straight into that failure.
   const config = buildConfig();
-  const route =
-    config.isOpenWhisprCloud || config.useLocalWhisper
-      ? null
-      : resolveFileTranscriptionRoute(config);
+  const route = config.useLocalWhisper ? null : resolveFileTranscriptionRoute(config);
   const assemblyAiDictationModel =
     route?.transport === "proxied" && route.provider === "assemblyai" ? route.model : null;
   const batchStreamingOnlyProvider =
@@ -296,13 +292,8 @@ export function useVoiceDraft({
       const requestId = crypto.randomUUID();
       signal.onabort = () => void window.electronAPI.cancelUploadTranscription?.(requestId);
       const config = buildConfigRef.current();
-      const fourierAccount =
-        config.isOpenWhisprCloud && config.language === "en"
-          ? savedAudioFourierAccount(getSettings(), usePolicyStore.getState().accountId)
-          : undefined;
       const result = await transcribeFile(tempPath, config, false, {
         purpose: "dictation",
-        ...(fourierAccount ? { fourierAccount, language: config.language } : {}),
         durationSeconds,
         requestId,
         signal,

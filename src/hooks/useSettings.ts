@@ -83,8 +83,6 @@ export interface HotkeySettings {
 }
 
 export interface OnboardingSettings {
-  onboardingUseCases: string[];
-  onboardingUseCaseNote: string;
   spokenLanguages: string[];
 }
 
@@ -120,8 +118,6 @@ export interface ApiKeySettings {
 
 export interface PrivacySettings {
   cloudBackupEnabled: boolean;
-  insightsSyncEnabled: boolean;
-  telemetryEnabled: boolean;
   audioRetentionDays: number;
   transcriptRetentionDays: number;
   dataRetentionEnabled: boolean;

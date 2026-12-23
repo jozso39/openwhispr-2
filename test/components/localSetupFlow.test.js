@@ -23,8 +23,6 @@ const policy = (status) => ({ status, policy: null, appVersion: null });
 const input = (o) => ({
   profile: mac(),
   policy: policy("unmanaged"),
-  guest: false,
-  spokenLanguages: ["de"],
   requiredModelIds: [],
   ...o,
 });
@@ -36,13 +34,13 @@ test("the plan waits for the computer read and a resolved policy", async () => {
   assert.equal(planLocalSetup(input({ policy: policy("loading") })), null);
   assert.equal(planLocalSetup(input({ policy: policy("error") })), null);
   for (const status of ["idle", "unmanaged"]) {
-    assert.deepEqual(planLocalSetup(input({ policy: policy(status) })).languages, ["de"], status);
+    assert.deepEqual(planLocalSetup(input({ policy: policy(status) })).languages, ["en"], status);
   }
 });
 
-test("a guest's plan follows the system language, not stored languages", async () => {
+test("the plan follows the system language", async () => {
   const { planLocalSetup } = await load();
-  const plan = planLocalSetup(input({ guest: true, profile: mac({ systemLanguages: ["fr"] }) }));
+  const plan = planLocalSetup(input({ profile: mac({ systemLanguages: ["fr"] }) }));
   assert.deepEqual(plan.languages, ["fr"]);
 });
 

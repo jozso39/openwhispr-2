@@ -2,7 +2,7 @@ import { EnterpriseAudioSettings } from "./EnterpriseAudioSettings";
 import { useCallback } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslation } from "react-i18next";
-import { Cloud, Key, Cpu, Network, ShieldCheck } from "../icons";
+import { Key, Cpu, Network, ShieldCheck } from "../icons";
 import {
   TRANSCRIPTION_ENTERPRISE_POLICY_PROVIDER_IDS,
   TRANSCRIPTION_POLICY_PROVIDER_IDS,
@@ -10,7 +10,6 @@ import {
 } from "../../stores/settingsStore";
 import { usePolicyModeOptions, usePolicySnapshot } from "../../hooks/usePolicy";
 import { isEnterpriseTranscriptionOfferable } from "../../stores/policyRules";
-import { requestSignIn } from "../../utils/requestSignIn";
 import { InferenceModeSelector } from "../ui/SettingsSection";
 import { Button } from "../ui/button";
 import type { InferenceModeOption } from "../ui/SettingsSection";
@@ -25,7 +24,6 @@ export function UploadTranscriptionPanel() {
   const policySnapshot = usePolicySnapshot();
 
   const {
-    isSignedIn,
     uploadTranscriptionMode,
     setUploadTranscriptionMode,
     setUploadUseLocalWhisper,
@@ -54,7 +52,6 @@ export function UploadTranscriptionPanel() {
     setSelfHostedSttHeaders,
   } = useSettingsStore(
     useShallow((s) => ({
-      isSignedIn: s.isSignedIn,
       uploadTranscriptionMode: s.uploadTranscriptionMode,
       setUploadTranscriptionMode: s.setUploadTranscriptionMode,
       setUploadUseLocalWhisper: s.setUploadUseLocalWhisper,
@@ -95,14 +92,6 @@ export function UploadTranscriptionPanel() {
   } = usePolicyModeOptions<InferenceModeOption>(
     [
       {
-        id: "openwhispr",
-        label: t("settingsPage.transcription.modes.openwhispr"),
-        description: t("settingsPage.transcription.modes.openwhisprDesc"),
-        icon: <Cloud className="w-4 h-4" />,
-        disabled: !isSignedIn,
-        signInRequired: !isSignedIn,
-      },
-      {
         id: "providers",
         label: t("settingsPage.transcription.modes.providers"),
         description: t("settingsPage.transcription.modes.providersDesc"),
@@ -140,10 +129,6 @@ export function UploadTranscriptionPanel() {
   );
   const handleTranscriptionModeSelect = (mode: InferenceMode) => {
     if (!isModeAllowed(mode)) return;
-    if (mode === "openwhispr" && !isSignedIn) {
-      requestSignIn();
-      return;
-    }
     // Only the explicit enterprise controls change the setup mode dictation and meetings
     // share. Managed setup outranks the personal mode, which stays as the user left it
     // so "Use personal setup" returns to it.
@@ -154,7 +139,7 @@ export function UploadTranscriptionPanel() {
     if (mode === effectiveTranscriptionMode) return;
     setUploadTranscriptionMode(mode);
     setUploadUseLocalWhisper(mode === "local");
-    setUploadCloudTranscriptionMode(mode === "openwhispr" ? "openwhispr" : "byok");
+    setUploadCloudTranscriptionMode("byok");
   };
 
   const handleLocalTranscriptionModelSelect = useCallback(

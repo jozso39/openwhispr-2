@@ -1,5 +1,6 @@
 const { Menu } = require("electron");
 const { i18nMain } = require("./i18nMain");
+const { GITHUB_REPO_URL } = require("./projectLinks");
 
 function buildViewSubmenu() {
   return [
@@ -116,7 +117,7 @@ class MenuManager {
               label: i18nMain.t("menu.learnMore"),
               click: async () => {
                 const { openExternalUrl } = require("./externalUrlOpener");
-                await openExternalUrl("https://github.com/OpenWhispr/openwhispr");
+                await openExternalUrl(GITHUB_REPO_URL);
               },
             },
           ],
