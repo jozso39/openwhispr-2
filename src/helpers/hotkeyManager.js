@@ -777,12 +777,15 @@ class HotkeyManager extends EventEmitter {
   }
 
   // The modes' hotkeys follow the same Tap or Hold setting, so all of them must hold.
-  _getLanguageProfileHoldFailure() {
-    for (const slotName of this.slots.keys()) {
+  // The reason names the mode: the dictation hotkey on the same page may hold fine.
+  getLanguageProfileHoldFailure() {
+    for (const [slotName, slot] of this.slots) {
       if (languageProfileIdOf(slotName) === null) continue;
       const hotkeys = this.getSlotHotkeys(slotName);
       const failure = hotkeys.length > 0 && this.getHoldFailure(hotkeys);
-      if (failure) return failure;
+      if (failure) {
+        return slot.label ? { ...failure, error: `${slot.label}: ${failure.error}` } : failure;
+      }
     }
     return null;
   }
@@ -829,7 +832,7 @@ class HotkeyManager extends EventEmitter {
     const hotkey = this.currentHotkey;
     const callback = this.hotkeyCallback;
     const holdFailure =
-      nextMode === "push" && (this.getHoldFailure() ?? this._getLanguageProfileHoldFailure());
+      nextMode === "push" && (this.getHoldFailure() ?? this.getLanguageProfileHoldFailure());
     if (holdFailure) {
       if (holdFailure.hotkey) this.notifyHotkeyFailure(holdFailure.hotkey, holdFailure);
       return false;

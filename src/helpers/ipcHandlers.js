@@ -7298,7 +7298,9 @@ class IPCHandlers {
         typeof requestedHotkey === "string" && requestedHotkey.trim() ? requestedHotkey : undefined;
       const primaryHotkey =
         (requestedList && parseHotkeyList(requestedList)[0]) || hotkeyManager.getCurrentHotkey();
-      const holdFailure = hotkeyManager.getHoldFailure(requestedList);
+      const holdFailure =
+        hotkeyManager.getHoldFailure(requestedList) ??
+        hotkeyManager.getLanguageProfileHoldFailure();
       const isUsingNativeShortcut = this.windowManager.isUsingNativeShortcutHotkeys();
       const gnomeHoldRelease = hotkeyManager.getGnomeHoldReleaseHelp(primaryHotkey);
 
