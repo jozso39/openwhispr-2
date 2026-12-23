@@ -6,7 +6,7 @@ interface BrandMarkIconProps {
 }
 
 /**
- * JožinWispr's mark: sound bars in a circle whose line dips into a háček at the
+ * OpenWhispr+'s mark: sound bars in a circle whose line dips into a háček at the
  * top. Draws in `currentColor` so it follows the foreground treatment of the
  * surface that contains it. A sizing class in `className` overrides `size`.
  */

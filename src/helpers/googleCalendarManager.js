@@ -140,7 +140,7 @@ class GoogleCalendarManager {
     // Saved for the account that started the connect; it must still be the
     // signed-in one.
     if (!this.databaseManager.getGoogleTokensByEmail(result.email)) {
-      throw new Error("The JožinWispr account changed before the calendar connected");
+      throw new Error("The OpenWhispr+ account changed before the calendar connected");
     }
     scope.retire(result.email);
     const syncSignal = scope.forLogin(result.email);

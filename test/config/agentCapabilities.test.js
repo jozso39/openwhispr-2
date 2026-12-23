@@ -182,7 +182,7 @@ test("the description tells the model to explain how to enable each one", async 
     { name: "Calendar", reason: "notConnected", where: LOCATIONS.calendars },
   ]);
   assert.match(text, /tell them how to enable it instead of attempting it/);
-  assert.match(text, /^- Web search: not available in JožinWispr, which has no sign-in\.$/m);
+  assert.match(text, /^- Web search: not available in OpenWhispr\+, which has no sign-in\.$/m);
   assert.match(
     text,
     /^- Calendar: not connected; the user can connect it in Integrations → Calendars\.$/m
@@ -198,7 +198,7 @@ test("a connector that can't send still gets the text written, with a pitch at t
     { name: "Integrations", reason: "policyOff", delivers: true },
   ]);
   const [general, delivering] = text.split("\n\n");
-  assert.match(general, /^- Web search: not available in JožinWispr/m);
+  assert.match(general, /^- Web search: not available in OpenWhispr\+/m);
   assert.doesNotMatch(general, /Slack|Integrations/);
   assert.match(
     delivering,
@@ -246,7 +246,7 @@ test("an expired paid connector keeps the reconnect closing line", async () => {
       `- Slack: the connection has expired; the user can reconnect it in ${LOCATIONS.connectors}.`
     )
   );
-  assert.doesNotMatch(text, /never on connecting it|paid JožinWispr plan/);
+  assert.doesNotMatch(text, /never on connecting it|paid OpenWhispr\+ plan/);
 });
 
 test("signed-out connector guidance never suggests connecting or signing in", async () => {
@@ -256,7 +256,7 @@ test("signed-out connector guidance never suggests connecting or signing in", as
   assert.match(text, /still write it in full in your reply/);
   assert.ok(
     text.includes(
-      "- Integrations (Email, Slack, Linear, GitHub, Salesforce): not available in JožinWispr, which has no sign-in."
+      "- Integrations (Email, Slack, Linear, GitHub, Salesforce): not available in OpenWhispr+, which has no sign-in."
     )
   );
   assert.doesNotMatch(text, /Connect Slack and I can post this/);

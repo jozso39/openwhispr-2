@@ -1,13 +1,13 @@
 # Network Allowlist
 
-Outbound hosts the JožinWispr desktop app contacts. For firewall, proxy, and
+Outbound hosts the OpenWhispr+ desktop app contacts. For firewall, proxy, and
 DNS filter configuration.
 
 Destination connections are client-initiated over TLS. A configured HTTP proxy
 uses an unencrypted CONNECT hop; use an HTTPS proxy when that hop also requires
 TLS. No inbound ports.
 
-JožinWispr has no account and no cloud of its own. By default it contacts only
+OpenWhispr+ has no account and no cloud of its own. By default it contacts only
 the hosts of the two sections below; blocking them is safe.
 
 ## Application updates
@@ -24,7 +24,7 @@ Blocking it is safe: the app keeps its bundled and last verified model list.
 
 | Host                        | Protocol | Port | Purpose                                                                                                                                                                                                                                                                   |
 | --------------------------- | -------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `raw.githubusercontent.com` | HTTPS    | 443  | Signed model list that OpenWhispr publishes (the `model-registry-published` branch of `OpenWhispr/openwhispr`; JožinWispr publishes none), fetched at launch and checked every 15 minutes; later checks in a session answer 304 with no body while the list is unchanged. |
+| `raw.githubusercontent.com` | HTTPS    | 443  | Signed model list that OpenWhispr publishes (the `model-registry-published` branch of `OpenWhispr/openwhispr`; OpenWhispr+ publishes none), fetched at launch and checked every 15 minutes; later checks in a session answer 304 with no body while the list is unchanged. |
 
 ## Required for local model downloads
 

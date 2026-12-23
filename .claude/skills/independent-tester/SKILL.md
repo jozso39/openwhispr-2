@@ -1,6 +1,6 @@
 ---
 name: independent-tester
-description: Start and brief an independent tester or reviewer subagent for a finished JožinWispr change or pull request, and handle its verdict. Use when a part of the work is done and needs testing before anyone calls it done or asks the owner to merge.
+description: Start and brief an independent tester or reviewer subagent for a finished OpenWhispr+ change or pull request, and handle its verdict. Use when a part of the work is done and needs testing before anyone calls it done or asks the owner to merge.
 ---
 
 # Independent testing of a finished part

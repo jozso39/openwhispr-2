@@ -11,7 +11,7 @@ const LLM = ["cleanup", "noteFormatting", "translation", "chatAgent", "dictation
 
 async function load(t, initialStorage) {
   const { storage } = installBrowserGlobals(t, { initialStorage });
-  const vite = await createRendererServer(t, { cachePrefix: "jozinwispr-cloud-to-local-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "openwhisprplus-cloud-to-local-test-" });
   const { moveCloudSelectionsToLocal } = await vite.ssrLoadModule(
     "/stores/cloudToLocalMigration.ts"
   );
@@ -122,7 +122,7 @@ test("the settings store loads a Cloud profile as local", async (t) => {
       microphoneSelectionMode: "system",
     },
   });
-  const vite = await createRendererServer(t, { cachePrefix: "jozinwispr-cloud-store-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "openwhisprplus-cloud-store-test-" });
   const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const state = useSettingsStore.getState();
   for (const [mode, useLocal] of TRANSCRIPTION) {
@@ -152,7 +152,7 @@ async function loadStore(t, initialStorage) {
     initialStorage,
     window: { dispatchEvent: () => true },
   });
-  const vite = await createRendererServer(t, { cachePrefix: "jozinwispr-note-follow-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "openwhisprplus-note-follow-test-" });
   const mod = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { buildNoteFormattingOverrides } = await vite.ssrLoadModule(
     "/helpers/noteFormattingOverrides.js"

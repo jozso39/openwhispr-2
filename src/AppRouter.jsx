@@ -215,7 +215,7 @@ function MainApp() {
   }
 
   if (isControlPanel && requireSignIn && !isSignedIn) {
-    // The device policy asks for an account, and JožinWispr has no sign-in.
+    // The device policy asks for an account, and OpenWhispr+ has no sign-in.
     return <LoadingFallback error message={t("common.managedPolicyConflict")} />;
   }
 
@@ -249,7 +249,7 @@ function LoadingFallback({ message, error = false }) {
       <div className="flex flex-col items-center gap-4 animate-[scale-in_300ms_ease-out]">
         <img
           src={appLogo}
-          alt="JožinWispr"
+          alt="OpenWhispr+"
           width={48}
           height={48}
           decoding="async"

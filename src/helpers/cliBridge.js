@@ -445,7 +445,7 @@ class CliBridge {
         const err = new Error(
           requested
             ? `Unknown model '${requested}'. Known models: ${models.map((m) => m.model).join(", ")}`
-            : "No local transcription model is selected. Choose one in JožinWispr under Settings → Speech to Text, or pass 'model'."
+            : "No local transcription model is selected. Choose one in OpenWhispr+ under Settings → Speech to Text, or pass 'model'."
         );
         err.code = "VALIDATION";
         throw err;
@@ -455,7 +455,7 @@ class CliBridge {
       if (match.error) throw Object.assign(new Error(match.error), { code: match.code });
       if (!match.downloaded) {
         const err = new Error(
-          `Model '${match.model}' is not downloaded. Open JožinWispr and download it under Settings → Speech to Text.`
+          `Model '${match.model}' is not downloaded. Open OpenWhispr+ and download it under Settings → Speech to Text.`
         );
         err.code = "VALIDATION";
         throw err;

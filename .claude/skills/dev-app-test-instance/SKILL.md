@@ -1,6 +1,6 @@
 ---
 name: dev-app-test-instance
-description: Run a JožinWispr dev app instance for testing beside the owner's own instance on this shared Mac. Covers the isolated profile, keychain shim, own Vite port, CLI-bridge dictation toggle, sound tests through the real microphone, and the app and suite locks other sessions respect. Use before launching the dev app, playing test audio, toggling dictation, or running the full test suite.
+description: Run an OpenWhispr+ dev app instance for testing beside the owner's own instance on this shared Mac. Covers the isolated profile, keychain shim, own Vite port, CLI-bridge dictation toggle, sound tests through the real microphone, and the app and suite locks other sessions respect. Use before launching the dev app, playing test audio, toggling dictation, or running the full test suite.
 ---
 
 # Running a test instance of the dev app
@@ -24,7 +24,7 @@ Several Claude sessions and testers share this Mac while the owner uses it. Foll
 - **Flags:** also pass `--use-mock-keychain` and `--remote-debugging-port=<port>` for CDP.
 - **Vite port:** set `OPENWHISPR_DEV_SERVER_PORT` and `VITE_DEV_SERVER_PORT` to a free port. Before starting Electron, confirm your own Vite PID listens on it: `lsof -a -p $VPID -iTCP:$PORT -sTCP:LISTEN`. Another worktree's Vite on the same port silently loads its renderer.
 - **Settings:** renderer settings live in localStorage, keyed by origin, so a new port starts in onboarding.
-- **Names since the rebrand:** read the current keychain item and data-folder names from the code before writing a shim. Dev data is in `JozinWispr-development`, the scheme is `jozinwispr`, and the bundle id is `com.jozinwispr.app`.
+- **Names since the rebrand:** read the current keychain item and data-folder names from the code before writing a shim. Dev data is in `OpenWhisprPlus-development`, the scheme is `openwhisprplus`, and the bundle id is `com.openwhisprplus.app`.
 - **Never** click Allow on a macOS permission prompt, and never type into or dismiss a password or keychain prompt. If one appears, stop that step and report it.
 - **Real pastes:** Electron started from a plain shell has no Accessibility. For real pastes, launch from a terminal that has it, such as the Claude Terminal panel through `run_in_terminal`.
 

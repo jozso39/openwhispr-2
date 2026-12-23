@@ -1996,7 +1996,7 @@ export default function SettingsPage({ navigation }: SettingsPageProps) {
                           }),
                           desc: t("settingsPage.general.waylandPaste.guide.group.step2Desc", {
                             defaultValue:
-                              "Group changes only take effect after a new login session. Log out of your desktop and log back in, then reopen JožinWispr.",
+                              "Group changes only take effect after a new login session. Log out of your desktop and log back in, then reopen OpenWhispr+.",
                           }),
                         },
                       ],

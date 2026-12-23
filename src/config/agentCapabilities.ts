@@ -188,13 +188,13 @@ function describeOne({ name, reason, where }: UnavailableCapability): string {
   const at = where ? ` in ${where}` : "";
   switch (reason) {
     case "signedOut":
-      return `${name}: not available in JožinWispr, which has no sign-in.`;
+      return `${name}: not available in OpenWhispr+, which has no sign-in.`;
     case "policyOff":
       return `${name}: turned off by the user's organization; only their admin can turn it back on.`;
     case "policyLoading":
       return `${name}: not available right now; the user can try again in a moment.`;
     case "planRequired":
-      return `${name}: not available in JožinWispr, which has no paid plans.`;
+      return `${name}: not available in OpenWhispr+, which has no paid plans.`;
     case "notConnected":
       return `${name}: not connected; the user can connect it${at}.`;
     case "needsReconnect":
@@ -247,7 +247,7 @@ export function describeUnavailable(unavailable: ReadonlyArray<UnavailableCapabi
           ? 'on how they can have you send it for them (for example: "Connect Slack and I can ' +
             'post this for you.")'
           : "saying that you can't send it from here (for example: \"I can't send Slack messages " +
-            "from JožinWispr, so I've written it here for you to copy.\")") +
+            "from OpenWhispr+, so I've written it here for you to copy.\")") +
         "; leave that sentence out when only their admin can turn it on. For anything else, " +
         "briefly tell them how to enable it:\n" +
         describeList(delivering)
