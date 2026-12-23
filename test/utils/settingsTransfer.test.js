@@ -264,7 +264,6 @@ test("settings file", async (t) => {
       ["modes", (file) => (file.modes.list[1].hotkey = 5)],
       ["modes", (file) => (file.modes.list[1].language = 7)],
       ["modes", (file) => (file.modes.list[1].transcription = "x")],
-      ["modes", (file) => (file.modes.list[1].cleanupPrompt = "x".repeat(100_001))],
       ["modes", (file) => (file.modes.list[1].cleanup.cleanupProvider = "a\nb")],
       ["dictionary", (file) => (file.dictionary = "word")],
       ["actions", (file) => delete file.actions],
@@ -284,6 +283,31 @@ test("settings file", async (t) => {
     const { plan } = m.planSettingsImport(m.readSettingsFile(extra).file, "darwin");
     assert.equal(JSON.stringify(plan).includes("sk-planted"), false);
     assert.equal({}.polluted, undefined);
+  });
+
+  await t.test("whatever was typed into a mode, its own export can be imported", () => {
+    const [first, second] = JSON.parse(STORAGE.languageProfiles);
+    const typed = {
+      ...second,
+      name: "Work\tnotes",
+      cleanupPrompt: "x".repeat(200_000),
+      cleanup: {
+        ...second.cleanup,
+        cleanupModel: "gemma\t3\n",
+        cleanupProvider: "p".repeat(900),
+        cleanupCloudBaseUrl: "not an address",
+      },
+    };
+    const languageProfiles = JSON.stringify([first, typed]);
+    const { file, error } = m.readSettingsFile(
+      m.buildSettingsFile(source({ ...STORAGE, languageProfiles }))
+    );
+    assert.equal(error, undefined);
+    const [, read] = file.profiles;
+    assert.equal(read.name, "Work notes");
+    assert.equal(read.cleanupPrompt, typed.cleanupPrompt);
+    assert.equal(read.cleanup.cleanupModel, "gemma 3 ");
+    assert.equal(read.cleanup.cleanupCloudBaseUrl, "");
   });
 
   await t.test("a mode may leave fields out, and unknown ones in it are dropped", () => {

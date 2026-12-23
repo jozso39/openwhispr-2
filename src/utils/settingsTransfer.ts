@@ -9,7 +9,7 @@ import {
   settingsOfKind,
   type ExportableSetting,
 } from "../config/exportableSettings";
-import { cleanAddress, hotkeys, isLine, text } from "../config/settingKinds";
+import { asLine, cleanAddress, hotkeys, isLine } from "../config/settingKinds";
 import { NOTE_ACTION_LIMITS } from "../helpers/builtinActions";
 import { isKnownActionId, isStockAction } from "../helpers/personalListMerge.js";
 import { normalizeSections } from "../helpers/templatePrompts";
@@ -71,15 +71,27 @@ const transferredAction = (action: ActionItem): TransferredAction => ({
   icon: action.icon,
 });
 
-/** Addresses inside a mode; they get the same cleaning as the ones in Settings. */
-const withCleanAddresses = (profile: LanguageProfile): LanguageProfile => ({
+const withLines = <T extends object>(model: T): T =>
+  Object.fromEntries(
+    Object.entries(model).map(([key, value]) => [
+      key,
+      typeof value === "string" ? asLine(value) : value,
+    ])
+  ) as T;
+
+/**
+ * A mode as it travels. Its addresses get the same cleaning as the ones in Settings, and
+ * a stray tab pasted into a name can't make the app's own export unreadable.
+ */
+const cleanMode = (profile: LanguageProfile): LanguageProfile => ({
   ...profile,
+  name: asLine(profile.name),
   transcription: profile.transcription && {
-    ...profile.transcription,
+    ...withLines(profile.transcription),
     cloudTranscriptionBaseUrl: cleanAddress(profile.transcription.cloudTranscriptionBaseUrl) ?? "",
   },
   cleanup: profile.cleanup && {
-    ...profile.cleanup,
+    ...withLines(profile.cleanup),
     cleanupCloudBaseUrl: cleanAddress(profile.cleanup.cleanupCloudBaseUrl) ?? "",
   },
 });
@@ -99,7 +111,7 @@ export function buildSettingsFile(source: ExportSource): string {
     const stored = readSetting(key);
     settings[key] = stored === null ? null : (EXPORTABLE_SETTINGS[key].toFile(stored) ?? null);
   }
-  const profiles = readProfiles(readSetting("languageProfiles")).map(withCleanAddresses);
+  const profiles = readProfiles(readSetting("languageProfiles")).map(cleanMode);
   return JSON.stringify(
     {
       format: SETTINGS_FILE_FORMAT,
@@ -208,7 +220,6 @@ const isReadableMode = (profile: LanguageProfile, written: unknown): boolean =>
   readsBack(profile, written) &&
   isLine(profile.id) &&
   isLine(profile.name) &&
-  text.toStorage(profile.cleanupPrompt) !== undefined &&
   EXPORTABLE_SETTINGS.preferredLanguage.toStorage(profile.language ?? "") !== undefined &&
   hotkeys.toStorage(profile.hotkey) !== undefined &&
   isModelChoice(profile.transcription, "cloudTranscriptionBaseUrl") &&
@@ -287,7 +298,7 @@ export function readSettingsFile(content: string): {
           : "",
       settings,
       modelListUpdates: modelListUpdates as boolean | null,
-      profiles: profiles.map(withCleanAddresses),
+      profiles: profiles.map(cleanMode),
       activeProfileId: resolveLanguageProfile(
         profiles,
         typeof modes?.active === "string" ? modes.active : null

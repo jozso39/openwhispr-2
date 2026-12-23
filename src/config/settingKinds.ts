@@ -20,6 +20,10 @@ const LINE_BREAKING = /[\u0000-\u001f\u007f\u2028\u2029]/;
 export const isLine = (value: unknown, max = MAX_LINE): value is string =>
   typeof value === "string" && value.length <= max && !LINE_BREAKING.test(value);
 
+/** The nearest text isLine accepts. */
+export const asLine = (value: string): string =>
+  value.replace(new RegExp(LINE_BREAKING, "g"), " ").slice(0, MAX_LINE);
+
 const textKind = (accepts: (value: string) => boolean): SettingKind => {
   const check = (value: unknown): string | undefined =>
     typeof value === "string" && accepts(value) ? value : undefined;
