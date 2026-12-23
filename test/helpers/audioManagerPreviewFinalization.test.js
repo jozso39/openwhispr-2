@@ -37,7 +37,6 @@ for (const streamingCommit of [false, true]) {
       recordingStartTime: Date.now() - 2000,
       _startProcessingPipeline: () => ({}),
       _shouldAbandonProcessingPipeline: () => false,
-      shouldShowPreviewCleanupState: () => false,
       getEffectiveSttLanguage: () => "en",
       processTranscription: async (text) => text,
       async processAudio(blob, metadata) {
@@ -73,7 +72,6 @@ test("a revoked preview preserves audio and carries the terminal refusal into pr
     _streamingCommitActive: false,
     _startProcessingPipeline: () => ({}),
     _shouldAbandonProcessingPipeline: () => false,
-    shouldShowPreviewCleanupState: () => false,
     processAudio: async (_blob, metadata) => {
       observed = metadata.localPolicyRefusal;
     },

@@ -428,21 +428,13 @@ for (const restriction of ["local-only", "provider"]) {
     assert.deepEqual(sessionEnds, []);
   });
 
-  test(`native ${restriction} retirement tells the realtime dictation renderer and hides its preview`, async (t) => {
+  test(`native ${restriction} retirement tells the realtime dictation renderer`, async (t) => {
     const errors = [];
     const sender = {
       id: 1,
       send: (channel, message) => channel === "dictation-realtime-error" && errors.push(message),
     };
-    let hidden = 0;
-    target.windowManager = new Proxy(
-      { hideTranscriptionPreview: () => hidden++ },
-      { get: (value, property) => (property in value ? value[property] : anything()) }
-    );
-    t.after(() => {
-      delete target.windowManager;
-      return invoke("dictation-realtime-stop");
-    });
+    t.after(() => invoke("dictation-realtime-stop"));
     invoke("save-tinfoil-key", "saved-provider-key");
     const started = await handlers.get("dictation-realtime-start")(
       { sender },
@@ -452,7 +444,6 @@ for (const restriction of ["local-only", "provider"]) {
     revokeTranscription(restriction);
     assert.equal(target._dictationStreaming, null);
     assert.deepEqual(errors, [i18nMain.t("common.policyTranscriptionRestricted")]);
-    assert.equal(hidden, 1);
   });
 
   test(`native ${restriction} retirement still closes a dictation stream whose renderer is gone`, async (t) => {

@@ -28,7 +28,6 @@ export default class FakeAudioManager {
   prepareMicCapture() {}
   cancelPreparedMicCapture() {}
   shouldUseStreaming() { return false; }
-  getRecordingAudioLevel() { return null; }
   async startRecording() {
     this.state = { isRecording: true, isProcessing: false, isStreaming: false };
     this.callbacks.onStateChange(this.state);
@@ -92,7 +91,6 @@ async function mountHarness(t) {
   globalThis.__mediaSessionSettings = {
     pauseMediaOnDictation: true,
     voiceAgentScreenContext: false,
-    showTranscriptionPreview: false,
     snippets: [],
   };
 
@@ -119,7 +117,6 @@ async function mountHarness(t) {
         resumeMediaPlayback(sessionId, restore) {
           globalThis.__mediaSessionEvents.push(["resume", sessionId, restore]);
         },
-        hideDictationPreview() {},
       },
     },
   });

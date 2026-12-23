@@ -70,8 +70,6 @@ test("a recording start refreshes a stale STT config in the background", async (
           };
         },
         captureDictationTarget: async () => {},
-        completeDictationPreview: async () => {},
-        hideDictationPreview: async () => {},
         dictationLifecycleStateChanged: async () => true,
       },
     },
@@ -195,8 +193,6 @@ test("an account change replaces the STT config and drops the old account's late
             fetches.push((account) => resolve({ success: true, account }));
           }),
         captureDictationTarget: () => targetHold,
-        completeDictationPreview: async () => {},
-        hideDictationPreview: async () => {},
         dictationLifecycleStateChanged: async () => true,
       },
     },

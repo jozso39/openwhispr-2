@@ -65,7 +65,6 @@ export default class FakeAudioManager {
   setTranslationRequested(value) { this.translationRequested = value; }
   shouldUseStreaming() { return false; }
   isSttConfigStale() { return false; }
-  getRecordingAudioLevel() { return 0; }
   prepareMicCapture() {
     const fixture = globalThis.__ownershipFixture;
     if (!fixture.prepare) return;

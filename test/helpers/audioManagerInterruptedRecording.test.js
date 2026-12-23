@@ -307,7 +307,6 @@ test("a batch spool lasts until the transcript is delivered and saved", async (t
     micRecovery: { stop() {} },
     teardownSpeechGate() {},
     cleanupPreview: async () => null,
-    shouldShowPreviewCleanupState: () => false,
     mergeRecordedSegments: async () => audio(),
     processAudio: async (_blob, _metadata, pipeline) => {
       pipeline.resultHandled = handled.promise;

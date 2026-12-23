@@ -55,7 +55,6 @@ function createFinalizingManager(AudioManager) {
     streamingCleanupFns: [],
     streamingProcessor: null,
     streamingSource: null,
-    streamingAnalyser: null,
     streamingAudioContext: null,
     streamingStream: null,
     streamingFallbackRecorder: null,

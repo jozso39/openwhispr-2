@@ -32,7 +32,6 @@ async function mount(t) {
   const toasts = [],
     writes = [],
     shown = [],
-    hidden = [],
     dismissed = [];
   let settingsCalls = 0;
   const noopDispose = () => () => {};
@@ -44,8 +43,6 @@ async function mount(t) {
         onToggleTranslation: noopDispose,
         onStartDictation: noopDispose,
         onStopDictation: noopDispose,
-        hideDictationPreview: async () => hidden.push(true),
-        completeDictationPreview: async () => {},
         dictationLifecycleStateChanged: async () => true,
         openAccessibilitySettings: async () => {
           settingsCalls += 1;
@@ -107,7 +104,6 @@ async function mount(t) {
     toasts,
     writes,
     shown,
-    hidden,
     dismissed,
     manager,
     settings: useSettingsStore,
@@ -148,7 +144,6 @@ test("permission recovery preserves final text and keeps Settings and Copy on th
   assert.equal(h.toasts.length, 1);
   assert.equal(h.manager.starts, 0);
   assert.deepEqual(h.shown, []);
-  assert.deepEqual(h.hidden, []);
 });
 
 test("a visible permission card keeps its actions working after changing the app language", async (t) => {
@@ -335,7 +330,6 @@ test("generic errors retain Retry, transcript and the platform's paste guidance"
     description: "details",
     technicalDetails: { provider: "openai", status: 401 },
   });
-  assert.equal(h.hidden.length, 1);
   const detailed = h.toasts.at(-1);
   const copyDetails = detailed.actions.find((a) => a.icon === "copy");
   assert.equal(await copyDetails.onClick(), true);
@@ -501,13 +495,11 @@ test("a delayed clipboard fallback cannot interrupt a recording that is still pr
   await React.act(async () => {
     starting = h.recording().startRecording();
   });
-  const hidden = h.hidden.length;
   await React.act(async () => {
     paste.resolve({ pasted: false, reason: "accessibility-missing" });
     await complete;
   });
   assert.equal(h.toasts.length, 0);
-  assert.equal(h.hidden.length, hidden);
   await React.act(async () => {
     start.resolve(true);
     await starting;

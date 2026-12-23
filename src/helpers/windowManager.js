@@ -2040,7 +2040,6 @@ class WindowManager {
 
   _hideNormalAppSurfaces() {
     this.hideDictationPanel();
-    this.hideTranscriptionPreview();
     this.agentWindow?.dismiss();
     this.dismissMeetingNotification({ flushQueued: false });
   }

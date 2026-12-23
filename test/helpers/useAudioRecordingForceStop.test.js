@@ -46,9 +46,6 @@ export default class FakeAudioManager {
   shouldUseStreaming() {
     return false;
   }
-  getRecordingAudioLevel() {
-    return 0;
-  }
   isSttConfigStale() {
     return false;
   }
@@ -103,7 +100,6 @@ async function mountHarness(
   const lifecycle = [];
   const toasts = [];
   const dismissals = [];
-  let previewHides = 0;
   let forceStopListener = null;
   const noopDispose = () => () => {};
 
@@ -125,10 +121,6 @@ async function mountHarness(
           lifecycle.push(state);
           return true;
         },
-        completeDictationPreview: NOOP,
-        hideDictationPreview: () => {
-          previewHides += 1;
-        },
         setScreenContextEnabled: NOOP,
         async writeClipboard(text) {
           clipboardWrites.push(text);
@@ -146,7 +138,6 @@ async function mountHarness(
   globalThis.__forceStopSettings = {
     autoPasteEnabled: true,
     keepTranscriptionInClipboard: false,
-    showTranscriptionPreview: false,
     snippets: [],
     useLocalWhisper: false,
     pauseMediaOnDictation: false,
@@ -196,7 +187,6 @@ async function mountHarness(
     replacements,
     toasts,
     dismissals,
-    previewHides: () => previewHides,
     recordingStarts: () => globalThis.__forceStopStarts,
     cleanupReports: () => useCleanupFailureStore.getState().pending,
     shownNotices: () => globalThis.__forceStopShownNotices,
@@ -447,14 +437,12 @@ test("a paste held back after the next recording started keeps the transcript qu
   await harness.setRecording(true);
   assert.equal(harness.recordingStarts(), 1);
   assert.equal(harness.api.isProcessing, false, "the new recording owns the pill");
-  const hidesBefore = harness.previewHides();
 
   await paste.settle({ pasted: false, reason: "modifiers-held" });
   await harness.flush();
 
   assert.deepEqual(harness.clipboardWrites, ["held too long"]);
   assert.deepEqual(errorToasts(harness), []);
-  assert.equal(harness.previewHides(), hidesBefore, "the live preview is left alone");
   assert.equal(harness.lifecycle.at(-1), "recording");
 });
 

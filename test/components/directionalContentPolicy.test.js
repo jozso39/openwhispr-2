@@ -11,10 +11,7 @@ function source(relativePath) {
 
 test("dynamic prose and identity values keep their own direction", () => {
   const expectations = [
-    [
-      "src/components/dictation/LiveTranscriptPanel.tsx",
-      /<p\s+dir="auto"[\s\S]*?\{shimmerParts\.settled\}/,
-    ],
+    ["src/components/dictation/LiveTranscriptPanel.tsx", /<p\s+dir="auto"[^>]*>\s*\{text\}/],
     ["src/components/ui/TranscriptionItem.tsx", /<p\s+dir="auto"[\s\S]*?\{item\.text\}/],
     ["src/components/ui/TranscriptionItem.tsx", /<p\s+dir="auto"[^>]*>\s*\{rawText\}/],
     ["src/components/CommandSearch.tsx", /<p\s+dir="auto"[^>]*>\s*\{transcript\.text\}/],
