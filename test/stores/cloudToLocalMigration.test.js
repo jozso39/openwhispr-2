@@ -11,7 +11,9 @@ const LLM = ["cleanup", "noteFormatting", "translation", "chatAgent", "dictation
 
 async function load(t, initialStorage) {
   const { storage } = installBrowserGlobals(t, { initialStorage });
-  const vite = await createRendererServer(t, { cachePrefix: "openwhisprplus-cloud-to-local-test-" });
+  const vite = await createRendererServer(t, {
+    cachePrefix: "openwhisprplus-cloud-to-local-test-",
+  });
   const { moveCloudSelectionsToLocal } = await vite.ssrLoadModule(
     "/stores/cloudToLocalMigration.ts"
   );

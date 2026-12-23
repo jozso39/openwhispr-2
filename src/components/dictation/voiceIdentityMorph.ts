@@ -8,7 +8,6 @@ type CubicCurve = readonly [number, number, number, number, number, number];
 interface CubicPath {
   start: readonly [number, number];
   curves: readonly CubicCurve[];
-  closed?: boolean;
 }
 
 interface MorphPair {
@@ -16,54 +15,55 @@ interface MorphPair {
   to: CubicPath;
 }
 
-// The brand ring, whose line dips into a háček at the top. The dip is deeper
-// than in BrandMarkIcon so that it still reads at the pill's 22 px.
+// The brand ring, open at the top where the plus sits: clockwise from the
+// gap's right end to its left end.
 const LISTENING_RING: CubicPath = {
-  start: [4.929, 19.071],
+  start: [17.8, 6.118],
   curves: [
-    [1.024, 15.166, 1.024, 8.834, 4.929, 4.929],
-    [5.818, 4.04, 6.866, 3.327, 8.019, 2.827],
-    [9.346, 3.899, 10.673, 4.972, 12, 6.045],
-    [13.327, 4.972, 14.654, 3.899, 15.981, 2.827],
-    [17.134, 3.327, 18.182, 4.04, 19.071, 4.929],
-    [22.976, 8.834, 22.976, 15.166, 19.071, 19.071],
-    [15.166, 22.976, 8.834, 22.976, 4.929, 19.071],
+    [18.753, 6.921, 19.529, 7.914, 20.078, 9.033],
+    [20.628, 10.151, 20.939, 11.372, 20.992, 12.617],
+    [21.045, 13.862, 20.839, 15.105, 20.386, 16.266],
+    [19.934, 17.428, 19.245, 18.483, 18.364, 19.364],
+    [15.689, 22.039, 11.626, 22.756, 8.196, 21.157],
+    [5.434, 19.869, 3.512, 17.271, 3.088, 14.253],
+    [2.657, 11.186, 3.832, 8.114, 6.2, 6.118],
   ],
-  closed: true,
 };
 
-// One curve per LISTENING_RING curve: the leaf's right edge is split in four to
-// receive the ring's dip.
+// One curve per LISTENING_RING curve, clockwise from the leaf's tip. It ends
+// where it starts, so the ring's gap closes as the ring turns into the leaf.
 const AGENT_LEAF_CONTOUR: CubicPath = {
-  start: [6.1, 19.8],
+  start: [20.4, 5.1],
   curves: [
-    [7.2, 13, 10.8, 6.1, 20.4, 5.1],
     [20.225, 5.7, 20.044, 6.313, 19.845, 6.916],
     [19.647, 7.519, 19.431, 8.112, 19.188, 8.675],
     [18.944, 9.237, 18.672, 9.769, 18.361, 10.247],
     [18.05, 10.725, 17.7, 11.15, 17.3, 11.5],
     [15.5, 13.2, 13.2, 14.3, 10.4, 14.8],
     [8.3, 15.1, 7.2, 17.1, 6.1, 19.8],
+    [7.2, 13, 10.8, 6.1, 20.4, 5.1],
   ],
-  closed: true,
 };
+
+/** The gray plus in the ring's gap. It has no part in the leaf, so it fades out. */
+export const BRAND_PLUS_PATH = "M12 1.5V6.9M9.3 4.2H14.7";
 
 const MORPH_PATHS = {
   shell: { from: LISTENING_RING, to: AGENT_LEAF_CONTOUR },
   leftBar: {
-    from: { start: [8.75, 10.6], curves: [[8.75, 11.8, 8.75, 13.2, 8.75, 14.4]] },
+    from: { start: [8.75, 12.2], curves: [[8.75, 13.2, 8.75, 14.2, 8.75, 15.2]] },
     to: { start: [4.7, 7.1], curves: [[5.8, 7.1, 7.1, 7.1, 8.3, 7.1]] },
   },
   centerBar: {
-    from: { start: [12, 9.7], curves: [[12, 11.7, 12, 14.3, 12, 16.3]] },
+    from: { start: [12, 10.6], curves: [[12, 12.7, 12, 14.9, 12, 17]] },
     to: { start: [6.4, 19], curves: [[9.1, 13.2, 13.6, 8.2, 19.4, 5.5]] },
   },
   rightBar: {
-    from: { start: [15.25, 10.6], curves: [[15.25, 11.8, 15.25, 13.2, 15.25, 14.4]] },
+    from: { start: [15.25, 12.2], curves: [[15.25, 13.2, 15.25, 14.2, 15.25, 15.2]] },
     to: { start: [10.3, 14], curves: [[12.2, 14, 14.8, 12.3, 16.8, 9.7]] },
   },
   sparkCross: {
-    from: { start: [8.75, 10.6], curves: [[8.75, 11.8, 8.75, 13.2, 8.75, 14.4]] },
+    from: { start: [8.75, 12.2], curves: [[8.75, 13.2, 8.75, 14.2, 8.75, 15.2]] },
     to: { start: [6.5, 5.2], curves: [[6.5, 6.3, 6.5, 7.8, 6.5, 8.9]] },
   },
 } satisfies Record<string, MorphPair>;
@@ -84,7 +84,7 @@ const interpolatePath = ({ from, to }: MorphPair, progress: number) => {
     );
     return `C${values.join(" ")}`;
   });
-  return `M${startX} ${startY}${curves.join("")}${from.closed ? "Z" : ""}`;
+  return `M${startX} ${startY}${curves.join("")}`;
 };
 
 const smoothRange = (progress: number, start: number, end: number) => {
@@ -101,6 +101,8 @@ export const resolveVoiceIdentityMorphPaths = (progress: number) => {
     rightBar: interpolatePath(MORPH_PATHS.rightBar, boundedProgress),
     sparkCross: interpolatePath(MORPH_PATHS.sparkCross, boundedProgress),
     constructionOpacity: 1 - smoothRange(boundedProgress, 0.7, 0.96),
+    // Half-strength currentColor is gray on the pill's black.
+    plusOpacity: 0.55 * (1 - smoothRange(boundedProgress, 0, 0.35)),
     sparkOpacity:
       smoothRange(boundedProgress, 0.2, 0.48) * (1 - smoothRange(boundedProgress, 0.72, 0.96)),
     agentOpacity: smoothRange(boundedProgress, 0.58, 0.94),

@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { cn } from "../lib/utils";
 import {
   AGENT_MODE_PATH,
+  BRAND_PLUS_PATH,
   resolveVoiceIdentityMorphPaths,
   VOICE_IDENTITY_MORPH_DURATION_MS,
 } from "./voiceIdentityMorph";
@@ -32,6 +33,7 @@ export function VoiceIdentityIcon({
   const centerBarRef = useRef<SVGPathElement>(null);
   const rightBarRef = useRef<SVGPathElement>(null);
   const sparkCrossRef = useRef<SVGPathElement>(null);
+  const plusRef = useRef<SVGPathElement>(null);
   const agentRef = useRef<SVGPathElement>(null);
   const renderedMorph = resolveVoiceIdentityMorphPaths(progressRef.current);
 
@@ -48,6 +50,7 @@ export function VoiceIdentityIcon({
       setPath(centerBarRef, morph.centerBar, morph.constructionOpacity);
       setPath(rightBarRef, morph.rightBar, morph.constructionOpacity);
       setPath(sparkCrossRef, morph.sparkCross, morph.sparkOpacity);
+      if (plusRef.current) plusRef.current.style.opacity = String(morph.plusOpacity);
       if (agentRef.current) agentRef.current.style.opacity = String(morph.agentOpacity);
     };
 
@@ -132,6 +135,15 @@ export function VoiceIdentityIcon({
             strokeWidth="2"
             strokeLinecap="round"
             style={{ opacity: renderedMorph.sparkOpacity }}
+          />
+          <path
+            ref={plusRef}
+            className="voice-identity-plus"
+            d={BRAND_PLUS_PATH}
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            style={{ opacity: renderedMorph.plusOpacity }}
           />
         </g>
         <path

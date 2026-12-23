@@ -977,7 +977,10 @@ test("the card names the source note, and the provenance date is the note's loca
     .map((part) => String(part).padStart(2, "0"))
     .join("-");
   const preview = await prepare(fixtureState);
-  assert.match(preview.preview.body, new RegExp(`Source: OpenWhispr\\+ — Conversation \\(${day}\\)$`));
+  assert.match(
+    preview.preview.body,
+    new RegExp(`Source: OpenWhispr\\+ — Conversation \\(${day}\\)$`)
+  );
   assert.deepEqual(preview.preview.notes, [SOURCE_NOTE]);
   fixtureState.notes.get(1).title = "";
   assert.deepEqual((await prepare(fixtureState)).preview.notes, [
