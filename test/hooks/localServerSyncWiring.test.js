@@ -154,3 +154,46 @@ test("tuned OpenWhispr Text Edit models sync their profiled KV prewarm prompt", 
     /^Clean up this dictated transcript\. Never answer or act on it\./
   );
 });
+
+test("the mode in use warms its own speech model, and the one from Settings goes along", async (t) => {
+  const { syncs, usePolicyStore, vite } = await mountSettings(t);
+  const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
+  const settings = {
+    useLocalWhisper: true,
+    localTranscriptionProvider: "nvidia",
+    parakeetModel: "parakeet-tdt-0.6b-v3",
+  };
+  await React.act(async () => {
+    usePolicyStore.setState({ status: "unmanaged" });
+    useSettingsStore.setState(settings);
+  });
+  const fromSettings = {
+    useLocalWhisper: true,
+    localTranscriptionProvider: "nvidia",
+    model: "parakeet-tdt-0.6b-v3",
+  };
+  assert.deepEqual(syncs.at(-1).settingsSpeech, fromSettings);
+
+  await React.act(async () => {
+    const { languageProfiles } = useSettingsStore.getState();
+    useSettingsStore.setState({
+      languageProfiles: [
+        ...languageProfiles,
+        {
+          ...languageProfiles[0],
+          id: "czech",
+          transcription: {
+            transcriptionMode: "local",
+            useLocalWhisper: true,
+            localTranscriptionProvider: "whisper",
+            whisperModel: "base",
+          },
+        },
+      ],
+      warmLanguageProfileId: "czech",
+    });
+  });
+  assert.equal(syncs.at(-1).localTranscriptionProvider, "whisper");
+  assert.equal(syncs.at(-1).model, "base");
+  assert.deepEqual(syncs.at(-1).settingsSpeech, fromSettings);
+});

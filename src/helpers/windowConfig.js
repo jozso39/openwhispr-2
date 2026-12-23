@@ -129,10 +129,10 @@ function fitDictationErrorWindowToWorkArea(requestedSize, workArea) {
 // classes); the remaining area is click-through headroom so the hover
 // tooltip and the Signal glow's halo render without clipping at the window
 // bounds. Sized with dictation-panel.css's dock insets — change together.
-// The box fits the compact pill + gap + hover cancel (142px) inside its 184px
+// The box fits the widest pill + gap + hover cancel (168px) inside its 184px
 // usable width, so the cancel control never clips; the rest is room for the
-// tooltip and for a wider pill. Those three numbers are
-// VOICE_PILL_FOOTPRINT.recording and VOICE_PILL_CANCEL in
+// tooltip. Those three numbers are
+// VOICE_PILL_FOOTPRINT.recordingWithMode and VOICE_PILL_CANCEL in
 // src/helpers/voicePillPresentation.js — the renderer-side half of this
 // contract, and the only place they are defined.
 const PILL_WINDOW_SIZE = { width: 208, height: 120 };

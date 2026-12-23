@@ -1,5 +1,13 @@
 export type SettingsSectionType =
-  "general" | "toneStyle" | "hotkeys" | "speechToText" | "llms" | "privacyData" | "system" | "help";
+  | "general"
+  | "modes"
+  | "toneStyle"
+  | "hotkeys"
+  | "speechToText"
+  | "llms"
+  | "privacyData"
+  | "system"
+  | "help";
 
 export type SettingsNavGroup = "general" | "aiModels" | "system";
 
@@ -52,6 +60,7 @@ export const DEFAULT_SETTINGS_SECTION: SettingsSectionType = "general";
 
 export const SETTINGS_NAV: readonly SettingsNavEntry[] = [
   { id: "general", group: "general" },
+  { id: "modes", group: "general" },
   { id: "toneStyle", group: "general" },
   { id: "hotkeys", group: "general" },
   { id: "speechToText", group: "aiModels" },

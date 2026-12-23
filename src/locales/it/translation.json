@@ -149,7 +149,8 @@
       "updateFailedCheckFormat": "Impossibile aggiornare la scorciatoia a \"{{hotkey}}\". Verifica che il formato sia valido.",
       "trySuggestions": "Prova: {{suggestions}}",
       "slotConflict": "Questa scorciatoia è già utilizzata per {{slot}}.",
-      "cosmicConfigReadOnly": "OpenWhispr+ non ha potuto salvare la scorciatoia nella configurazione di COSMIC. Verifica che ~/.config/cosmic sia scrivibile."
+      "cosmicConfigReadOnly": "OpenWhispr+ non ha potuto salvare la scorciatoia nella configurazione di COSMIC. Verifica che ~/.config/cosmic sia scrivibile.",
+      "modeHotkeyUnsupported": "Le scorciatoie delle modalità non sono disponibili su questo desktop, che registra da sé le scorciatoie. Puoi cambiare modalità nella pagina Modalità."
     }
   },
   "systemSettings": {
@@ -566,7 +567,8 @@
         "recover": "Recupera",
         "recovered": "Recuperata"
       },
-      "retryTranslationMode": "Modalità Traduzione"
+      "retryTranslationMode": "Modalità Traduzione",
+      "retryModeDeleted": "La modalità {{mode}} è stata eliminata, quindi il nuovo tentativo ha usato le impostazioni attuali."
     },
     "aiCta": {
       "title": "Migliora le tue trascrizioni con l'IA",
@@ -1416,6 +1418,10 @@
       "help": {
         "label": "Ottieni aiuto",
         "description": "Segnala un problema, suggerisci un'idea o trova una risposta."
+      },
+      "modes": {
+        "label": "Modalità",
+        "description": "Lingue, prompt e modelli tra cui passare"
       }
     },
     "title": "Impostazioni"
@@ -5712,6 +5718,52 @@
       "bootstrapUnreadable": "OpenWhispr+ non riesce a leggere il file di bootstrap. Chiedi all'IT di renderlo leggibile dal tuo account.",
       "bootstrapMismatch": "Il file di bootstrap non corrisponde al tuo account, a questo workspace o alle credenziali configurate.",
       "testLinkOtherWorkspace": "Questo link di test è per un altro workspace. Passa a quel workspace e apri di nuovo il link."
+    }
+  },
+  "languageProfiles": {
+    "title": "Modalità",
+    "description": "Una modalità è una configurazione di dettatura a sé: lingua, prompt di pulizia e modelli. Ciò che una modalità non imposta segue le Impostazioni. Riunioni, note e file caricati non usano le modalità.",
+    "defaultName": "Predefinita",
+    "numberedName": "Modalità {{number}}",
+    "add": "Aggiungi modalità",
+    "activate": "Usa",
+    "activateNamed": "Usa la modalità {{mode}}",
+    "name": "Nome",
+    "errorTitle": "{{title}} (modalità {{mode}})",
+    "nextRecording": "Prossima: {{mode}}",
+    "modelGone": "{{from}} non è più disponibile, quindi la modalità {{to}} ora usa il modello delle Impostazioni.",
+    "noModelYet": "Nessun modello scelto: questa modalità usa ancora quello delle Impostazioni.",
+    "language": {
+      "label": "Lingua",
+      "description": "Una lingua fissa viene usata anche se il testo sembra in un'altra.",
+      "sameAsSettings": "Come nelle Impostazioni ({{language}})"
+    },
+    "hotkey": {
+      "label": "Scorciatoia",
+      "description": "Registra in questa modalità senza attivarla. Funziona premendo o tenendo premuto, come la scorciatoia di dettatura."
+    },
+    "prompt": {
+      "label": "Prompt di pulizia proprio",
+      "description": "Sostituisce il prompt delle Impostazioni in questa modalità. Tono e stile non si applica.",
+      "cleanupOff": "La pulizia è disattivata nelle Impostazioni, quindi questo prompt non ha effetto. Attivala lì o assegna a questa modalità un modello di pulizia proprio."
+    },
+    "speechModel": {
+      "label": "Modello vocale proprio",
+      "description": "Se disattivato, la modalità trascrive con il modello delle Impostazioni."
+    },
+    "cleanupModel": {
+      "label": "Modello di pulizia proprio",
+      "description": "Attiva la pulizia per questa modalità. Se disattivato, la modalità segue le Impostazioni."
+    },
+    "delete": {
+      "action": "Elimina modalità",
+      "title": "Eliminare la modalità {{mode}}?",
+      "description": "Anche la sua scorciatoia viene liberata. Le dettature fatte con essa restano nella Cronologia.",
+      "failed": "Impossibile eliminare la modalità"
+    },
+    "cycleHotkey": {
+      "title": "Scorciatoia per cambiare modalità",
+      "description": "Passa alla modalità successiva senza registrare. La scorciatoia di dettatura registra nella modalità scelta; un cambio durante una registrazione vale per la successiva."
     }
   }
 }

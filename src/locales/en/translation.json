@@ -149,7 +149,8 @@
       "updateFailedCheckFormat": "Failed to update hotkey to \"{{hotkey}}\". Check the format is valid.",
       "trySuggestions": "Try: {{suggestions}}",
       "slotConflict": "This hotkey is already used for {{slot}}.",
-      "cosmicConfigReadOnly": "OpenWhispr+ couldn't save your shortcut to COSMIC's shortcut config. Check that ~/.config/cosmic is writable."
+      "cosmicConfigReadOnly": "OpenWhispr+ couldn't save your shortcut to COSMIC's shortcut config. Check that ~/.config/cosmic is writable.",
+      "modeHotkeyUnsupported": "Mode hotkeys aren't available on this desktop, which registers shortcuts itself. You can still switch modes on the Modes page."
     }
   },
   "systemSettings": {
@@ -566,7 +567,8 @@
         "recover": "Recover",
         "recovered": "Recovered"
       },
-      "retryTranslationMode": "Translation Mode"
+      "retryTranslationMode": "Translation Mode",
+      "retryModeDeleted": "The mode {{mode}} was deleted, so the retry used your current settings."
     },
     "aiCta": {
       "title": "Enhance your transcriptions with AI",
@@ -1464,6 +1466,10 @@
       "help": {
         "label": "Get help",
         "description": "Report a problem, suggest an idea, or find an answer."
+      },
+      "modes": {
+        "label": "Modes",
+        "description": "Languages, prompts & models you switch between"
       }
     },
     "title": "Settings"
@@ -5689,6 +5695,52 @@
       "bootstrapUnreadable": "OpenWhispr+ can't read the bootstrap file. Ask IT to make it readable by your account.",
       "bootstrapMismatch": "The bootstrap file doesn't match your account, this workspace or its configured credentials.",
       "testLinkOtherWorkspace": "This test link is for a different workspace. Switch to that workspace and open the link again."
+    }
+  },
+  "languageProfiles": {
+    "title": "Modes",
+    "description": "A mode is a dictation set-up of its own: language, cleanup prompt and models. Anything a mode doesn't set follows Settings. Meetings, notes and uploads don't use modes.",
+    "defaultName": "Default",
+    "numberedName": "Mode {{number}}",
+    "add": "Add mode",
+    "activate": "Use",
+    "activateNamed": "Use the mode {{mode}}",
+    "name": "Name",
+    "errorTitle": "{{title}} (mode {{mode}})",
+    "nextRecording": "Next: {{mode}}",
+    "modelGone": "{{from}} is no longer available, so the mode {{to}} now uses the model from Settings.",
+    "noModelYet": "No model is picked yet, so this mode still uses the one from Settings.",
+    "language": {
+      "label": "Language",
+      "description": "A fixed language is used even when the text looks like another one.",
+      "sameAsSettings": "Same as Settings ({{language}})"
+    },
+    "hotkey": {
+      "label": "Hotkey",
+      "description": "Records in this mode without switching to it. Works by tap or hold, like the dictation hotkey."
+    },
+    "prompt": {
+      "label": "Own cleanup prompt",
+      "description": "Replaces the prompt from Settings in this mode. Tone & Style doesn't apply to it.",
+      "cleanupOff": "Cleanup is off in Settings, so this prompt has no effect. Turn cleanup on there, or give this mode its own cleanup model."
+    },
+    "speechModel": {
+      "label": "Own speech model",
+      "description": "Off, the mode transcribes with the model from Settings."
+    },
+    "cleanupModel": {
+      "label": "Own cleanup model",
+      "description": "Turns cleanup on for this mode. Off, the mode follows Settings."
+    },
+    "delete": {
+      "action": "Delete mode",
+      "title": "Delete the mode {{mode}}?",
+      "description": "Its hotkey is freed too. Dictations made in it stay in History.",
+      "failed": "Could not delete the mode"
+    },
+    "cycleHotkey": {
+      "title": "Switch Mode Hotkey",
+      "description": "Moves to the next mode without recording. The dictation hotkey records in the mode you switched to; a switch during a recording applies to the next one."
     }
   }
 }

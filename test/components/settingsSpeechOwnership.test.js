@@ -198,6 +198,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
         ["translationHotkey", "F9"],
       ]) {
         assert.equal(hotkey(slot).validate(conflict), "hotkey.errors.slotConflict");
+        assert.equal(hotkey(slot).validate("F2"), "hotkey.errors.slotConflict");
         assert.equal(hotkey(slot).validate("F10"), null);
       }
       await React.act(async () => observed.locale.setState({ t: (key) => "translated:" + key }));
@@ -230,7 +231,8 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
       await render("hotkeys");
       assert.equal(hotkey("meetingHotkey").value, "F4");
       assert.equal(hotkey("translationHotkey").value, "F3");
-      assert.equal(modes.length, 1, "visibility alone does not recreate the registration owner");
+      assert.equal(modes.length, 2, "Hold is asked about again: a mode's hotkey may have changed");
+      await React.act(async () => modes[1].resolve(normalMode));
 
       let finishRegistration;
       let calls = 0;

@@ -13,7 +13,12 @@ import { resolveRetiredCloudModel } from "../config/retiredCloudModelPolicy.js";
 import logger from "../utils/logger";
 import { assertValidCleanupOutput } from "../utils/cleanupOutput";
 import { shouldRetryWithoutScreenContext } from "../utils/screenContextFallback";
-import { getSettings, isCloudCleanupMode, waitForSecretPublication } from "../stores/settingsStore";
+import {
+  getSettings,
+  isCloudCleanupMode,
+  waitForSecretPublication,
+  type SettingsState,
+} from "../stores/settingsStore";
 import { CLAIM_CHECK_NOTE, STEP_LIMIT_NOTE, wrapCleanupTranscript } from "../config/prompts";
 import { stripThinkingTags } from "../helpers/stripThinking.js";
 import {
@@ -285,8 +290,7 @@ class ReasoningService extends BaseReasoningService {
     }
   }
 
-  private hasLanCleanupConfiguration(): boolean {
-    const settings = getSettings();
+  private hasLanCleanupConfiguration(settings: SettingsState): boolean {
     return settings.cleanupMode === "self-hosted" && !!settings.cleanupRemoteUrl?.trim();
   }
 
@@ -1954,9 +1958,9 @@ class ReasoningService extends BaseReasoningService {
     }
   }
 
-  async isAvailable(): Promise<boolean> {
+  /** `settings` are the ones the dictation runs on; a mode may bring its own cleanup model. */
+  async isAvailable(settings: SettingsState = getSettings()): Promise<boolean> {
     try {
-      const settings = getSettings();
       // Mirrors processText's precedence: managed access on any dictation scope
       // (cleanup, agent, or translation) outranks manual routes.
       const managedResolutions = DICTATION_INFERENCE_SCOPES.map((scope) =>
@@ -1970,12 +1974,12 @@ class ReasoningService extends BaseReasoningService {
         return true;
       }
 
-      if (isCloudCleanupMode()) {
+      if (isCloudCleanupMode(settings)) {
         logger.logReasoning("API_KEY_CHECK", { cloudCleanupMode: true });
         return true;
       }
 
-      if (this.hasLanCleanupConfiguration()) {
+      if (this.hasLanCleanupConfiguration(settings)) {
         logger.logReasoning("API_KEY_CHECK", { lanCleanup: true });
         return true;
       }

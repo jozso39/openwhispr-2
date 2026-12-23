@@ -149,7 +149,8 @@
       "updateFailedCheckFormat": "No se pudo actualizar el atajo a \"{{hotkey}}\". Comprueba que el formato sea válido.",
       "trySuggestions": "Prueba: {{suggestions}}",
       "slotConflict": "Este atajo ya está asignado a {{slot}}.",
-      "cosmicConfigReadOnly": "OpenWhispr+ no pudo guardar tu atajo en la configuración de COSMIC. Comprueba que ~/.config/cosmic tenga permisos de escritura."
+      "cosmicConfigReadOnly": "OpenWhispr+ no pudo guardar tu atajo en la configuración de COSMIC. Comprueba que ~/.config/cosmic tenga permisos de escritura.",
+      "modeHotkeyUnsupported": "Los atajos de modo no están disponibles en este escritorio, que registra los atajos por su cuenta. Puedes cambiar de modo en la página Modos."
     }
   },
   "systemSettings": {
@@ -566,7 +567,8 @@
       "audioNotFound": "Archivo de audio no encontrado o expirado",
       "noAiProcessing": "No se aplicó procesamiento de IA a esta transcripción",
       "rawTranscript": "Transcripción sin procesar",
-      "retryTranslationMode": "Modo Traducción"
+      "retryTranslationMode": "Modo Traducción",
+      "retryModeDeleted": "El modo {{mode}} se eliminó, así que el reintento usó tus ajustes actuales."
     },
     "aiCta": {
       "title": "Mejora tus transcripciones con IA",
@@ -1422,6 +1424,10 @@
       "help": {
         "label": "Obtener ayuda",
         "description": "Informa de un problema, sugiere una idea o encuentra una respuesta."
+      },
+      "modes": {
+        "label": "Modos",
+        "description": "Idiomas, prompts y modelos entre los que cambias"
       }
     },
     "title": "Ajustes"
@@ -5712,6 +5718,52 @@
       "bootstrapUnreadable": "OpenWhispr+ no puede leer el archivo de arranque. Pide a TI que tu cuenta pueda leerlo.",
       "bootstrapMismatch": "El archivo de arranque no coincide con tu cuenta, este espacio de trabajo o sus credenciales configuradas.",
       "testLinkOtherWorkspace": "Este enlace de prueba es para otro espacio de trabajo. Cambia a ese espacio de trabajo y vuelve a abrir el enlace."
+    }
+  },
+  "languageProfiles": {
+    "title": "Modos",
+    "description": "Un modo es una configuración de dictado propia: idioma, prompt de limpieza y modelos. Lo que un modo no define sigue los Ajustes. Las reuniones, las notas y los archivos subidos no usan modos.",
+    "defaultName": "Predeterminado",
+    "numberedName": "Modo {{number}}",
+    "add": "Añadir modo",
+    "activate": "Usar",
+    "activateNamed": "Usar el modo {{mode}}",
+    "name": "Nombre",
+    "errorTitle": "{{title}} (modo {{mode}})",
+    "nextRecording": "Siguiente: {{mode}}",
+    "modelGone": "{{from}} ya no está disponible, así que el modo {{to}} usa ahora el modelo de los Ajustes.",
+    "noModelYet": "Aún no se ha elegido un modelo, así que este modo sigue usando el de los Ajustes.",
+    "language": {
+      "label": "Idioma",
+      "description": "Un idioma fijo se usa aunque el texto parezca de otro.",
+      "sameAsSettings": "Igual que en Ajustes ({{language}})"
+    },
+    "hotkey": {
+      "label": "Atajo",
+      "description": "Graba en este modo sin cambiar a él. Funciona pulsando o manteniendo, como el atajo de dictado."
+    },
+    "prompt": {
+      "label": "Prompt de limpieza propio",
+      "description": "Sustituye el prompt de los Ajustes en este modo. Tono y estilo no se le aplica.",
+      "cleanupOff": "La limpieza está desactivada en Ajustes, así que este prompt no tiene efecto. Actívala allí o asigna a este modo su propio modelo de limpieza."
+    },
+    "speechModel": {
+      "label": "Modelo de voz propio",
+      "description": "Si está desactivado, el modo transcribe con el modelo de los Ajustes."
+    },
+    "cleanupModel": {
+      "label": "Modelo de limpieza propio",
+      "description": "Activa la limpieza en este modo. Si está desactivado, el modo sigue los Ajustes."
+    },
+    "delete": {
+      "action": "Eliminar modo",
+      "title": "¿Eliminar el modo {{mode}}?",
+      "description": "También se libera su atajo. Los dictados hechos con él siguen en el Historial.",
+      "failed": "No se pudo eliminar el modo"
+    },
+    "cycleHotkey": {
+      "title": "Atajo para cambiar de modo",
+      "description": "Pasa al modo siguiente sin grabar. El atajo de dictado graba en el modo elegido; un cambio durante una grabación se aplica a la siguiente."
     }
   }
 }

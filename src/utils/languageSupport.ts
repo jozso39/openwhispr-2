@@ -2,6 +2,13 @@ import registry from "../config/languageRegistry.json" with { type: "json" };
 
 export const DEFAULT_OPENAI_REALTIME_MODEL = "gpt-4o-mini-transcribe";
 
+/** Every spoken language the pickers offer, auto-detect first. */
+export const LANGUAGE_OPTIONS = registry.languages.map(({ code, label, flag }) => ({
+  value: code,
+  label,
+  flag,
+}));
+
 function buildLanguageSet(key: "whisper" | "assemblyai"): Set<string> {
   const set = new Set<string>();
   for (const lang of registry.languages) {

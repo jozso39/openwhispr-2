@@ -29,8 +29,10 @@ import {
   removeTranscription as removeFromStore,
   updateTranscription as updateInStore,
   clearTranscriptions as clearStore,
+  findTranscription,
 } from "../stores/transcriptionStore";
-import { getSettings, useSettingsStore } from "../stores/settingsStore";
+import { getRetrySettings, useSettingsStore } from "../stores/settingsStore";
+import { languageProfileCleanupRequest } from "../utils/languageProfiles";
 import {
   startNewChat,
   subscribeChatAccountScope,
@@ -748,7 +750,8 @@ export default function ControlPanel({
   const retryTranscription = useCallback(
     async (id: number, options?: { isRecover?: boolean }) => {
       try {
-        const s = getSettings();
+        const dictation = findTranscription(id) ?? {};
+        const { settings: s, languageProfile, deletedMode } = getRetrySettings(dictation);
         const managed = getManagedTranscriptionResolution();
         if (managed?.kind === "error") {
           toast({
@@ -805,7 +808,7 @@ export default function ControlPanel({
         if (result.success && result.transcription) {
           const rawText = result.transcription.text;
           const translationRequested = result.transcription.route_kind === "translation";
-          if (!sameOwner() && (translationRequested || useCleanupModel)) return;
+          if (!sameOwner() && (translationRequested || s.useCleanupModel)) return;
           const requestedLanguage =
             (translationRequested ? s.translationSourceLanguage : s.preferredLanguage) || "auto";
           const transcriptLanguage =
@@ -946,17 +949,18 @@ export default function ControlPanel({
           }
 
           // Apply AI reasoning if enabled
-          if (!handledTranslation && useCleanupModel && sameOwner()) {
+          if (!handledTranslation && s.useCleanupModel && sameOwner()) {
             try {
               const [
                 { default: ReasoningService },
-                { getEffectiveCleanupModel, isCloudCleanupMode, getSettings },
+                { getEffectiveCleanupModel, isCloudCleanupMode },
               ] = await Promise.all([
                 import("../services/ReasoningService"),
                 import("../stores/settingsStore"),
               ]);
               if (!sameOwner()) return;
-              const currentSettings = getSettings();
+              // Read again: the policy may have changed while the audio was transcribed.
+              const currentSettings = getRetrySettings(dictation).settings;
               const managedCleanup = getManagedScopeResolution(
                 "dictationCleanup",
                 currentSettings.enterpriseSetupMode
@@ -968,8 +972,8 @@ export default function ControlPanel({
                   variant: "destructive",
                 });
               } else {
-                const model = getEffectiveCleanupModel();
-                const isCloud = isCloudCleanupMode();
+                const model = getEffectiveCleanupModel(currentSettings);
+                const isCloud = isCloudCleanupMode(currentSettings);
                 // A provider's own rewrite stands in for cleanup, as on a fresh dictation.
                 const providerCleanedText =
                   result.cleanedText?.trim() &&
@@ -992,6 +996,7 @@ export default function ControlPanel({
                         disableThinking: currentSettings.cleanupDisableThinking,
                         reasoningEffort: currentSettings.cleanupReasoningEffort,
                         requireCompleteOutput: true,
+                        ...languageProfileCleanupRequest(currentSettings, languageProfile),
                       },
                       markScriptHandled
                     ));
@@ -1061,7 +1066,11 @@ export default function ControlPanel({
             // A partial result still replaced the row; say so, as dictation does.
             ...(result.warning
               ? { description: t("hooks.audioRecording.partialTranscription.description") }
-              : {}),
+              : deletedMode
+                ? {
+                    description: t("controlPanel.history.retryModeDeleted", { mode: deletedMode }),
+                  }
+                : {}),
           });
         } else {
           toast({
@@ -1077,7 +1086,7 @@ export default function ControlPanel({
         });
       }
     },
-    [toast, t, useCleanupModel, user?.id]
+    [toast, t, user?.id]
   );
 
   const toggleShowDiscarded = useCallback(() => {

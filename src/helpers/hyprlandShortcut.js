@@ -69,6 +69,8 @@ const MANAGED_HEADER_TEXT = [
 ];
 const MANAGED_HEADER_VARIANTS = new Set([
   ...MANAGED_HEADER_TEXT,
+  // Files written before the rename to OpenWhispr+
+  "OpenWhispr keybinds (managed automatically)",
   "If you delete this file, also remove the matching source line from your Hyprland config.",
 ]);
 

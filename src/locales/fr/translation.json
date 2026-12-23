@@ -149,7 +149,8 @@
       "updateFailedCheckFormat": "Impossible de mettre à jour le raccourci vers \"{{hotkey}}\". Vérifiez que le format est valide.",
       "trySuggestions": "Essayez : {{suggestions}}",
       "slotConflict": "Ce raccourci est déjà utilisé pour {{slot}}.",
-      "cosmicConfigReadOnly": "OpenWhispr+ n'a pas pu enregistrer votre raccourci dans la configuration COSMIC. Vérifiez que ~/.config/cosmic est accessible en écriture."
+      "cosmicConfigReadOnly": "OpenWhispr+ n'a pas pu enregistrer votre raccourci dans la configuration COSMIC. Vérifiez que ~/.config/cosmic est accessible en écriture.",
+      "modeHotkeyUnsupported": "Les raccourcis de mode ne sont pas disponibles sur ce bureau, qui enregistre lui-même les raccourcis. Vous pouvez changer de mode sur la page Modes."
     }
   },
   "systemSettings": {
@@ -566,7 +567,8 @@
         "recover": "Récupérer",
         "recovered": "Récupérée"
       },
-      "retryTranslationMode": "Mode Traduction"
+      "retryTranslationMode": "Mode Traduction",
+      "retryModeDeleted": "Le mode {{mode}} a été supprimé ; la nouvelle tentative a utilisé vos paramètres actuels."
     },
     "aiCta": {
       "title": "Améliorez vos transcriptions avec l'IA",
@@ -1464,6 +1466,10 @@
       "help": {
         "label": "Obtenir de l'aide",
         "description": "Signaler un problème, proposer une idée ou trouver une réponse."
+      },
+      "modes": {
+        "label": "Modes",
+        "description": "Langues, prompts et modèles entre lesquels basculer"
       }
     },
     "title": "Paramètres"
@@ -5712,6 +5718,52 @@
       "bootstrapUnreadable": "OpenWhispr+ ne peut pas lire le fichier d’amorçage. Demandez à l’équipe informatique de le rendre lisible par votre compte.",
       "bootstrapMismatch": "Le fichier d’amorçage ne correspond pas à votre compte, à cet espace de travail ou à ses identifiants configurés.",
       "testLinkOtherWorkspace": "Ce lien de test concerne un autre espace de travail. Passez à cet espace de travail et rouvrez le lien."
+    }
+  },
+  "languageProfiles": {
+    "title": "Modes",
+    "description": "Un mode est une configuration de dictée à part : langue, prompt de nettoyage et modèles. Ce qu'un mode ne définit pas suit les Paramètres. Les réunions, les notes et les fichiers importés n'utilisent pas les modes.",
+    "defaultName": "Par défaut",
+    "numberedName": "Mode {{number}}",
+    "add": "Ajouter un mode",
+    "activate": "Utiliser",
+    "activateNamed": "Utiliser le mode {{mode}}",
+    "name": "Nom",
+    "errorTitle": "{{title}} (mode {{mode}})",
+    "nextRecording": "Ensuite : {{mode}}",
+    "modelGone": "{{from}} n'est plus disponible ; le mode {{to}} utilise désormais le modèle des Paramètres.",
+    "noModelYet": "Aucun modèle n'est encore choisi ; ce mode utilise toujours celui des Paramètres.",
+    "language": {
+      "label": "Langue",
+      "description": "Une langue fixe est utilisée même si le texte semble être dans une autre.",
+      "sameAsSettings": "Comme dans les Paramètres ({{language}})"
+    },
+    "hotkey": {
+      "label": "Raccourci",
+      "description": "Enregistre dans ce mode sans l'activer. Fonctionne par appui ou maintien, comme le raccourci de dictée."
+    },
+    "prompt": {
+      "label": "Prompt de nettoyage propre",
+      "description": "Remplace le prompt des Paramètres dans ce mode. Ton et style ne s'y applique pas.",
+      "cleanupOff": "Le nettoyage est désactivé dans les Paramètres ; ce prompt est donc sans effet. Activez-le ou donnez à ce mode son propre modèle de nettoyage."
+    },
+    "speechModel": {
+      "label": "Modèle vocal propre",
+      "description": "Désactivé, le mode transcrit avec le modèle des Paramètres."
+    },
+    "cleanupModel": {
+      "label": "Modèle de nettoyage propre",
+      "description": "Active le nettoyage pour ce mode. Désactivé, le mode suit les Paramètres."
+    },
+    "delete": {
+      "action": "Supprimer le mode",
+      "title": "Supprimer le mode {{mode}} ?",
+      "description": "Son raccourci est aussi libéré. Les dictées faites dans ce mode restent dans l'historique.",
+      "failed": "Impossible de supprimer le mode"
+    },
+    "cycleHotkey": {
+      "title": "Raccourci de changement de mode",
+      "description": "Passe au mode suivant sans enregistrer. Le raccourci de dictée enregistre dans le mode choisi ; un changement pendant un enregistrement s'applique au suivant."
     }
   }
 }

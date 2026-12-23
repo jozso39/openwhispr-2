@@ -19,6 +19,7 @@ export default class FakeAudioManager {
     this.callbacks = {};
     this.state = {};
   }
+  captureLanguageProfile() {}
   getState() {
     return this.state;
   }

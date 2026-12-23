@@ -142,6 +142,10 @@ export function useTranscriptions() {
   return useTranscriptionStore((state) => state.transcriptions);
 }
 
+export function findTranscription(id: number): TranscriptionItem | undefined {
+  return useTranscriptionStore.getState().transcriptions.find((item) => item.id === id);
+}
+
 export function useShowDiscarded() {
   return useTranscriptionStore((state) => state.includeDiscarded);
 }

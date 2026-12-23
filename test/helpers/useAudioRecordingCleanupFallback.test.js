@@ -18,6 +18,7 @@ export default class FakeAudioManager {
     this.shownNotices = [];
     globalThis.__cleanupFallbackManager = this;
   }
+  captureLanguageProfile() {}
   setCallbacks(callbacks) { this.callbacks = callbacks; }
   getState() { return {}; }
   shouldUseStreaming() { return false; }

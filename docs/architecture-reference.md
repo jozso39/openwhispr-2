@@ -105,7 +105,7 @@ OpenWhispr is an Electron-based desktop dictation application that uses whisper.
 - **dragManager.js**: Window dragging functionality
 - **environment.js**: Environment variable and OpenAI API management
 - **hotkeyManager.js**: Global hotkey registration and management
-  - Named hotkey slots: `dictation`, `voiceAgent` (voice assistant — opens and listens in the agent window), `translation`, `meeting`
+  - Named hotkey slots: `dictation`, `voiceAgent` (voice assistant — opens and listens in the agent window), `translation`, `meeting`, and the language modes' `languageProfileCycle` and `languageProfile:<id>` (`languageProfileSlots.js`, registered by `languageProfileHotkeys.js`)
   - Handles platform-specific defaults (GLOBE on macOS, Control+Super on Windows/Linux)
   - Auto-fallback to F8/F9 if default hotkey is unavailable
   - Notifies renderer via IPC when hotkey registration fails
@@ -307,6 +307,7 @@ OpenWhispr is an Electron-based desktop dictation application that uses whisper.
   - Detects when user addresses their named agent and removes the agent name from final output
   - Provider implementations live in a registry at `src/services/ai/inferenceProviders/index.ts` covering 8 providers (`anthropic`, `enterprise`, `gemini`, `groq`, `lan`, `local`, `openai`, `openwhispr`), each implementing the `InferenceProvider` interface from `types.ts`; workspace-managed Anthropic routes through `enterprise` and the main-process authenticated relay (`/api/workspaces/:id/enterprise-providers/anthropic/messages`) while personal BYOK Anthropic continues through `anthropic`
   - Per-scope LLM config: 5 scopes (`dictationCleanup`, `dictationAgent`, `noteFormatting`, `chatIntelligence`, `dictationTranslation`) defined in `src/config/inferenceScopes.ts`
+  - Language modes (`src/utils/languageProfiles.ts`, "modes" in the UI) override dictation settings for one recording: `getLanguageProfileSettings(profile)` lays a mode over the settings before policy, `AudioManager.captureLanguageProfile()` holds it from start to paste, and `getRetrySettings(row)` finds it again from the history row. A mode that leaves something unset follows Settings
   - `selectResolvedLLMConfig(state, scope)` in `settingsStore.ts` resolves provider/model per scope with fallback chains
 
 ### whisper.cpp Integration
@@ -481,7 +482,8 @@ Secret env vars (the BYOK API keys listed in `src/config/secretKeys.js` plus the
 Non-secret env vars persisted to `.env` (via `saveAllKeysToEnvFile()`):
 
 - `LOCAL_TRANSCRIPTION_PROVIDER`: Transcription engine (`nvidia` for Parakeet)
-- `PARAKEET_MODEL`: Selected Parakeet model name (e.g., `parakeet-tdt-0.6b-v3`)
+- `PARAKEET_MODEL`: Selected Parakeet model name (e.g., `parakeet-tdt-0.6b-v3`). Like the provider above, it follows the mode last used, so start-up warms the right model
+- `SETTINGS_TRANSCRIPTION_PROVIDER`, `SETTINGS_TRANSCRIPTION_MODEL`: The local speech model from Settings, whatever the mode; the default of command-line file transcription
 - `OPENWHISPR_LOG_LEVEL`: Log level written by the Settings debug toggle (`set-debug-logging`): `debug` when on, `info` when off
 
 ### 6. Language Support

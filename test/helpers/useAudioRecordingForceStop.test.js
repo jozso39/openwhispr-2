@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const {
+  LANGUAGE_PROFILE_STORE_SOURCE,
   createRendererServer,
   installBrowserGlobals,
   installHookDom,
@@ -17,6 +18,7 @@ export default class FakeAudioManager {
     this.sttConfig = {};
     globalThis.__forceStopAudioManager = this;
   }
+  captureLanguageProfile() {}
   getState() {
     return this.state;
   }
@@ -55,7 +57,7 @@ export default class FakeAudioManager {
 
 const SETTINGS_STORE_SOURCE = `
 export const getSettings = () => globalThis.__forceStopSettings;
-`;
+${LANGUAGE_PROFILE_STORE_SOURCE}`;
 
 const POLICY_STORE_SOURCE = `
 export const usePolicyStore = {

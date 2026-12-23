@@ -49,6 +49,8 @@ interface MenuAction {
 
 interface TranscriptionItemProps {
   item: TranscriptionItemType;
+  /** The mode it was made in and its language, when worth showing. */
+  modeDetails?: string[];
   onCopy: (text: string) => void;
   onDelete: (id: number) => void;
   onShowAudioInFolder?: (id: number) => void;
@@ -89,6 +91,7 @@ function describeSilenceGateRecord(
 
 export default function TranscriptionItem({
   item,
+  modeDetails = [],
   onCopy,
   onDelete,
   onShowAudioInFolder,
@@ -218,7 +221,9 @@ export default function TranscriptionItem({
       )}
     >
       <div className="flex items-center justify-between gap-3">
-        <span className="text-xs tabular-nums text-secondary">{formattedTime}</span>
+        <span className="min-w-0 truncate text-xs tabular-nums text-secondary">
+          {[formattedTime, ...modeDetails].join(" · ")}
+        </span>
         <div
           className={cn(
             "-me-1.5 flex items-center gap-1 transition-opacity duration-150",

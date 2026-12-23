@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const {
+  LANGUAGE_PROFILE_STORE_SOURCE,
   createRendererServer,
   installBrowserGlobals,
   installHookDom,
@@ -15,6 +16,7 @@ export default class FakeAudioManager {
     this.translationRequested = false;
     globalThis.__clipboardPersistenceAudioManager = this;
   }
+  captureLanguageProfile() {}
   getState() {
     return {};
   }
@@ -36,7 +38,7 @@ export default class FakeAudioManager {
 
 const SETTINGS_STORE_SOURCE = `
 export const getSettings = () => globalThis.__clipboardPersistenceSettings;
-`;
+${LANGUAGE_PROFILE_STORE_SOURCE}`;
 
 const POLICY_STORE_SOURCE = `
 export const usePolicyStore = {
@@ -195,7 +197,7 @@ test("clipboard-only rejection cannot cancel non-preview transcription persisten
     [
       "Final non-preview text",
       "Raw non-preview text",
-      { clientTranscriptionId: "client-non-preview" },
+      { clientTranscriptionId: "client-non-preview", languageProfile: null },
     ],
   ]);
   assert.ok(
@@ -227,7 +229,7 @@ test("clipboard-only unsuccessful bridge response is logged without cancelling p
     [
       "Text with an unsuccessful clipboard response",
       "Raw text with an unsuccessful clipboard response",
-      { clientTranscriptionId: "client-clipboard-unsuccessful" },
+      { clientTranscriptionId: "client-clipboard-unsuccessful", languageProfile: null },
     ],
   ]);
   assert.ok(
@@ -255,7 +257,11 @@ test("clipboard-only delivery uses the main-process bridge for a streaming-capab
 
   assert.deepEqual(harness.bridgeWrites, ["Final streaming text"]);
   assert.deepEqual(harness.saves, [
-    ["Final streaming text", "Raw streaming text", { clientTranscriptionId: "client-streaming" }],
+    [
+      "Final streaming text",
+      "Raw streaming text",
+      { clientTranscriptionId: "client-streaming", languageProfile: null },
+    ],
   ]);
   assert.deepEqual(harness.navigatorWrites, []);
 });
@@ -283,7 +289,7 @@ test("failed selection-edit clipboard rejection cannot cancel persistence", asyn
     [
       "Edited selection text",
       "Raw selection instruction",
-      { clientTranscriptionId: "client-selection" },
+      { clientTranscriptionId: "client-selection", languageProfile: null },
     ],
   ]);
   assert.ok(
@@ -344,6 +350,7 @@ test("the Insights timestamp rides along on the persistence call", async (t) => 
       "Raw text",
       {
         clientTranscriptionId: "client-analytics",
+        languageProfile: null,
         analyticsOccurredAt: "2026-09-04T09:00:00.000Z",
       },
     ],

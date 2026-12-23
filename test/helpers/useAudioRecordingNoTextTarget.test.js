@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const {
+  LANGUAGE_PROFILE_STORE_SOURCE,
   createRendererServer,
   installBrowserGlobals,
   installHookDom,
@@ -15,6 +16,7 @@ export default class FakeAudioManager {
     this.translationRequested = false;
     globalThis.__noTextTarget.manager = this;
   }
+  captureLanguageProfile() {}
   getState() {
     return {};
   }
@@ -85,7 +87,7 @@ async function mount(t, { settings = {}, pasteOutcome } = {}) {
     noExternal: ["react-i18next"],
     mockModules: {
       "/helpers/audioManager": FAKE_AUDIO_MANAGER_SOURCE,
-      "/stores/settingsStore": `export const getSettings = () => globalThis.__noTextTarget.settings;`,
+      "/stores/settingsStore": `export const getSettings = () => globalThis.__noTextTarget.settings;${LANGUAGE_PROFILE_STORE_SOURCE}`,
       "/stores/policyStore": `export const usePolicyStore = { getState: () => ({}), subscribe: () => () => {} };`,
       "react-i18next": `export const useTranslation = () => ({ t: (key) => key });`,
     },

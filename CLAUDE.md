@@ -18,7 +18,10 @@ Keep responses focused and brief.
 - **No sign-in and no OpenWhispr Cloud.** Local models are the default; add nothing that calls openwhispr.com.
   - Gone: sign-in screens, plans, Insights sync, Leaderboard, and Cloud in every model picker.
   - Still in the code, unreachable while signed out: the account core (`useAuth`, `SyncService`, workspaces and sharing in Notes) and the Cloud branches of dictation. They, the chat and the voice assistant are being removed next.
-- **Hotkeys.** Only two: dictation (Globe/Fn by default on macOS) and meeting recording.
+- **Hotkeys.** Dictation (Globe/Fn by default on macOS) and meeting recording, plus the modes' own: one shared key that switches the active mode, and an optional key per mode that records in it. Add no others.
+- **Modes** (`languageProfile` in code). A mode lays its language, cleanup prompt and models over the settings of one dictation.
+  - It is captured when the recording starts and never written into the global settings.
+  - Dictation only: meetings, notes and uploads read the plain settings.
 - **Languages.** Czech, Slovak and English matter most. Output stays in the spoken language. When the language is unknown, summaries fall back to English.
 - **Names.**
   - Display name: `OpenWhispr+`.

@@ -18,7 +18,7 @@ async function load(t, settings = keptAudio) {
     settings,
     mockModules: {
       "/recordingSpool": `
-        export const startRecordingSpool = (routeKind) => globalThis.__interruptedSpools.start(routeKind);
+        export const startRecordingSpool = (history) => globalThis.__interruptedSpools.start(history);
         export const takeInterruptedRecordings = () => globalThis.__interruptedSpools.take();
       `,
       "/services/SyncService.js": `
@@ -55,7 +55,7 @@ function interrupted(segments) {
   const recording = {
     startedAt: Date.parse("2026-09-05T08:00:00.000Z"),
     durationMs: 14 * 60 * 1000,
-    routeKind: "translation",
+    history: { routeKind: "translation", languageProfileId: "work", language: "sk" },
     segments,
     discarded: false,
     discard: () => (recording.discarded = true),
@@ -91,6 +91,8 @@ test("an interrupted recording comes back as a failed row with its audio, then l
         errorMessage: "OpenWhispr closed early.",
         errorCode: "CRASH_RECOVERY",
         routeKind: "translation",
+        languageProfileId: "work",
+        language: "sk",
         analyticsOccurredAt: "2026-09-05T08:00:00.000Z",
       },
     },
@@ -146,8 +148,8 @@ test("recordings are only spooled when their audio would be kept, with their rou
   const { createManager, setSettings } = await load(t);
   const routes = [];
   globalThis.__interruptedSpools = {
-    start: (routeKind) => {
-      routes.push(routeKind);
+    start: (history) => {
+      routes.push(history.routeKind);
       return fakeSpool("kept");
     },
   };

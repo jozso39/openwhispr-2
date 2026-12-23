@@ -14,6 +14,7 @@ const {
 const FAKE_AUDIO_MANAGER_SOURCE = `
 export const micPrecache = { calls: 0 };
 export default class FakeAudioManager {
+  captureLanguageProfile() {}
   getState() {
     return {};
   }

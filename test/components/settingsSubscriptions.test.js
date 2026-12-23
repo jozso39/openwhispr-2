@@ -98,6 +98,7 @@ test("SettingsProvider owns initialization and external synchronization once", a
           dictationAgentModel: "",
           unrelated: 0,
         }));
+        export const selectWarmDictationState = (state) => state;
         export function selectLocalServerPrefs(state) {
           return {
             useCleanupModel: state.useCleanupModel,
@@ -108,7 +109,8 @@ test("SettingsProvider owns initialization and external synchronization once", a
             dictationAgentModel: state.dictationAgentModel,
           };
         }
-        export function selectDictationSpeechPrefs(state) {
+        export const selectDictationSpeechPrefs = (state) => selectSettingsSpeechPrefs(state);
+        export function selectSettingsSpeechPrefs(state) {
           const model = state.useLocalWhisper
             ? state.localTranscriptionProvider === "nvidia"
               ? state.parakeetModel

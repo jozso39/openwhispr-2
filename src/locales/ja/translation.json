@@ -149,7 +149,8 @@
       "updateFailedCheckFormat": "「{{hotkey}}」へのホットキーの更新に失敗しました。形式が正しいか確認してください。",
       "trySuggestions": "お試しください: {{suggestions}}",
       "slotConflict": "このホットキーは既に{{slot}}で使用されています。",
-      "cosmicConfigReadOnly": "OpenWhispr+ は COSMIC のショートカット設定を保存できませんでした。~/.config/cosmic に書き込み権限があるか確認してください。"
+      "cosmicConfigReadOnly": "OpenWhispr+ は COSMIC のショートカット設定を保存できませんでした。~/.config/cosmic に書き込み権限があるか確認してください。",
+      "modeHotkeyUnsupported": "このデスクトップはショートカットを独自に管理するため、モードのホットキーは使えません。モードは「モード」ページで切り替えられます。"
     }
   },
   "systemSettings": {
@@ -566,7 +567,8 @@
         "recover": "復元",
         "recovered": "復元しました"
       },
-      "retryTranslationMode": "翻訳モード"
+      "retryTranslationMode": "翻訳モード",
+      "retryModeDeleted": "モード「{{mode}}」は削除されているため、現在の設定で再試行しました。"
     },
     "aiCta": {
       "title": "AI で文字起こしを向上させましょう",
@@ -1416,6 +1418,10 @@
       "help": {
         "label": "ヘルプを見る",
         "description": "問題の報告、アイデアの提案、答えの検索はこちらから。"
+      },
+      "modes": {
+        "label": "モード",
+        "description": "切り替えて使う言語・プロンプト・モデル"
       }
     },
     "title": "設定"
@@ -5688,6 +5694,52 @@
       "bootstrapUnreadable": "OpenWhispr+ がブートストラップファイルを読み取れません。あなたのアカウントで読み取れるよう IT 部門に依頼してください。",
       "bootstrapMismatch": "ブートストラップファイルがあなたのアカウント、このワークスペース、またはその設定済み認証情報と一致しません。",
       "testLinkOtherWorkspace": "このテストリンクは別のワークスペース用です。そのワークスペースに切り替えてから、もう一度リンクを開いてください。"
+    }
+  },
+  "languageProfiles": {
+    "title": "モード",
+    "description": "モードは、言語・整形プロンプト・モデルをまとめた音声入力の設定です。モードで指定していない項目は設定に従います。会議、ノート、アップロードではモードは使われません。",
+    "defaultName": "標準",
+    "numberedName": "モード {{number}}",
+    "add": "モードを追加",
+    "activate": "使用",
+    "activateNamed": "モード「{{mode}}」を使用",
+    "name": "名前",
+    "errorTitle": "{{title}}（モード: {{mode}}）",
+    "nextRecording": "次回: {{mode}}",
+    "modelGone": "{{from}} は利用できなくなったため、モード「{{to}}」は設定のモデルを使用します。",
+    "noModelYet": "モデルが未選択のため、このモードは設定のモデルを使用します。",
+    "language": {
+      "label": "言語",
+      "description": "言語を固定すると、別の言語に見えるテキストでもその言語で処理します。",
+      "sameAsSettings": "設定と同じ（{{language}}）"
+    },
+    "hotkey": {
+      "label": "ホットキー",
+      "description": "切り替えずにこのモードで録音します。ディクテーションホットキーと同じく、タップまたは長押しで動作します。"
+    },
+    "prompt": {
+      "label": "専用の整形プロンプト",
+      "description": "このモードでは設定のプロンプトの代わりに使われます。トーンとスタイルは適用されません。",
+      "cleanupOff": "設定で整形がオフのため、このプロンプトは使われません。設定でオンにするか、このモード専用の整形モデルを選んでください。"
+    },
+    "speechModel": {
+      "label": "専用の音声認識モデル",
+      "description": "オフの場合、設定のモデルで文字起こしします。"
+    },
+    "cleanupModel": {
+      "label": "専用の整形モデル",
+      "description": "このモードで整形を有効にします。オフの場合は設定に従います。"
+    },
+    "delete": {
+      "action": "モードを削除",
+      "title": "モード「{{mode}}」を削除しますか？",
+      "description": "ホットキーも解放されます。このモードで行った音声入力は履歴に残ります。",
+      "failed": "モードを削除できませんでした"
+    },
+    "cycleHotkey": {
+      "title": "モード切り替えホットキー",
+      "description": "録音せずに次のモードへ切り替えます。ディクテーションホットキーは切り替えたモードで録音します。録音中の切り替えは次の録音から適用されます。"
     }
   }
 }

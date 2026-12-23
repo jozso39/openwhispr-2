@@ -149,7 +149,8 @@
       "updateFailedCheckFormat": "Hotkey konnte nicht auf \"{{hotkey}}\" aktualisiert werden. Prüfen Sie, ob das Format gültig ist.",
       "trySuggestions": "Versuchen Sie: {{suggestions}}",
       "slotConflict": "Diese Tastenkombination wird bereits für {{slot}} verwendet.",
-      "cosmicConfigReadOnly": "OpenWhispr+ konnte Ihr Tastenkürzel nicht in der COSMIC-Konfiguration speichern. Prüfen Sie, ob ~/.config/cosmic beschreibbar ist."
+      "cosmicConfigReadOnly": "OpenWhispr+ konnte Ihr Tastenkürzel nicht in der COSMIC-Konfiguration speichern. Prüfen Sie, ob ~/.config/cosmic beschreibbar ist.",
+      "modeHotkeyUnsupported": "Modus-Hotkeys sind auf diesem Desktop nicht verfügbar, da er Tastenkürzel selbst registriert. Du kannst den Modus auf der Seite „Modi“ wechseln."
     }
   },
   "systemSettings": {
@@ -566,7 +567,8 @@
         "recover": "Wiederherstellen",
         "recovered": "Wiederhergestellt"
       },
-      "retryTranslationMode": "Übersetzungsmodus"
+      "retryTranslationMode": "Übersetzungsmodus",
+      "retryModeDeleted": "Der Modus {{mode}} wurde gelöscht. Der neue Versuch nutzte deine aktuellen Einstellungen."
     },
     "aiCta": {
       "title": "Verbessern Sie Ihre Transkriptionen mit KI",
@@ -1464,6 +1466,10 @@
       "help": {
         "label": "Hilfe holen",
         "description": "Ein Problem melden, eine Idee vorschlagen oder eine Antwort finden."
+      },
+      "modes": {
+        "label": "Modi",
+        "description": "Sprachen, Prompts und Modelle zum Umschalten"
       }
     },
     "title": "Einstellungen"
@@ -5689,6 +5695,52 @@
       "bootstrapUnreadable": "OpenWhispr+ kann die Bootstrap-Datei nicht lesen. Bitten Sie die IT, sie für Ihr Konto lesbar zu machen.",
       "bootstrapMismatch": "Die Bootstrap-Datei passt nicht zu Ihrem Konto, diesem Workspace oder seinen konfigurierten Zugangsdaten.",
       "testLinkOtherWorkspace": "Dieser Testlink gilt für einen anderen Workspace. Wechseln Sie zu diesem Workspace und öffnen Sie den Link erneut."
+    }
+  },
+  "languageProfiles": {
+    "title": "Modi",
+    "description": "Ein Modus ist eine eigene Diktiereinrichtung: Sprache, Bereinigungs-Prompt und Modelle. Was ein Modus nicht festlegt, folgt den Einstellungen. Besprechungen, Notizen und Uploads verwenden keine Modi.",
+    "defaultName": "Standard",
+    "numberedName": "Modus {{number}}",
+    "add": "Modus hinzufügen",
+    "activate": "Verwenden",
+    "activateNamed": "Modus {{mode}} verwenden",
+    "name": "Name",
+    "errorTitle": "{{title}} (Modus {{mode}})",
+    "nextRecording": "Danach: {{mode}}",
+    "modelGone": "{{from}} ist nicht mehr verfügbar. Der Modus {{to}} verwendet jetzt das Modell aus den Einstellungen.",
+    "noModelYet": "Noch kein Modell ausgewählt. Dieser Modus verwendet weiterhin das aus den Einstellungen.",
+    "language": {
+      "label": "Sprache",
+      "description": "Eine feste Sprache gilt auch dann, wenn der Text nach einer anderen aussieht.",
+      "sameAsSettings": "Wie in den Einstellungen ({{language}})"
+    },
+    "hotkey": {
+      "label": "Hotkey",
+      "description": "Nimmt in diesem Modus auf, ohne zu ihm zu wechseln. Funktioniert per Tippen oder Halten wie der Diktat-Hotkey."
+    },
+    "prompt": {
+      "label": "Eigener Bereinigungs-Prompt",
+      "description": "Ersetzt in diesem Modus den Prompt aus den Einstellungen. Ton & Stil gilt dafür nicht.",
+      "cleanupOff": "Die Bereinigung ist in den Einstellungen aus, daher wirkt dieser Prompt nicht. Schalte sie dort ein oder gib diesem Modus ein eigenes Bereinigungsmodell."
+    },
+    "speechModel": {
+      "label": "Eigenes Sprachmodell für die Transkription",
+      "description": "Ist dies aus, transkribiert der Modus mit dem Modell aus den Einstellungen."
+    },
+    "cleanupModel": {
+      "label": "Eigenes Bereinigungsmodell",
+      "description": "Schaltet die Bereinigung für diesen Modus ein. Ist dies aus, folgt der Modus den Einstellungen."
+    },
+    "delete": {
+      "action": "Modus löschen",
+      "title": "Modus {{mode}} löschen?",
+      "description": "Auch sein Hotkey wird frei. Damit erstellte Diktate bleiben im Verlauf.",
+      "failed": "Der Modus konnte nicht gelöscht werden"
+    },
+    "cycleHotkey": {
+      "title": "Hotkey für Moduswechsel",
+      "description": "Wechselt zum nächsten Modus, ohne aufzunehmen. Der Diktat-Hotkey nimmt im gewählten Modus auf; ein Wechsel während einer Aufnahme gilt für die nächste."
     }
   }
 }

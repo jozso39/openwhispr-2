@@ -67,6 +67,7 @@ async function loadSpool(t) {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 const text = (blob) => blob.text();
+// A row from before modes existed: its route sits beside the chunk, not in `history`.
 const deadRow = (seq, segment, at, chunk) => ({
   sessionId: "dead-page",
   seq,
@@ -92,7 +93,7 @@ test("a page that died mid-recording hands its audio back once, one blob per rec
   assert.equal(rest.length, 0);
   assert.equal(recording.startedAt, 1000);
   assert.equal(recording.durationMs, 3000);
-  assert.equal(recording.routeKind, "translation");
+  assert.deepEqual(recording.history, { routeKind: "translation" });
   assert.deepEqual(await Promise.all(recording.segments.map(text)), [
     "header+speech",
     "after-swap",

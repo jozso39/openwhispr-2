@@ -164,9 +164,27 @@ test("the recording pill and the hover cancel fit the native overlay window", as
   const dockInsets = 2 * 12;
 
   assert.deepEqual(VOICE_PILL_FOOTPRINT.recording, { width: 106, height: 36 });
+  assert.deepEqual(VOICE_PILL_FOOTPRINT.recordingWithMode, { width: 132, height: 36 });
   assert.ok(
-    VOICE_PILL_FOOTPRINT.recording.width + VOICE_PILL_CANCEL.gap + VOICE_PILL_CANCEL.size <=
+    VOICE_PILL_FOOTPRINT.recordingWithMode.width + VOICE_PILL_CANCEL.gap + VOICE_PILL_CANCEL.size <=
       WINDOW_SIZES.RECORDING.width - dockInsets
+  );
+});
+
+test("only a recording with a mode label is wider", async () => {
+  const { resolveVoicePillFootprint, VOICE_PILL_FOOTPRINT } = await load();
+
+  assert.equal(
+    resolveVoicePillFootprint({ compact: true, modeLabel: "CZE" }),
+    VOICE_PILL_FOOTPRINT.recordingWithMode
+  );
+  assert.equal(
+    resolveVoicePillFootprint({ compact: true, modeLabel: "" }),
+    VOICE_PILL_FOOTPRINT.recording
+  );
+  assert.equal(
+    resolveVoicePillFootprint({ compact: false, modeLabel: "CZE" }),
+    VOICE_PILL_FOOTPRINT.idle
   );
 });
 

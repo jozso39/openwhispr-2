@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import "../models/registryBootstrap.js";
 import {
   parseSelfHostedSttHeaders,
@@ -38,6 +39,22 @@ import {
   inheritsFallbackEndpoint,
 } from "../helpers/reasoningRouting";
 import { findStaleLocalModelKeys } from "../helpers/localModelSelections";
+import {
+  applyLanguageProfile,
+  createLanguageProfile,
+  DEFAULT_LANGUAGE_PROFILE_ID,
+  languageProfileCleanupKeys,
+  languageProfileCloudSpeechKeys,
+  languageProfileLocalSpeechKeys,
+  languageProfileSelections,
+  nextLanguageProfile,
+  normalizeLanguageProfiles,
+  parseLanguageProfileSelectionKey,
+  resolveLanguageProfile,
+  withLanguageProfileSelection,
+  withoutLocalSpeechModel,
+  type LanguageProfile,
+} from "../utils/languageProfiles";
 import {
   INFERENCE_SCOPES,
   type InferenceScope,
@@ -209,7 +226,7 @@ function canInheritDictationProviderForMeeting(providerId: string): boolean {
   );
 }
 
-function defaultTranscriptionModel(
+export function defaultTranscriptionModel(
   providerId: string,
   context: TranscriptionPolicyContext
 ): string {
@@ -1337,6 +1354,18 @@ export interface SettingsState
   translationTargetLanguage: string;
   translationTargets: string[];
 
+  /** The modes on the Modes page; always at least one. */
+  languageProfiles: LanguageProfile[];
+  /** The mode the main dictation hotkey records in. */
+  activeLanguageProfileId: string;
+  /** Hotkey that moves to the next mode without recording. */
+  languageProfileCycleKey: string;
+  /**
+   * The mode whose models warm-up keeps ready: the one last recorded in or switched to.
+   * Saved, so every window syncs the same models to the main process.
+   */
+  warmLanguageProfileId: string;
+
   dictationAgentMode: InferenceMode;
   dictationAgentProvider: string;
   dictationAgentModel: string;
@@ -1571,6 +1600,14 @@ export interface SettingsState
   setVoiceAgentKey: (key: string) => Promise<HotkeyRegistrationResult>;
   translationKey: string;
   setTranslationKey: (key: string) => Promise<HotkeyRegistrationResult>;
+  addLanguageProfile: (fields: Partial<Omit<LanguageProfile, "id">>) => string;
+  updateLanguageProfile: (id: string, patch: Partial<Omit<LanguageProfile, "id">>) => void;
+  removeLanguageProfile: (id: string) => Promise<HotkeyRegistrationResult>;
+  setActiveLanguageProfile: (id: string) => void;
+  cycleLanguageProfile: () => LanguageProfile;
+  setWarmLanguageProfile: (id: string) => void;
+  setLanguageProfileCycleKey: (key: string) => Promise<HotkeyRegistrationResult>;
+  setLanguageProfileHotkey: (id: string, key: string) => Promise<HotkeyRegistrationResult>;
   setMeetingHotkeyLayoutMode: (mode: "side-panel" | "full-width") => void;
   setSpokenLanguages: (languages: string[]) => void;
   setActivationMode: (mode: "tap" | "push") => void;
@@ -1712,7 +1749,7 @@ function createNumberSetter(key: string) {
 // being persisted. Rolls back to the previous key if registration fails.
 // Resolves to false on failure so optimistic UIs (HotkeyListInput) can revert.
 function createRegisteredHotkeySetter(
-  key: "voiceAgentKey" | "translationKey",
+  key: "voiceAgentKey" | "translationKey" | "languageProfileCycleKey",
   label: string,
   getRegisterFn: () => ((hotkey: string) => Promise<HotkeyRegistrationResult>) | undefined,
   fallbackSave?: (hotkey: string) => void
@@ -1754,6 +1791,27 @@ function createRegisteredHotkeySetter(
       return { success: false };
     }
   };
+}
+
+// Read from storage rather than this window's copy: another window may have saved an
+// edit whose storage event has not arrived here yet.
+function readLanguageProfiles(): LanguageProfile[] {
+  try {
+    return normalizeLanguageProfiles(JSON.parse(readString("languageProfiles", "[]")));
+  } catch {
+    return normalizeLanguageProfiles([]);
+  }
+}
+
+function changeLanguageProfiles(
+  change: (profiles: LanguageProfile[]) => LanguageProfile[]
+): LanguageProfile[] {
+  const languageProfiles = change(
+    isBrowser ? readLanguageProfiles() : useSettingsStore.getState().languageProfiles
+  );
+  if (isBrowser) localStorage.setItem("languageProfiles", JSON.stringify(languageProfiles));
+  useSettingsStore.setState({ languageProfiles });
+  return languageProfiles;
 }
 
 let envPersistTimer: ReturnType<typeof setTimeout> | null = null;
@@ -2224,6 +2282,11 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     const active = readString("translationTargetLanguage", "");
     return active ? [active] : [];
   })(),
+
+  languageProfiles: readLanguageProfiles(),
+  activeLanguageProfileId: readString("activeLanguageProfileId", DEFAULT_LANGUAGE_PROFILE_ID),
+  languageProfileCycleKey: readString("languageProfileCycleKey", ""),
+  warmLanguageProfileId: readString("warmLanguageProfileId", DEFAULT_LANGUAGE_PROFILE_ID),
 
   setTranscriptionMode: createStringSetter("transcriptionMode") as (mode: InferenceMode) => void,
   setRemoteTranscriptionType: createStringSetter("remoteTranscriptionType") as (
@@ -2761,6 +2824,61 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     "translation hotkey",
     () => window.electronAPI?.updateTranslationHotkey
   ),
+
+  addLanguageProfile: (fields) => {
+    const profile = createLanguageProfile(crypto.randomUUID(), fields);
+    changeLanguageProfiles((profiles) => [...profiles, profile]);
+    return profile.id;
+  },
+  updateLanguageProfile: (id, patch) => {
+    changeLanguageProfiles((profiles) =>
+      profiles.map((profile) => (profile.id === id ? { ...profile, ...patch } : profile))
+    );
+  },
+  removeLanguageProfile: async (id) => {
+    if (get().languageProfiles.length < 2) return { success: false };
+    // Its hotkey goes first: a mode that is gone must not keep a key of the system's.
+    const released = await get().setLanguageProfileHotkey(id, "");
+    if (!released.success) return released;
+    const remaining = changeLanguageProfiles((profiles) =>
+      profiles.filter((profile) => profile.id !== id)
+    );
+    if (get().activeLanguageProfileId === id) get().setActiveLanguageProfile(remaining[0].id);
+    return { success: true };
+  },
+  setActiveLanguageProfile: createStringSetter("activeLanguageProfileId"),
+  cycleLanguageProfile: () => {
+    const { languageProfiles, activeLanguageProfileId } = get();
+    const next = nextLanguageProfile(languageProfiles, activeLanguageProfileId);
+    get().setActiveLanguageProfile(next.id);
+    return next;
+  },
+  setWarmLanguageProfile: (id) => {
+    if (get().warmLanguageProfileId !== id) setStringSetting("warmLanguageProfileId", id);
+  },
+  setLanguageProfileCycleKey: createRegisteredHotkeySetter(
+    "languageProfileCycleKey",
+    "mode switch hotkey",
+    () => window.electronAPI?.updateLanguageProfileCycleHotkey
+  ),
+  setLanguageProfileHotkey: async (id, hotkey) => {
+    const profile = get().languageProfiles.find((entry) => entry.id === id);
+    if (!profile) return { success: false };
+    if (profile.hotkey !== hotkey) {
+      const register = isBrowser ? window.electronAPI?.updateLanguageProfileHotkey : undefined;
+      try {
+        const result = register
+          ? await register({ id, name: languageProfileName(profile), hotkey })
+          : { success: true };
+        if (!result?.success) return { success: false, message: result?.message };
+      } catch (error) {
+        logger.warn("Failed to update mode hotkey", { error: String(error) }, "settings");
+        return { success: false };
+      }
+      get().updateLanguageProfile(id, { hotkey });
+    }
+    return { success: true };
+  },
 
   setMeetingHotkeyLayoutMode: (mode: "side-panel" | "full-width") => {
     if (isBrowser) localStorage.setItem("meetingHotkeyLayoutMode", mode);
@@ -3554,6 +3672,13 @@ export function isCloudChatAgentMode() {
   return selectIsCloudChatAgentMode(getSettings());
 }
 
+/** The settings with the mode laid over them that warm-up keeps ready. */
+export const selectWarmDictationState = (state: SettingsState): SettingsState =>
+  applyLanguageProfile(
+    state,
+    resolveLanguageProfile(state.languageProfiles, state.warmLanguageProfileId)
+  );
+
 // What resolveLocalServerNeeds (main process) decides the shared llama-server
 // from. The policy-effective resolved configs carry fallback inheritance,
 // enterprise overrides and policy clamps, so they match what requests run on.
@@ -3562,13 +3687,15 @@ export function selectLocalServerPrefs(
   policyState: PolicyDecisionSnapshot
 ): LocalServerPrefs {
   const state = selectPolicyEffectiveSettings(rawState, policyState);
-  const cleanup = selectResolvedLLMConfig(state, "dictationCleanup");
+  // Only the cleanup follows the mode in use: the other scopes inherit from Settings.
+  const dictation = selectPolicyEffectiveSettings(selectWarmDictationState(rawState), policyState);
+  const cleanup = selectResolvedLLMConfig(dictation, "dictationCleanup");
   const dictationAgent = selectResolvedLLMConfig(state, "dictationAgent");
   const noteFormatting = selectResolvedLLMConfig(state, "noteFormatting");
   const chat = selectResolvedLLMConfig(state, "chatIntelligence");
   const translation = selectResolvedLLMConfig(state, "dictationTranslation");
   return {
-    useCleanupModel: state.useCleanupModel,
+    useCleanupModel: dictation.useCleanupModel,
     cleanupMode: cleanup.mode,
     cleanupModel: cleanup.model,
     useDictationAgent: state.useDictationAgent,
@@ -3584,7 +3711,14 @@ export function selectLocalServerPrefs(
   };
 }
 
-export function selectDictationSpeechPrefs(
+/** The speech model dictation warms up: the one of the mode in use. */
+export const selectDictationSpeechPrefs = (
+  rawState: SettingsState,
+  policyState: PolicyDecisionSnapshot
+) => selectSettingsSpeechPrefs(selectWarmDictationState(rawState), policyState);
+
+/** The speech model chosen in Settings, whatever the mode in use. */
+export function selectSettingsSpeechPrefs(
   rawState: SettingsState,
   policyState: PolicyDecisionSnapshot
 ): {
@@ -3848,6 +3982,49 @@ export function getSettings(): SettingsState {
   return selectPolicyEffectiveSettings(useSettingsStore.getState(), usePolicyStore.getState());
 }
 
+/** The settings one dictation in this mode runs on, inside what the policy allows. */
+export function getLanguageProfileSettings(profile: LanguageProfile | null): SettingsState {
+  return selectPolicyEffectiveSettings(
+    applyLanguageProfile(useSettingsStore.getState(), profile),
+    usePolicyStore.getState()
+  );
+}
+
+/** The mode with this id; the active one without an id, or when that mode is gone. */
+export function getLanguageProfile(id?: string | null): LanguageProfile {
+  const { languageProfiles, activeLanguageProfileId } = useSettingsStore.getState();
+  return (
+    languageProfiles.find((profile) => profile.id === id) ??
+    resolveLanguageProfile(languageProfiles, activeLanguageProfileId)
+  );
+}
+
+/**
+ * What a saved dictation is retried with: the mode that made it, as it is set up now. When
+ * that mode is gone, today's settings in the language the dictation was in, with the name to
+ * tell the user about. Rows from before modes, and translations, follow Settings.
+ */
+export function getRetrySettings(row: {
+  language_profile_id?: string | null;
+  language_profile_name?: string | null;
+  language?: string | null;
+}): { settings: SettingsState; languageProfile: LanguageProfile | null; deletedMode?: string } {
+  const id = row.language_profile_id;
+  if (!id) return { settings: getSettings(), languageProfile: null };
+  const languageProfile = useSettingsStore
+    .getState()
+    .languageProfiles.find((profile) => profile.id === id);
+  if (languageProfile) {
+    return { settings: getLanguageProfileSettings(languageProfile), languageProfile };
+  }
+  const settings = getSettings();
+  return {
+    settings: row.language ? { ...settings, preferredLanguage: row.language } : settings,
+    languageProfile: null,
+    deletedMode: row.language_profile_name ?? id,
+  };
+}
+
 const MEETING_MODEL_KEYS = {
   whisper: "meetingWhisperModel",
   nvidia: "meetingParakeetModel",
@@ -3908,21 +4085,92 @@ export function selectMeetingLocalModel(
  * no way to act on. Cleared rather than repointed so the picker asks again.
  */
 export function clearMissingLocalModelSelections(isInstalled: (modelId: string) => boolean): void {
-  const settings = useSettingsStore.getState() as unknown as Record<string, unknown>;
-  const staleKeys: string[] = findStaleLocalModelKeys(
-    Object.values(INFERENCE_SCOPES),
-    settings,
-    isInstalled
-  );
+  const selections = savedModelSelections();
+  const staleKeys: string[] = findStaleLocalModelKeys(llmScopes(), selections, isInstalled);
   for (const key of staleKeys) {
-    setStringSetting(key as keyof SettingsState, "");
+    setModelSelection(key, "");
+    noteLanguageProfileModelGone(key, selections[key] as string);
   }
+}
+
+/**
+ * Takes deleted local speech models out of the modes that chose them. The dictation's own
+ * choice is repaired by the picker on screen, but no picker shows every mode.
+ */
+export function clearLanguageProfileSpeechModels(isDeleted: (modelId: string) => boolean): void {
+  const gone = languageProfileLocalSpeechKeys(useSettingsStore.getState().languageProfiles).flatMap(
+    ([, , ...keys]) => keys
+  );
+  const selections = savedModelSelections();
+  const affected = gone.filter((key) => selections[key] && isDeleted(selections[key] as string));
+  if (affected.length === 0) return;
+  changeLanguageProfiles((profiles) => withoutLocalSpeechModel(profiles, isDeleted));
+  for (const key of affected) noteLanguageProfileModelGone(key, selections[key] as string);
+}
+
+// A mode left without its own model runs on the one in Settings, which the user hears
+// about: the mode may not be the one on screen, or no settings page may be open.
+function noteLanguageProfileModelGone(selectionKey: string, modelId: string): void {
+  const selection = parseLanguageProfileSelectionKey(selectionKey);
+  if (!selection || !isBrowser) return;
+  const { languageProfiles } = useSettingsStore.getState();
+  const model =
+    modelRegistryData.localProviders
+      .flatMap((provider) => provider.models)
+      .find((entry) => entry.id === modelId) ??
+    modelRegistryData.whisperModels[modelId] ??
+    modelRegistryData.parakeetModels[modelId];
+  queueRetiredModelSwitch({
+    provider: "",
+    from: model?.name ?? modelId,
+    to: languageProfileName(resolveLanguageProfile(languageProfiles, selection.id)),
+    messageKey: "languageProfiles.modelGone",
+  });
+}
+
+/** A mode's name; the first one has a translated name until it is renamed. */
+export function languageProfileName(profile: LanguageProfile): string {
+  return profile.name.trim() || i18n.t("languageProfiles.defaultName");
+}
+
+// Settings and the modes' own models, under the keys setModelSelection writes back to.
+function savedModelSelections(): Record<string, unknown> {
+  const state = useSettingsStore.getState();
+  return { ...state, ...languageProfileSelections(state.languageProfiles) };
+}
+
+function setModelSelection(key: string, value: string): void {
+  const selection = parseLanguageProfileSelectionKey(key);
+  if (!selection) setStringSetting(key as keyof SettingsState, value);
+  else
+    changeLanguageProfiles((profiles) => withLanguageProfileSelection(profiles, selection, value));
+}
+
+// Every saved language-model choice: the scopes in Settings, then the modes' own.
+function llmScopes(): Array<{ storeKeys: { mode: string; provider: string; model: string } }> {
+  return [
+    ...Object.values(INFERENCE_SCOPES),
+    ...languageProfileCleanupKeys(useSettingsStore.getState().languageProfiles).map(
+      (storeKeys) => ({ storeKeys })
+    ),
+  ];
+}
+
+function localSpeechContexts() {
+  return [
+    ...LOCAL_SPEECH_CONTEXTS,
+    ...languageProfileLocalSpeechKeys(useSettingsStore.getState().languageProfiles),
+  ];
 }
 
 // Another window may have made this move first; the first one tells the user.
 function moveSelection(storeKey: string, to: string): { alreadyMoved: boolean } {
-  const alreadyMoved = isBrowser && localStorage.getItem(storeKey) === to;
-  setStringSetting(storeKey as keyof SettingsState, to);
+  const alreadyMoved =
+    isBrowser &&
+    (parseLanguageProfileSelectionKey(storeKey)
+      ? languageProfileSelections(readLanguageProfiles())[storeKey] === to
+      : localStorage.getItem(storeKey) === to);
+  setModelSelection(storeKey, to);
   return { alreadyMoved };
 }
 
@@ -3939,8 +4187,8 @@ function retiredLocalLlm(modelId: string) {
  * that is on disk, otherwise to no selection, so the picker asks again.
  */
 export async function reconcileRetiredLocalLlmSelections(installed?: Set<string>): Promise<void> {
-  const state = useSettingsStore.getState() as unknown as Record<string, unknown>;
-  const stale = Object.values(INFERENCE_SCOPES).flatMap(({ storeKeys }) => {
+  const state = savedModelSelections();
+  const stale = llmScopes().flatMap(({ storeKeys }) => {
     const modelId = state[storeKeys.model] as string;
     const found = state[storeKeys.mode] === "local" ? retiredLocalLlm(modelId) : null;
     return found ? [{ storeKey: storeKeys.model, modelId, ...found }] : [];
@@ -3955,8 +4203,7 @@ export async function reconcileRetiredLocalLlmSelections(installed?: Set<string>
     );
   for (const { storeKey, modelId, retired, providerId } of stale) {
     // The user may have picked another model while the disk was read.
-    if ((useSettingsStore.getState() as unknown as Record<string, unknown>)[storeKey] !== modelId)
-      continue;
+    if (savedModelSelections()[storeKey] !== modelId) continue;
     const to =
       offeredReplacement("localProviders", providerId, modelId, (id) => onDisk.has(id)) ?? "";
     const { alreadyMoved } = moveSelection(storeKey, to);
@@ -4004,9 +4251,9 @@ const LOCAL_SPEECH_CONTEXTS = [
 
 /** Every saved local speech model, so cleaning up retired files spares one still selected. */
 export function selectedLocalSpeechModelIds(): string[] {
-  const state = useSettingsStore.getState() as unknown as Record<string, unknown>;
+  const state = savedModelSelections();
   const keys = [
-    ...LOCAL_SPEECH_CONTEXTS.flatMap(([, , ...models]) => models),
+    ...localSpeechContexts().flatMap(([, , ...models]) => models),
     "fallbackWhisperModel",
   ];
   return [...new Set(keys.map((key) => state[key]).filter((id) => typeof id === "string"))];
@@ -4057,8 +4304,8 @@ function isSpeechModelAllowed(modelId: string): boolean {
  * user: a cloud user still stores the default Whisper model.
  */
 export async function reconcileRetiredLocalSpeechSelections(): Promise<void> {
-  const state = useSettingsStore.getState() as unknown as Record<string, unknown>;
-  const contexts = LOCAL_SPEECH_CONTEXTS.flatMap(
+  const state = savedModelSelections();
+  const contexts = localSpeechContexts().flatMap(
     ([useLocal, provider, whisper, parakeet, cohere]) => {
       const inUse = (engine: string): boolean =>
         state[useLocal] === true && state[provider] === engine;
@@ -4095,8 +4342,7 @@ export async function reconcileRetiredLocalSpeechSelections(): Promise<void> {
 
   for (const { section, storeKey, inUse, from, retired } of stale) {
     // The user may have picked another model while the disk was read.
-    if ((useSettingsStore.getState() as unknown as Record<string, unknown>)[storeKey] !== from)
-      continue;
+    if (savedModelSelections()[storeKey] !== from) continue;
     const onDisk = section === "whisperModels" ? whisperOnDisk : parakeetOnDisk;
     if (!onDisk) continue;
     const to = retiredLocalSpeechReplacement(
@@ -4141,7 +4387,7 @@ export async function reconcileRetiredLocalSpeechSelections(): Promise<void> {
  * skipped: they're free-form or reconciled from the live catalog in tinfoilModels.ts.
  */
 export function reconcileRetiredCloudModelSelections(): void {
-  const state = useSettingsStore.getState() as unknown as Record<string, unknown>;
+  const state = savedModelSelections();
   const repoint = (
     section: "cloudProviders" | "enterpriseProviders" | "transcriptionProviders",
     storeKey: string,
@@ -4169,8 +4415,8 @@ export function reconcileRetiredCloudModelSelections(): void {
     });
   };
   const cloudProviders = getCloudModelProviders();
-  for (const scope of Object.values(INFERENCE_SCOPES)) {
-    const mode = state[scope.storeKeys.mode];
+  for (const scope of llmScopes()) {
+    const mode = state[scope.storeKeys.mode] as string;
     const provider = state[scope.storeKeys.provider] as string;
     const model = state[scope.storeKeys.model] as string;
     if (!provider || !model) continue;
@@ -4212,7 +4458,10 @@ export function reconcileRetiredCloudModelSelections(): void {
         mode === "providers"
       );
   }
-  for (const keys of TRANSCRIPTION_CONTEXT_KEYS) {
+  for (const keys of [
+    ...TRANSCRIPTION_CONTEXT_KEYS,
+    ...languageProfileCloudSpeechKeys(useSettingsStore.getState().languageProfiles),
+  ]) {
     if (state[keys.mode] !== "providers") continue;
     const provider = state[keys.provider] as string;
     const model = state[keys.model] as string;
@@ -4229,16 +4478,15 @@ export function reconcileRetiredCloudModelSelections(): void {
   }
 }
 
-export function getEffectiveCleanupModel() {
-  const state = getSettings();
+export function getEffectiveCleanupModel(state = getSettings()) {
   if (selectIsCloudCleanupMode(state)) {
     return "";
   }
   return selectResolvedLLMConfig(state, "dictationCleanup").model;
 }
 
-export function isCloudCleanupMode() {
-  return selectIsCloudCleanupMode(getSettings());
+export function isCloudCleanupMode(state = getSettings()) {
+  return selectIsCloudCleanupMode(state);
 }
 
 export function isCloudDictationAgentMode() {
@@ -4950,6 +5198,8 @@ export async function initializeSettings(): Promise<void> {
       value = normalizeEmailDraftTarget(newValue);
     } else if (key === "toneStyles") {
       value = normalizeToneStyles(newValue);
+    } else if (key === "languageProfiles") {
+      value = readLanguageProfiles();
     } else {
       value = newValue;
     }

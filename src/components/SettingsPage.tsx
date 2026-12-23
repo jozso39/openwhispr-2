@@ -52,6 +52,7 @@ import { usePermissions } from "../hooks/usePermissions";
 import { useSystemAudioPermission } from "../hooks/useSystemAudioPermission";
 import SystemUpdates from "./settings/SystemUpdates";
 import HotkeysSection from "./settings/HotkeysSection";
+import ModesSection from "./settings/ModesSection";
 import { getCachedPlatform } from "../utils/platform";
 import {
   getLinuxPasteInstallCommands,
@@ -84,6 +85,7 @@ import { formatBytes } from "../utils/formatBytes";
 import { KEEP_AUDIO_FOREVER_DAYS, audioNeverExpires } from "../utils/audioRetention.js";
 import { discardPendingLocalSetup } from "./onboarding/pendingLocalModels";
 import {
+  clearLanguageProfileSpeechModels,
   clearMissingLocalModelSelections,
   reconcileLocalModelSelections,
   selectedLocalSpeechModelIds,
@@ -1202,6 +1204,7 @@ export default function SettingsPage({ navigation }: SettingsPageProps) {
           } else {
             // Every local model is gone, so no local selection can still resolve.
             clearMissingLocalModelSelections(() => false);
+            clearLanguageProfileSpeechModels(() => true);
             discardPendingLocalSetup();
             window.dispatchEvent(new Event("openwhispr-models-cleared"));
             showAlertDialog({
@@ -1225,6 +1228,11 @@ export default function SettingsPage({ navigation }: SettingsPageProps) {
     switch (activeSection) {
       case "help":
         return <HelpSection />;
+
+      case "modes":
+        return (
+          <ModesSection showAlertDialog={showAlertDialog} showConfirmDialog={showConfirmDialog} />
+        );
 
       case "toneStyle":
         return (

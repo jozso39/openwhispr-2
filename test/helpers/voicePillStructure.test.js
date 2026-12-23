@@ -307,3 +307,24 @@ test("the voice identity performs an actual SVG geometry morph", async () => {
   assert.equal(agent.agentOpacity, 1);
   assert.equal(agent.constructionOpacity, 0);
 });
+
+test("the mode label follows the time while recording and sits under the resting mark", async () => {
+  const { VOICE_PILL_FOOTPRINT } = await import("../../src/helpers/voicePillPresentation.js");
+  const lane = /voice-pill-mode [^>]*>([^<]*)</;
+  const resting = /voice-pill-resting-mode [^>]*>([^<]*)</;
+
+  const recording = await renderPill("recording", true, "right", { modeLabel: "CZE" });
+  const { width, height } = VOICE_PILL_FOOTPRINT.recordingWithMode;
+  assert.ok(recording.includes(`style="width:${width}px;height:${height}px`));
+  assert.equal(recording.match(lane)[1], "CZE");
+  assert.equal(recording.match(resting)[1], "");
+  assert.ok(recording.indexOf("voice-pill-timer") < recording.indexOf("voice-pill-mode "));
+
+  const idle = await renderPill("idle", false, "right", { modeLabel: "CZE" });
+  assert.match(idle, (await pillFootprints()).idle);
+  assert.equal(idle.match(lane)[1], "");
+  assert.equal(idle.match(resting)[1], "CZE");
+
+  const thinking = await renderPill("thinking", false, "right", { modeLabel: "CZE" });
+  assert.equal(thinking.match(resting)[1], "");
+});

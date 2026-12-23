@@ -11,6 +11,7 @@ import { useAudioRecording } from "./hooks/useAudioRecording";
 import { useLiveTranscriptPanel } from "./hooks/useLiveTranscriptPanel";
 import { useMainWindowSizeOwner } from "./hooks/useMainWindowSizeOwner";
 import { useMainProcessNotifications } from "./hooks/useMainProcessNotifications";
+import { useLanguageProfilePill } from "./hooks/useLanguageProfilePill";
 import { useListeningEntrancePhase } from "./hooks/useListeningEntrancePhase";
 import { useWindowResizeCompensation } from "./hooks/useWindowResizeCompensation";
 import { useSettingsStore } from "./stores/settingsStore";
@@ -33,7 +34,7 @@ import {
   resolveVoiceHorizontalDirection,
   resolveVoicePillDock,
   resolveVoicePillInteraction,
-  VOICE_PILL_FOOTPRINT,
+  resolveVoicePillFootprint,
   isVoicePillActivationKey,
   shouldActivateVoicePill,
 } from "./helpers/voicePillPresentation";
@@ -179,7 +180,12 @@ export default function App() {
     cancelRecording,
     cancelProcessing,
     getAudioLevel,
+    recordingLanguageProfileId,
   } = recording;
+  const { modeLabel, switchNotice } = useLanguageProfilePill({
+    isRecording,
+    recordingProfileId: recordingLanguageProfileId,
+  });
   const isVisuallyProcessing = isProcessing || isPreparing || isStopping;
 
   const liveTranscript = useLiveTranscriptPanel({
@@ -329,6 +335,7 @@ export default function App() {
       !isRecording &&
       !isVisuallyProcessing &&
       toastCount === 0 &&
+      !switchNotice &&
       !dictationErrorPillHandoffActive &&
       !liveTranscript.mounted
     ) {
@@ -349,6 +356,7 @@ export default function App() {
     isVisuallyProcessing,
     floatingIconAutoHide,
     toastCount,
+    switchNotice,
     dictationErrorPillHandoffActive,
     liveTranscript.mounted,
   ]);
@@ -430,9 +438,7 @@ export default function App() {
   // targets, not rendered sizes: the pill transitions between footprints over
   // GROW_TRANSITION, and the skin tweens its geometry to match
   // (usePillFootprintTween in LiquidCancelButton).
-  const cancelPillFootprint = isCompactPill
-    ? VOICE_PILL_FOOTPRINT.recording
-    : VOICE_PILL_FOOTPRINT.idle;
+  const cancelPillFootprint = resolveVoicePillFootprint({ compact: isCompactPill, modeLabel });
   const activateVoicePill = () => {
     if (!pillIsInteractive) return;
     if (
@@ -509,7 +515,12 @@ export default function App() {
             }
           }}
         >
-          <PillTooltip content={micTooltip} disabled={panelMounted} align={voicePillPopoverAlign}>
+          <PillTooltip
+            content={switchNotice ?? micTooltip}
+            forceVisible={Boolean(switchNotice)}
+            disabled={panelMounted}
+            align={voicePillPopoverAlign}
+          >
             <VoicePill
               ref={buttonRef}
               variant={panelOpen ? "panel" : "floating"}
@@ -520,6 +531,7 @@ export default function App() {
               integratedWithPanel={liveTranscript.open}
               liquidFused={cancelSkinActive}
               getAudioLevel={getAudioLevel}
+              modeLabel={modeLabel}
               isDragging={isDragging}
               horizontalDirection={voiceHorizontalDirection}
               role={pillIsInteractive ? "button" : "status"}

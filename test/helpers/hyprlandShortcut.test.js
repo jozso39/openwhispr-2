@@ -676,7 +676,7 @@ test(
     fs.writeFileSync(configPath, "# legacy config\n");
     fs.writeFileSync(
       bindsPath,
-      "# OpenWhispr+ keybinds (managed automatically)\n" +
+      "# OpenWhispr keybinds (managed automatically)\n" +
         "# If you delete this file, also remove the matching source line from your Hyprland config.\n"
     );
     const hyprctl = successfulHyprctl("hyprlang");
@@ -689,6 +689,7 @@ test(
 
     const content = fs.readFileSync(bindsPath, "utf8");
     assert.doesNotMatch(content, /matching source line/);
+    assert.doesNotMatch(content, /OpenWhispr keybinds/);
     assert.equal((content.match(/OpenWhispr\+ keybinds/g) || []).length, 1);
   })
 );

@@ -92,6 +92,7 @@ function fixture(
     },
     "./linuxSession": require("../../src/helpers/linuxSession"),
     "./i18nMain": { i18nMain: { t: (key) => key } },
+    "./languageProfileSlots": require("../../src/helpers/languageProfileSlots"),
     "./hotkeyList": require("../../src/helpers/hotkeyList"),
     "./hotkeyRepeatGate": require("../../src/helpers/hotkeyRepeatGate"),
   };

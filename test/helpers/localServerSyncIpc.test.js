@@ -97,6 +97,7 @@ test.before(() => {
   target = { signedIn: false, envKeys: [] };
   target._syncStartupEnv = (setVars, clearVars) => {
     target.envKeys = [...Object.keys(setVars), ...clearVars];
+    target.setVars = setVars;
   };
   target._hasActiveAccountScope = () => target.signedIn;
   Ctor.prototype.setupHandlers.call(
@@ -139,8 +140,15 @@ function sync({ loaded, signedIn = false, policySettled = true, ...scopes }) {
 
 test("only a dictation speech engine change stops servers shared with local meetings", async (t) => {
   const stopped = [];
-  target.whisperManager = { stopServer: async () => stopped.push("whisper") };
-  target.parakeetManager = { stopServer: async () => stopped.push("parakeet") };
+  let uploading = false;
+  target.whisperManager = {
+    stopServer: async () => stopped.push("whisper"),
+    isTranscribing: () => uploading,
+  };
+  target.parakeetManager = {
+    stopServer: async () => stopped.push("parakeet"),
+    isTranscribing: () => false,
+  };
   t.after(() => {
     delete target.whisperManager;
     delete target.parakeetManager;
@@ -159,7 +167,19 @@ test("only a dictation speech engine change stops servers shared with local meet
   await sync({ ...local, localTranscriptionProvider: "whisper", model: "tiny" });
   assert.deepEqual(stopped.splice(0), ["parakeet"]);
   await sync({});
-  assert.deepEqual(stopped, ["whisper", "parakeet"], "an actual cloud switch still retires both");
+  assert.deepEqual(
+    stopped.splice(0),
+    ["whisper", "parakeet"],
+    "an actual cloud switch still retires both"
+  );
+
+  await sync({ ...local, localTranscriptionProvider: "whisper", model: "tiny" });
+  stopped.splice(0);
+  uploading = true;
+  await sync(local);
+  assert.deepEqual(stopped, [], "a mode on another engine leaves a running decode its server");
+  await sync({ ...local, localTranscriptionProvider: "whisper", model: "tiny" });
+  assert.deepEqual(stopped, ["parakeet"], "and coming back withdraws the pending stop");
 });
 
 test("a window sync keeps the server while another scope still needs its model", async () => {
@@ -252,4 +272,22 @@ test("a settled cleanup route configures recording prewarm and a managed route c
     { modelId: MODEL, prompt: "Cleanup prompt" },
     { modelId: "", prompt: undefined },
   ]);
+});
+
+test("the command line's default model stays the one from Settings", async () => {
+  const settingsSpeech = {
+    useLocalWhisper: true,
+    localTranscriptionProvider: "nvidia",
+    model: "parakeet-tdt-0.6b-v3",
+  };
+  const mode = { useLocalWhisper: true, localTranscriptionProvider: "whisper", model: "base" };
+  await sync({ ...mode, settingsSpeech });
+  assert.equal(target.setVars.LOCAL_WHISPER_MODEL, "base");
+  assert.equal(target.setVars.SETTINGS_TRANSCRIPTION_PROVIDER, "nvidia");
+  assert.equal(target.setVars.SETTINGS_TRANSCRIPTION_MODEL, "parakeet-tdt-0.6b-v3");
+
+  await sync({ ...mode, settingsSpeech: { ...settingsSpeech, useLocalWhisper: false } });
+  assert.equal(target.setVars.SETTINGS_TRANSCRIPTION_MODEL, undefined);
+  assert.ok(target.envKeys.includes("SETTINGS_TRANSCRIPTION_MODEL"), "cleared for the cloud");
+  await sync({});
 });

@@ -46,12 +46,15 @@ const DEFAULT_INFO: HotkeyModeInfo = {
 /**
  * Resolves how the dictation hotkey is registered for the current session
  * (native shortcut, Hyprland) and, on Hyprland, whether its config is
- * persistable. `scope` tags log output for the calling surface.
+ * persistable. `scope` tags log output for the calling surface. A surface that stays
+ * mounted while hidden passes `active`, so it asks again when shown: the modes' hotkeys,
+ * edited elsewhere, decide on Hold too.
  */
-export function useHotkeyModeInfo(scope: string, hotkey?: string): HotkeyModeInfo {
+export function useHotkeyModeInfo(scope: string, hotkey?: string, active = true): HotkeyModeInfo {
   const [modeInfo, setModeInfo] = useState<HotkeyModeInfo>(DEFAULT_INFO);
 
   useEffect(() => {
+    if (!active) return;
     let cancelled = false;
     let latestRequest = 0;
     const checkHotkeyMode = async (): Promise<void> => {
@@ -98,7 +101,7 @@ export function useHotkeyModeInfo(scope: string, hotkey?: string): HotkeyModeInf
       unsubscribeLinux?.();
       unsubscribeLinuxPermission?.();
     };
-  }, [scope, hotkey]);
+  }, [scope, hotkey, active]);
 
   return modeInfo;
 }

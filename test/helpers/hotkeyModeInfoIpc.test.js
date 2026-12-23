@@ -328,3 +328,18 @@ for (const [label, backend, hotkey] of [
     assert.equal(info.gnomeHoldInputAccessDenied, false);
   });
 }
+
+// The dictation hotkey can hold here, so the reason has to say whose hotkey can't.
+test("a mode's hotkey that can't hold turns Hold off and is named in the reason", async () => {
+  const slots = new Map([
+    ["dictation", { hotkeys: ["GLOBE"], accelerators: [] }],
+    ["languageProfile:czech", { hotkeys: ["F7"], accelerators: [], label: "Czech" }],
+  ]);
+  const info = await hotkeyModeInfo({ slots }, "darwin", "GLOBE");
+
+  assert.equal(info.supportsPushToTalk, false);
+  assert.match(info.pushToTalkUnavailableReason, /^Czech: Hold-to-talk needs a key/);
+
+  slots.get("languageProfile:czech").hotkeys = ["RightOption"];
+  assert.equal((await hotkeyModeInfo({ slots }, "darwin", "GLOBE")).supportsPushToTalk, true);
+});
