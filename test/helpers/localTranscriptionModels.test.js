@@ -12,7 +12,7 @@ const managers = (downloaded) => ({
 test("lists every registry model with provider, download state, and the app's default", () => {
   const models = listLocalTranscriptionModels({
     ...managers(new Set(["base", "cohere-transcribe-03-2026"])),
-    env: { LOCAL_TRANSCRIPTION_PROVIDER: "whisper", LOCAL_WHISPER_MODEL: "base" },
+    env: { SETTINGS_TRANSCRIPTION_PROVIDER: "whisper", SETTINGS_TRANSCRIPTION_MODEL: "base" },
   });
 
   const whisperCount = Object.keys(registry.whisperModels).length;
@@ -31,10 +31,16 @@ test("lists every registry model with provider, download state, and the app's de
   assert.ok(models.some((m) => m.provider === "nvidia"));
 });
 
-test("a sherpa default is read from PARAKEET_MODEL, and cloud mode yields no default", () => {
+test("a dictation mode's model is not the default, and cloud mode yields none", () => {
   const withParakeet = listLocalTranscriptionModels({
     ...managers(new Set()),
-    env: { LOCAL_TRANSCRIPTION_PROVIDER: "nvidia", PARAKEET_MODEL: "parakeet-tdt-0.6b-v3" },
+    env: {
+      // What the mode in use keeps warm.
+      LOCAL_TRANSCRIPTION_PROVIDER: "whisper",
+      LOCAL_WHISPER_MODEL: "base",
+      SETTINGS_TRANSCRIPTION_PROVIDER: "nvidia",
+      SETTINGS_TRANSCRIPTION_MODEL: "parakeet-tdt-0.6b-v3",
+    },
   });
   assert.deepEqual(
     withParakeet.filter((m) => m.default).map((m) => m.model),

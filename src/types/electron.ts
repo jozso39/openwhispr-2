@@ -2659,6 +2659,12 @@ declare global {
           useLocalWhisper: boolean;
           localTranscriptionProvider: LocalTranscriptionProvider;
           model?: string;
+          /** The speech model from Settings, when a mode warms up its own. */
+          settingsSpeech: {
+            useLocalWhisper: boolean;
+            localTranscriptionProvider: LocalTranscriptionProvider;
+            model?: string;
+          };
           language?: string;
           localCleanupPrompt?: string;
           keepLocalModelLoaded: boolean;

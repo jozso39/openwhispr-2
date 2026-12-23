@@ -117,6 +117,7 @@ test("pill labels are short and never alike", () => {
   };
   assert.deepEqual(labels("Czech", "English"), ["CZE", "ENG"]);
   assert.deepEqual(labels("Czech mail", "čeština"), ["CM", "ČEŠ"]);
+  assert.deepEqual(labels("🇨🇿 Čeština", "👨‍👩‍👧"), ["🇨🇿Č", "👨‍👩‍👧"]);
   assert.deepEqual(labels("Czech", "Czechia"), ["CZ1", "CZ2"]);
   assert.deepEqual(labels("", "Mode 2"), ["M1", "M2"]);
   assert.equal(modes.languageProfileLabel([], "x", named), "");

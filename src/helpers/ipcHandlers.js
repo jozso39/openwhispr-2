@@ -8609,6 +8609,16 @@ class IPCHandlers {
         if (!prefs.useLocalWhisper) speechEngine = "cloud";
       }
 
+      // The variables above follow the mode in use. File transcription from the command
+      // line isn't dictation, so its default stays on the model from Settings.
+      const settingsSpeech = prefs.settingsSpeech;
+      if (settingsSpeech?.useLocalWhisper && settingsSpeech.model) {
+        setVars.SETTINGS_TRANSCRIPTION_PROVIDER = settingsSpeech.localTranscriptionProvider;
+        setVars.SETTINGS_TRANSCRIPTION_MODEL = settingsSpeech.model;
+      } else {
+        clearVars.push("SETTINGS_TRANSCRIPTION_PROVIDER", "SETTINGS_TRANSCRIPTION_MODEL");
+      }
+
       // All windows resend these preferences on LLM route changes. A meeting
       // can be decoding on either speech server while the dictation route stays put.
       if (speechEngine !== lastDictationSpeechEngine) {

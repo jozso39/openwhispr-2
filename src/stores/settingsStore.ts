@@ -3711,7 +3711,14 @@ export function selectLocalServerPrefs(
   };
 }
 
-export function selectDictationSpeechPrefs(
+/** The speech model dictation warms up: the one of the mode in use. */
+export const selectDictationSpeechPrefs = (
+  rawState: SettingsState,
+  policyState: PolicyDecisionSnapshot
+) => selectSettingsSpeechPrefs(selectWarmDictationState(rawState), policyState);
+
+/** The speech model chosen in Settings, whatever the mode in use. */
+export function selectSettingsSpeechPrefs(
   rawState: SettingsState,
   policyState: PolicyDecisionSnapshot
 ): {
@@ -3719,7 +3726,7 @@ export function selectDictationSpeechPrefs(
   localTranscriptionProvider: LocalTranscriptionProvider;
   model: string | undefined;
 } {
-  const state = selectPolicyEffectiveSettings(selectWarmDictationState(rawState), policyState);
+  const state = selectPolicyEffectiveSettings(rawState, policyState);
   const managed = getManagedScopeResolution(
     "transcription",
     state.enterpriseTranscriptionSetupMode,

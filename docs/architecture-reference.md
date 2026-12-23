@@ -482,7 +482,8 @@ Secret env vars (the BYOK API keys listed in `src/config/secretKeys.js` plus the
 Non-secret env vars persisted to `.env` (via `saveAllKeysToEnvFile()`):
 
 - `LOCAL_TRANSCRIPTION_PROVIDER`: Transcription engine (`nvidia` for Parakeet)
-- `PARAKEET_MODEL`: Selected Parakeet model name (e.g., `parakeet-tdt-0.6b-v3`)
+- `PARAKEET_MODEL`: Selected Parakeet model name (e.g., `parakeet-tdt-0.6b-v3`). Like the provider above, it follows the mode last used, so start-up warms the right model
+- `SETTINGS_TRANSCRIPTION_PROVIDER`, `SETTINGS_TRANSCRIPTION_MODEL`: The local speech model from Settings, whatever the mode; the default of command-line file transcription
 - `OPENWHISPR_LOG_LEVEL`: Log level written by the Settings debug toggle (`set-debug-logging`): `debug` when on, `info` when off
 
 ### 6. Language Support

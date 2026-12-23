@@ -267,11 +267,16 @@ export function nextLanguageProfileNumber(
 
 const LABEL_LENGTH = 3;
 
+// What a reader sees as one character: a flag or an accented letter is several code points.
+const characterSegmenter = new Intl.Segmenter("und", { granularity: "grapheme" });
+const charactersOf = (text: string): string[] =>
+  Array.from(characterSegmenter.segment(text), ({ segment }) => segment);
+
 function abbreviate(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   const letters =
-    words.length > 1 ? words.map((word) => Array.from(word)[0]).join("") : (words[0] ?? "");
-  return Array.from(letters).slice(0, LABEL_LENGTH).join("").toLocaleUpperCase();
+    words.length > 1 ? words.map((word) => charactersOf(word)[0]).join("") : (words[0] ?? "");
+  return charactersOf(letters).slice(0, LABEL_LENGTH).join("").toLocaleUpperCase();
 }
 
 /**
@@ -290,7 +295,7 @@ export function languageProfileLabel(
   const label = labels[index];
   if (labels.indexOf(label) === labels.lastIndexOf(label)) return label;
   const place = String(index + 1);
-  const letters = Array.from(label).slice(0, Math.max(0, LABEL_LENGTH - place.length));
+  const letters = charactersOf(label).slice(0, Math.max(0, LABEL_LENGTH - place.length));
   return `${letters.join("")}${place}`;
 }
 

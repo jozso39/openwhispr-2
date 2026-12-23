@@ -5,6 +5,7 @@ import {
   initializeSettings,
   selectLocalServerPrefs,
   selectDictationSpeechPrefs,
+  selectSettingsSpeechPrefs,
   selectWarmDictationState,
 } from "../stores/settingsStore";
 import logger from "../utils/logger";
@@ -236,6 +237,9 @@ function useSettingsLifecycle(): AutoLearnCorrectionsValue {
   const dictationSpeechPrefs = useSettingsStore(
     useShallow((state) => selectDictationSpeechPrefs(state, policySnapshot))
   );
+  const settingsSpeechPrefs = useSettingsStore(
+    useShallow((state) => selectSettingsSpeechPrefs(state, policySnapshot))
+  );
   const localServerPrefs = useSettingsStore(
     useShallow((state) => selectLocalServerPrefs(state, policySnapshot))
   );
@@ -309,6 +313,7 @@ function useSettingsLifecycle(): AutoLearnCorrectionsValue {
     window.electronAPI
       .syncStartupPreferences({
         ...dictationSpeechPrefs,
+        settingsSpeech: settingsSpeechPrefs,
         language: preferredLanguage || undefined,
         ...localServerPrefs,
         localCleanupPrompt,
@@ -324,6 +329,7 @@ function useSettingsLifecycle(): AutoLearnCorrectionsValue {
       );
   }, [
     dictationSpeechPrefs,
+    settingsSpeechPrefs,
     preferredLanguage,
     localServerPrefs,
     localCleanupPrompt,

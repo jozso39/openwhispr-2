@@ -26,11 +26,10 @@ async function listSpeechModelInventory(manager, modelNames) {
   return { models, cache_dir: manager.getModelsDir(), success: true };
 }
 
-// The CLI's default comes from the pre-warming settings that main owns.
+// The CLI's default is the model from Settings, never that of a dictation mode.
 function listLocalTranscriptionModels({ whisperManager, parakeetManager, env = process.env }) {
-  const configuredProvider = env.LOCAL_TRANSCRIPTION_PROVIDER || "";
-  const configuredModel =
-    configuredProvider === "whisper" ? env.LOCAL_WHISPER_MODEL || "" : env.PARAKEET_MODEL || "";
+  const configuredProvider = env.SETTINGS_TRANSCRIPTION_PROVIDER || "";
+  const configuredModel = env.SETTINGS_TRANSCRIPTION_MODEL || "";
   const models = [];
   for (const [section, manager] of [
     ["whisperModels", whisperManager],

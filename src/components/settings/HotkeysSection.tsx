@@ -99,7 +99,7 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
     linuxInputAccessDenied,
     waylandXWaylandOnly,
     compositorBindCommand,
-  } = useHotkeyModeInfo("settings", dictationKey);
+  } = useHotkeyModeInfo("settings", dictationKey, active);
   const [effectiveDefaultHotkey, setEffectiveDefaultHotkey] = useState<string | null>(null);
 
   useEffect(() => {

@@ -6,6 +6,10 @@ const {
 } = require("./languageProfileSlots");
 const { createHotkeyRepeatGate } = require("./hotkeyRepeatGate");
 
+// Shorter than the recording hotkeys' window, so that walking through several modes isn't
+// swallowed, but past the first autorepeat of a held key (375 ms by default on macOS).
+const CYCLE_REPEAT_WINDOW_MS = 450;
+
 /**
  * Registers the modes' hotkeys. The renderer owns them (they are saved with the modes);
  * main only keeps the slots in step. Callers run this inside the hotkey queue.
@@ -26,7 +30,7 @@ class LanguageProfileHotkeys {
     if (slotName !== LANGUAGE_PROFILE_CYCLE_SLOT) {
       return this.windowManager.createHotkeyCallback({ languageProfileId: id });
     }
-    const isPress = createHotkeyRepeatGate();
+    const isPress = createHotkeyRepeatGate(CYCLE_REPEAT_WINDOW_MS);
     return () => {
       if (isPress()) this.windowManager.sendCycleLanguageProfile();
     };
