@@ -1796,7 +1796,7 @@
       "done": "Paramètres importés",
       "failed": "Les paramètres n'ont pas été importés",
       "failedDescription": "Un problème est survenu ; vos paramètres précédents ont été rétablis.",
-      "failedHotkeys": "Ces raccourcis n'ont pas pu être définis car le système ou une autre application les utilise : {{hotkeys}}. Choisissez-en d'autres dans les Paramètres.",
+      "failedHotkeys": "Ces raccourcis n'ont pas pu être définis car ils sont déjà utilisés : {{hotkeys}}. Choisissez-en d'autres dans les Paramètres.",
       "apiKeys": "Le fichier ne contient aucune clé API. Si vous utilisez un service en ligne, vérifiez sa clé dans les Paramètres."
     },
     "dictionary": {

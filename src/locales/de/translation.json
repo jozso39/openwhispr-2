@@ -1796,7 +1796,7 @@
       "done": "Einstellungen importiert",
       "failed": "Einstellungen wurden nicht importiert",
       "failedDescription": "Etwas ist schiefgelaufen. Ihre vorherigen Einstellungen wurden wiederhergestellt.",
-      "failedHotkeys": "Diese Tastenkürzel konnten nicht gesetzt werden, weil das System oder eine andere App sie verwendet: {{hotkeys}}. Wählen Sie in den Einstellungen andere.",
+      "failedHotkeys": "Diese Tastenkürzel konnten nicht gesetzt werden, weil sie bereits verwendet werden: {{hotkeys}}. Wählen Sie in den Einstellungen andere.",
       "apiKeys": "Die Datei enthält keine API-Schlüssel. Wenn Sie einen Onlinedienst nutzen, prüfen Sie dessen Schlüssel in den Einstellungen."
     },
     "dictionary": {

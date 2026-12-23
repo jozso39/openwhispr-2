@@ -1570,7 +1570,7 @@
       "done": "Configurações importadas",
       "failed": "As configurações não foram importadas",
       "failedDescription": "Algo deu errado, então suas configurações anteriores foram restauradas.",
-      "failedHotkeys": "Não foi possível definir estes atalhos porque o sistema ou outro app os usa: {{hotkeys}}. Escolha outros nas Configurações.",
+      "failedHotkeys": "Não foi possível definir estes atalhos porque já estão em uso: {{hotkeys}}. Escolha outros nas Configurações.",
       "apiKeys": "O arquivo não contém chaves de API. Se você usa um serviço on-line, verifique a chave dele nas Configurações."
     },
     "dictionary": {

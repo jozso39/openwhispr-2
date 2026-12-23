@@ -257,6 +257,15 @@ test("settings file", async (t) => {
       ["modes", (file) => delete file.modes],
       ["modes", (file) => (file.modes.list[1] = "damaged")],
       ["modes", (file) => (file.modes.list[1].cleanup.cleanupCloudBaseUrl = "not an address")],
+      ["modes", (file) => (file.modes.list = [])],
+      ["modes", (file) => (file.modes.list = [{}])],
+      ["modes", (file) => (file.modes.list[1].id = file.modes.list[0].id)],
+      ["modes", (file) => (file.modes.list[1].name = 5)],
+      ["modes", (file) => (file.modes.list[1].hotkey = 5)],
+      ["modes", (file) => (file.modes.list[1].language = 7)],
+      ["modes", (file) => (file.modes.list[1].transcription = "x")],
+      ["modes", (file) => (file.modes.list[1].cleanupPrompt = "x".repeat(100_001))],
+      ["modes", (file) => (file.modes.list[1].cleanup.cleanupProvider = "a\nb")],
       ["dictionary", (file) => (file.dictionary = "word")],
       ["actions", (file) => delete file.actions],
     ];
@@ -275,6 +284,18 @@ test("settings file", async (t) => {
     const { plan } = m.planSettingsImport(m.readSettingsFile(extra).file, "darwin");
     assert.equal(JSON.stringify(plan).includes("sk-planted"), false);
     assert.equal({}.polluted, undefined);
+  });
+
+  await t.test("a mode may leave fields out, and unknown ones in it are dropped", () => {
+    const { file } = m.readSettingsFile(
+      edited(content, (raw) => {
+        delete raw.modes.list[1].cleanup.cleanupReasoningEffort;
+        delete raw.modes.list[1].transcription;
+        raw.modes.list[1].apiKey = "sk-planted";
+      })
+    );
+    assert.equal(file.profiles[1].cleanup.cleanupModel, "gemma");
+    assert.equal(JSON.stringify(file.profiles).includes("sk-planted"), false);
   });
 
   await t.test("list entries that can't be read are left out and counted", () => {

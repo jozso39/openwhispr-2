@@ -1576,7 +1576,7 @@
       "done": "设置已导入",
       "failed": "设置未导入",
       "failedDescription": "出现问题，已恢复您之前的设置。",
-      "failedHotkeys": "以下快捷键正被系统或其他应用使用，无法设置：{{hotkeys}}。请在设置中选择其他快捷键。",
+      "failedHotkeys": "以下快捷键已被占用，无法设置：{{hotkeys}}。请在设置中选择其他快捷键。",
       "apiKeys": "文件不含 API 密钥。如果您使用在线服务，请在设置中检查其密钥。"
     },
     "dictionary": {

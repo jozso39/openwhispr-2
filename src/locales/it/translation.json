@@ -1576,7 +1576,7 @@
       "done": "Impostazioni importate",
       "failed": "Le impostazioni non sono state importate",
       "failedDescription": "Qualcosa è andato storto, quindi sono state ripristinate le impostazioni precedenti.",
-      "failedHotkeys": "Impossibile impostare queste scorciatoie perché usate dal sistema o da un'altra app: {{hotkeys}}. Scegline altre nelle Impostazioni.",
+      "failedHotkeys": "Impossibile impostare queste scorciatoie perché già in uso: {{hotkeys}}. Scegline altre nelle Impostazioni.",
       "apiKeys": "Il file non contiene chiavi API. Se usi un servizio online, controlla la sua chiave nelle Impostazioni."
     },
     "dictionary": {

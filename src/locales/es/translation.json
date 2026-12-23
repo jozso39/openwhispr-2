@@ -1582,7 +1582,7 @@
       "done": "Ajustes importados",
       "failed": "Los ajustes no se importaron",
       "failedDescription": "Algo salió mal, así que se restauraron tus ajustes anteriores.",
-      "failedHotkeys": "No se pudieron asignar estos atajos porque los usa el sistema u otra app: {{hotkeys}}. Elige otros en Ajustes.",
+      "failedHotkeys": "No se pudieron asignar estos atajos porque ya están en uso: {{hotkeys}}. Elige otros en Ajustes.",
       "apiKeys": "El archivo no contiene claves de API. Si usas un servicio en línea, comprueba su clave en Ajustes."
     },
     "dictionary": {

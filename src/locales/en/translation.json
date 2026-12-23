@@ -1796,7 +1796,7 @@
       "done": "Settings imported",
       "failed": "Settings weren't imported",
       "failedDescription": "Something went wrong, so your previous settings were put back.",
-      "failedHotkeys": "These hotkeys couldn't be set, because the system or another app uses them: {{hotkeys}}. Choose others in Settings.",
+      "failedHotkeys": "These hotkeys couldn't be set, because they're already in use: {{hotkeys}}. Choose others in Settings.",
       "apiKeys": "The file holds no API keys. If you use an online service, check its key in Settings."
     },
     "dictionary": {

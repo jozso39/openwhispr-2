@@ -9,7 +9,7 @@ import {
   settingsOfKind,
   type ExportableSetting,
 } from "../config/exportableSettings";
-import { cleanAddress, hotkeys, isLine } from "../config/settingKinds";
+import { cleanAddress, hotkeys, isLine, text } from "../config/settingKinds";
 import { NOTE_ACTION_LIMITS } from "../helpers/builtinActions";
 import { isKnownActionId, isStockAction } from "../helpers/personalListMerge.js";
 import { normalizeSections } from "../helpers/templatePrompts";
@@ -185,13 +185,34 @@ const readAction = (value: unknown): TransferredAction | null => {
   };
 };
 
-const readableProfile = ({ language, transcription, cleanup, ...profile }: LanguageProfile) =>
-  EXPORTABLE_SETTINGS.preferredLanguage.toStorage(language ?? "") !== undefined &&
-  hotkeys.toStorage(profile.hotkey) !== undefined &&
+/** Whether reading kept every known field as it was written. One left out is no loss. */
+const readsBack = (read: unknown, written: unknown): boolean =>
+  isRecord(read)
+    ? isRecord(written) &&
+      Object.entries(read).every(
+        ([key, value]) => written[key] === undefined || readsBack(value, written[key])
+      )
+    : read === written;
+
+const isModelChoice = (model: object | null, addressKey: string): boolean =>
+  Object.entries(model ?? {}).every(([key, value]) =>
+    key === addressKey
+      ? cleanAddress(value) !== undefined
+      : typeof value !== "string" || isLine(value)
+  );
+
+// The file's modes replace the ones here, so one that lost something on the way won't do.
+const isReadableMode = (profile: LanguageProfile, written: unknown): boolean =>
+  isRecord(written) &&
+  written.id === profile.id &&
+  readsBack(profile, written) &&
   isLine(profile.id) &&
   isLine(profile.name) &&
-  cleanAddress(transcription?.cloudTranscriptionBaseUrl ?? "") !== undefined &&
-  cleanAddress(cleanup?.cleanupCloudBaseUrl ?? "") !== undefined;
+  text.toStorage(profile.cleanupPrompt) !== undefined &&
+  EXPORTABLE_SETTINGS.preferredLanguage.toStorage(profile.language ?? "") !== undefined &&
+  hotkeys.toStorage(profile.hotkey) !== undefined &&
+  isModelChoice(profile.transcription, "cloudTranscriptionBaseUrl") &&
+  isModelChoice(profile.cleanup, "cleanupCloudBaseUrl");
 
 /**
  * Reads an export file, which may have been written by anyone. Unknown keys are ignored.
@@ -235,9 +256,11 @@ export function readSettingsFile(content: string): {
   const modes = isRecord(raw.modes) && Array.isArray(raw.modes.list) ? raw.modes : null;
   const modeList = (modes?.list ?? []) as unknown[];
   const profiles = normalizeLanguageProfiles(modeList);
-  // The file's modes replace the ones here, so losing one of them on the way isn't an option.
-  const lostMode = modeList.length > 0 && profiles.length !== modeList.length;
-  if (!modes || lostMode || !profiles.every(readableProfile)) invalid.push("modes");
+  if (
+    profiles.length !== modeList.length ||
+    !profiles.every((profile, index) => isReadableMode(profile, modeList[index]))
+  )
+    invalid.push("modes");
 
   let unreadableEntries = 0;
   const readList = <T>(name: string, read: (value: unknown) => T | null): T[] => {

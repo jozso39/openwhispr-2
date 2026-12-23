@@ -1576,7 +1576,7 @@
       "done": "設定已匯入",
       "failed": "設定未匯入",
       "failedDescription": "發生問題，已還原您先前的設定。",
-      "failedHotkeys": "以下快速鍵正由系統或其他應用程式使用，無法設定：{{hotkeys}}。請在設定中選擇其他快速鍵。",
+      "failedHotkeys": "以下快速鍵已被使用，無法設定：{{hotkeys}}。請在設定中選擇其他快速鍵。",
       "apiKeys": "檔案不含 API 金鑰。如果您使用線上服務，請在設定中檢查其金鑰。"
     },
     "dictionary": {
