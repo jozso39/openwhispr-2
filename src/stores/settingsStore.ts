@@ -3407,7 +3407,17 @@ export interface ResolvedNoteFormatting {
   customApiKey: string;
 }
 
-export const selectResolvedNoteFormatting = (state: SettingsState): ResolvedNoteFormatting => {
+export const selectResolvedNoteFormatting = (settings: SettingsState): ResolvedNoteFormatting => {
+  // While it follows cleanup, an endpoint or key typed here is an unfinished setup: using
+  // one half would send this scope's key to cleanup's server, or cleanup's to this one.
+  const state = followsCleanupMode()
+    ? {
+        ...settings,
+        noteFormattingCloudBaseUrl: "",
+        noteFormattingRemoteUrl: "",
+        noteFormattingCustomApiKey: "",
+      }
+    : settings;
   const cfg = selectResolvedLLMConfig(state, "noteFormatting");
   const cleanup =
     cfg.mode === "providers" || cfg.mode === "self-hosted"

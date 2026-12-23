@@ -84,12 +84,13 @@ test("a local model picked before the cloud switch is kept", async (t) => {
 });
 
 test("note formatting that was never chosen keeps following dictation cleanup", async (t) => {
-  // An earlier app version left the last three behind without ever using them.
+  // An earlier app version left the last four behind without ever using them.
   const { storage, move } = await load(t, {
     cleanupMode: "providers",
     cleanupProvider: "openai",
     noteFormattingProvider: "anthropic",
     noteFormattingModel: "claude-sonnet-4-6",
+    noteFormattingRemoteUrl: "http://old.lan:8080/v1",
     noteFormattingCloudBaseUrl: "https://old.example.com/v1",
   });
   move();
@@ -98,9 +99,14 @@ test("note formatting that was never chosen keeps following dictation cleanup", 
     null,
     "saving a mode would stop the following"
   );
-  for (const key of ["Provider", "Model", "CloudBaseUrl"]) {
+  for (const key of ["Provider", "Model", "RemoteUrl"]) {
     assert.equal(storage.getItem(`noteFormatting${key}`), null, key);
   }
+  assert.equal(
+    storage.getItem("noteFormattingCloudBaseUrl"),
+    "https://old.example.com/v1",
+    "stays with the key saved for it"
+  );
 });
 
 test("the settings store loads a Cloud profile as local", async (t) => {
@@ -199,4 +205,30 @@ test("thinking, effort or a half-entered endpoint doesn't stop note formatting f
   assert.equal(storage.getItem("noteFormattingMode"), null);
   mod.setResolvedLLMConfig("dictationCleanup", { mode: "self-hosted" });
   assert.equal(note().mode, "self-hosted");
+});
+
+test("a half-entered endpoint never mixes its URL or key with dictation cleanup's", async (t) => {
+  const { mod, note, overrides } = await loadStore(t, {
+    ...OWN_KEY_CLEANUP,
+    cleanupProvider: "custom",
+    cleanupModel: "shared-model",
+    cleanupCloudBaseUrl: "https://a.example.com/v1",
+  });
+  mod.useSettingsStore.setState({ cleanupCustomApiKey: "fake-a" });
+  const sent = () => {
+    const { baseUrl, customApiKey } = overrides();
+    return [baseUrl, customApiKey];
+  };
+  const cleanups = ["https://a.example.com/v1", "fake-a"];
+  assert.deepEqual(sent(), cleanups);
+
+  mod.setResolvedLLMConfig("noteFormatting", { customApiKey: "fake-b" });
+  assert.deepEqual(sent(), cleanups, "key typed first");
+  mod.setResolvedLLMConfig("noteFormatting", { cloudBaseUrl: "https://b.example.com/v1" });
+  assert.deepEqual(sent(), cleanups, "URL typed too, no model yet");
+
+  mod.setResolvedLLMConfig("noteFormatting", { provider: "custom" });
+  mod.setResolvedLLMConfig("noteFormatting", { model: "shared-model" });
+  assert.deepEqual(sent(), ["https://b.example.com/v1", "fake-b"]);
+  assert.equal(note().model, "shared-model");
 });

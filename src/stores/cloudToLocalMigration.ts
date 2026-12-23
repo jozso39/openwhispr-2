@@ -37,15 +37,17 @@ export function moveCloudSelectionsToLocal(
   }
 
   for (const scope of Object.values(INFERENCE_SCOPES) as InferenceScopeDefinition[]) {
-    const { mode, provider, model, cloudMode, cloudBaseUrl, remoteUrl } = scope.storeKeys;
+    const { mode, provider, model, cloudMode, remoteUrl } = scope.storeKeys;
     clearCloudRouting(cloudMode);
     // An optional scope stays off until the user picks its model; it has no mode to move.
     if (scope.optional || !isCloud(mode)) continue;
     if (scope.fallbackScope && !storage.getItem(mode)) {
       // Never chosen: this scope runs on its parent's setup, and the store keeps it there
       // for as long as no mode is saved (see followsCleanupMode in settingsStore).
-      // Leftovers of its own were never used, so they mustn't start sending text elsewhere.
-      for (const key of [provider, model, cloudBaseUrl, remoteUrl]) {
+      // A leftover provider or model was never used, so it mustn't start sending text
+      // elsewhere. A custom endpoint stays with the key saved for it: neither is used
+      // before a model is picked.
+      for (const key of [provider, model, remoteUrl]) {
         if (key) storage.removeItem(key);
       }
       continue;
