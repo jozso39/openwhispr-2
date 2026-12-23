@@ -1561,7 +1561,7 @@
       "counts": "{{added}} novos, {{present}} já presentes",
       "conflicts": "{{kept}} diferentes, os seus são mantidos",
       "attentionTitle": "Requer sua atenção",
-      "missingModels": "Modelos não baixados neste computador: {{models}}. Baixe-os nas Configurações após a reinicialização e selecione-os novamente, se necessário.",
+      "missingModels": "Modelos não baixados neste computador: {{models}}. Baixe-os nas Configurações e selecione-os novamente, se necessário.",
       "unusableHotkeys": "Atalhos ignorados porque não funcionam neste computador: {{hotkeys}}.",
       "unreadable": "Itens de listas ignorados porque não podem ser lidos: {{number}}.",
       "retention": "O arquivo mantém gravações ou transcrições por menos tempo do que você mantém agora, então as mais antigas serão excluídas.",

@@ -121,6 +121,17 @@ function ImportDetails({ preview }: { preview: SettingsImportPreview }) {
           </Section>
         </InfoBox>
       )}
+      {needsAttention && (
+        <Section title={t("settingsPage.transfer.attentionTitle")}>
+          <SettingsImportNoticeList {...notices} />
+          {file.unreadableEntries > 0 && (
+            <p>{t("settingsPage.transfer.unreadable", { number: file.unreadableEntries })}</p>
+          )}
+          {deletesOldRecordings && (
+            <p className="text-red">{t("settingsPage.transfer.retention")}</p>
+          )}
+        </Section>
+      )}
       {providers.length > 0 && (
         <Section title={t("settingsPage.transfer.providersTitle")}>
           <p>{providers.join(", ")}</p>
@@ -154,17 +165,6 @@ function ImportDetails({ preview }: { preview: SettingsImportPreview }) {
           </li>
         </ul>
       </Section>
-      {needsAttention && (
-        <Section title={t("settingsPage.transfer.attentionTitle")}>
-          <SettingsImportNoticeList {...notices} />
-          {file.unreadableEntries > 0 && (
-            <p>{t("settingsPage.transfer.unreadable", { number: file.unreadableEntries })}</p>
-          )}
-          {deletesOldRecordings && (
-            <p className="text-red">{t("settingsPage.transfer.retention")}</p>
-          )}
-        </Section>
-      )}
       <p className="text-xs text-secondary">{t("settingsPage.transfer.restart")}</p>
       {file.exportedAt && (
         <p className="text-xs text-tertiary">

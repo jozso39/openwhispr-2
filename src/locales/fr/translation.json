@@ -1787,7 +1787,7 @@
       "counts": "{{added}} nouveaux, {{present}} déjà présents",
       "conflicts": "{{kept}} différents, les vôtres sont conservés",
       "attentionTitle": "À vérifier",
-      "missingModels": "Modèles non téléchargés sur cet ordinateur : {{models}}. Téléchargez-les dans les Paramètres après le redémarrage, puis sélectionnez-les à nouveau si nécessaire.",
+      "missingModels": "Modèles non téléchargés sur cet ordinateur : {{models}}. Téléchargez-les dans les Paramètres, puis sélectionnez-les à nouveau si nécessaire.",
       "unusableHotkeys": "Raccourcis ignorés car ils ne fonctionnent pas sur cet ordinateur : {{hotkeys}}.",
       "unreadable": "Entrées de listes ignorées car illisibles : {{number}}.",
       "retention": "Le fichier conserve les enregistrements ou les transcriptions moins longtemps que vous actuellement ; les plus anciens seront donc supprimés.",

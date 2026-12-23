@@ -1567,7 +1567,7 @@
       "counts": "{{added}} nuovi, {{present}} già presenti",
       "conflicts": "{{kept}} diversi, restano i tuoi",
       "attentionTitle": "Richiede la tua attenzione",
-      "missingModels": "Modelli non scaricati su questo computer: {{models}}. Scaricali nelle Impostazioni dopo il riavvio e, se serve, selezionali di nuovo.",
+      "missingModels": "Modelli non scaricati su questo computer: {{models}}. Scaricali nelle Impostazioni e, se serve, selezionali di nuovo.",
       "unusableHotkeys": "Scorciatoie escluse perché non funzionano su questo computer: {{hotkeys}}.",
       "unreadable": "Voci di elenchi escluse perché illeggibili: {{number}}.",
       "retention": "Il file conserva registrazioni o trascrizioni per meno tempo di quanto fai ora, quindi quelle più vecchie verranno eliminate.",

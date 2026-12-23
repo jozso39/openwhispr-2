@@ -1567,7 +1567,7 @@
       "counts": "新增 {{added}} 个，已有 {{present}} 个",
       "conflicts": "{{kept}} 个内容不同，保留您的版本",
       "attentionTitle": "需要您注意",
-      "missingModels": "此电脑上未下载的模型：{{models}}。请在重启后到设置中下载，并在需要时重新选择。",
+      "missingModels": "此电脑上未下载的模型：{{models}}。请到设置中下载，并在需要时重新选择。",
       "unusableHotkeys": "因无法在此电脑上使用而略过的快捷键：{{hotkeys}}。",
       "unreadable": "因无法读取而略过的列表条目：{{number}} 个。",
       "retention": "文件中录音或转录的保留时间比您当前的更短，因此较早的内容将被删除。",

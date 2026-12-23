@@ -1787,7 +1787,7 @@
       "counts": "{{added}} new, {{present}} already here",
       "conflicts": "{{kept}} different, yours stays",
       "attentionTitle": "Needs your attention",
-      "missingModels": "Models not downloaded on this computer: {{models}}. Download them in Settings after the restart, then select them again if needed.",
+      "missingModels": "Models not downloaded on this computer: {{models}}. Download them in Settings, then select them again if needed.",
       "unusableHotkeys": "Hotkeys left out because they don't work on this computer: {{hotkeys}}.",
       "unreadable": "List entries left out because they can't be read: {{number}}.",
       "retention": "The file keeps recordings or transcripts for a shorter time than you do now, so older ones will be deleted.",

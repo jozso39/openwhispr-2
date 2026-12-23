@@ -1787,7 +1787,7 @@
       "counts": "{{added}} neu, {{present}} bereits vorhanden",
       "conflicts": "{{kept}} abweichend, Ihre Version bleibt",
       "attentionTitle": "Bitte beachten",
-      "missingModels": "Auf diesem Computer nicht heruntergeladene Modelle: {{models}}. Laden Sie sie nach dem Neustart in den Einstellungen herunter und wählen Sie sie bei Bedarf erneut aus.",
+      "missingModels": "Auf diesem Computer nicht heruntergeladene Modelle: {{models}}. Laden Sie sie in den Einstellungen herunter und wählen Sie sie bei Bedarf erneut aus.",
       "unusableHotkeys": "Ausgelassene Tastenkürzel, die auf diesem Computer nicht funktionieren: {{hotkeys}}.",
       "unreadable": "Ausgelassene Listeneinträge, die nicht lesbar sind: {{number}}.",
       "retention": "Die Datei bewahrt Aufnahmen oder Transkripte kürzer auf als Sie derzeit. Ältere werden daher gelöscht.",

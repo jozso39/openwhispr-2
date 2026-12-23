@@ -1573,7 +1573,7 @@
       "counts": "{{added}} nuevos, {{present}} ya presentes",
       "conflicts": "{{kept}} distintos, se conservan los tuyos",
       "attentionTitle": "Requiere tu atención",
-      "missingModels": "Modelos no descargados en este ordenador: {{models}}. Descárgalos en Ajustes tras el reinicio y vuelve a seleccionarlos si hace falta.",
+      "missingModels": "Modelos no descargados en este ordenador: {{models}}. Descárgalos en Ajustes y vuelve a seleccionarlos si hace falta.",
       "unusableHotkeys": "Atajos omitidos porque no funcionan en este ordenador: {{hotkeys}}.",
       "unreadable": "Entradas de listas omitidas porque no se pueden leer: {{number}}.",
       "retention": "El archivo conserva las grabaciones o transcripciones menos tiempo que tú ahora, así que las más antiguas se eliminarán.",
