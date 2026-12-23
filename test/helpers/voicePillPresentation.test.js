@@ -158,11 +158,12 @@ test("cancel shows on hover while recording or processing", async () => {
   assert.equal(cancelVisible({ liveTranscriptMounted: true, isRecording: true }), false);
 });
 
-test("the timer and the hover cancel fit the native overlay window", async () => {
+test("the recording pill and the hover cancel fit the native overlay window", async () => {
   const { VOICE_PILL_FOOTPRINT, VOICE_PILL_CANCEL } = await load();
   const { WINDOW_SIZES } = require("../../src/helpers/windowConfig");
   const dockInsets = 2 * 12;
 
+  assert.deepEqual(VOICE_PILL_FOOTPRINT.recording, { width: 106, height: 36 });
   assert.ok(
     VOICE_PILL_FOOTPRINT.recording.width + VOICE_PILL_CANCEL.gap + VOICE_PILL_CANCEL.size <=
       WINDOW_SIZES.RECORDING.width - dockInsets
@@ -242,11 +243,11 @@ test("listening entrance starts in the thinking circle before expanding", async 
     activeState: "recording",
     collapseToLogo: true,
     compactPill: false,
-    timerVisible: false,
+    waveformVisible: false,
   });
 });
 
-test("listening entrance expands before revealing the timer", async () => {
+test("listening entrance expands before revealing the waveform", async () => {
   const { resolveListeningEntrancePresentation } = await load();
   assert.deepEqual(
     resolveListeningEntrancePresentation({ isRecording: true, phase: "expanding" }),
@@ -254,29 +255,29 @@ test("listening entrance expands before revealing the timer", async () => {
       activeState: "recording",
       collapseToLogo: false,
       compactPill: true,
-      timerVisible: false,
+      waveformVisible: false,
     }
   );
 });
 
-test("listening entrance settles at full width before revealing the timer", async () => {
+test("listening entrance settles at full width before revealing the waveform", async () => {
   const { resolveListeningEntrancePresentation } = await load();
   const settled = resolveListeningEntrancePresentation({
     isRecording: true,
     phase: "settled",
   });
-  const timer = resolveListeningEntrancePresentation({
+  const waveform = resolveListeningEntrancePresentation({
     isRecording: true,
-    phase: "timer",
+    phase: "waveform",
   });
 
   assert.deepEqual(settled, {
     activeState: "recording",
     collapseToLogo: false,
     compactPill: true,
-    timerVisible: false,
+    waveformVisible: false,
   });
-  assert.deepEqual(timer, { ...settled, timerVisible: true });
+  assert.deepEqual(waveform, { ...settled, waveformVisible: true });
 });
 
 test("listening entrance timers preserve the visual order", async () => {
@@ -285,7 +286,7 @@ test("listening entrance timers preserve the visual order", async () => {
   const timeline = getListeningEntranceTimeline();
   assert.ok(timeline.expandAtMs > 0);
   assert.ok(timeline.settleAtMs > timeline.expandAtMs);
-  assert.ok(timeline.timerAtMs > timeline.settleAtMs);
+  assert.ok(timeline.waveformAtMs > timeline.settleAtMs);
 });
 
 test("stopping during the entrance cancels the staged recording presentation", async () => {
@@ -296,7 +297,7 @@ test("stopping during the entrance cancels the staged recording presentation", a
       activeState: null,
       collapseToLogo: false,
       compactPill: false,
-      timerVisible: true,
+      waveformVisible: true,
     }
   );
 });

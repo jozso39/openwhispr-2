@@ -31,6 +31,7 @@ const renderPill = async (state, expanded, horizontalDirection = "right", overri
     state,
     expanded,
     horizontalDirection,
+    getAudioLevel: () => null,
     ...overrides,
   });
 };
@@ -107,7 +108,7 @@ test("an idle Agent panel starts with the normal pill and expands only while lis
   assert.doesNotMatch(listeningAgent, /data-active/);
 });
 
-test("the timer stays to the right of the identity across docks and voice modes", async () => {
+test("the waveform, then the time, read left to right across docks and voice modes", async () => {
   const right = await renderPill("recording", true, "right");
   const left = await renderPill("recording", true, "left");
   const leftAgent = await renderPill("recording", true, "left", {
@@ -119,14 +120,12 @@ test("the timer stays to the right of the identity across docks and voice modes"
   });
 
   assert.match(right, /data-horizontal-direction="right"/);
-  assert.match(right, /voice-pill-control[^"\n]*pr-1/);
   assert.match(left, /data-horizontal-direction="left"/);
-  assert.match(left, /voice-pill-control[^"\n]*pr-1/);
 
   for (const markup of [right, left, leftAgent, leftLiveTranscript]) {
     assert.doesNotMatch(markup, /flex-row-reverse/);
-    assert.ok(markup.indexOf("voice-pill-identity-slot") >= 0);
-    assert.ok(markup.indexOf("voice-pill-timer") > markup.indexOf("voice-pill-identity-slot"));
+    assert.ok(markup.indexOf("voice-pill-waveform") >= 0);
+    assert.ok(markup.indexOf("voice-pill-timer") > markup.indexOf("voice-pill-waveform"));
   }
 });
 
@@ -151,16 +150,30 @@ test("the floating hover pill changes surface treatment without zooming", async 
   assert.match(hovered, /<svg width="22" height="22"/);
 });
 
-test("the recording pill keeps the normal compact logo footprint", async () => {
-  const idle = await renderPill("idle", false);
-  const recording = await renderPill("recording", true);
-  const liveTranscript = await renderPill("recording", true, "right", {
-    variant: "panel",
-    integratedWithPanel: true,
-  });
+const laneStyle = (markup, lane) =>
+  markup.match(new RegExp(`class="${lane}[^"]*" style="([^"]*)"`))?.[1] ?? "";
 
-  for (const markup of [idle, recording, liveTranscript]) {
-    assert.match(markup, /<svg width="22" height="22"/);
+test("the logo gives way to the recording lanes and returns in every other state", async () => {
+  // A lost microphone keeps the recording layout, except while the pill is closed.
+  for (const [state, expanded] of [
+    ["recording", true],
+    ["unavailable", true],
+  ]) {
+    const slot = laneStyle(await renderPill(state, expanded), "voice-pill-identity-slot");
+    assert.match(slot, /^width:0;.*opacity:0;/, state);
+  }
+  for (const [state, overrides] of [
+    ["idle"],
+    ["hover"],
+    ["processing"],
+    ["thinking"],
+    ["unavailable"],
+    ["recording", { collapseToLogo: true }],
+  ]) {
+    const markup = await renderPill(state, false, "right", overrides);
+    assert.match(laneStyle(markup, "voice-pill-identity-slot"), /^width:22px;.*opacity:1;/, state);
+    assert.match(laneStyle(markup, "voice-pill-waveform"), /^width:0;opacity:0;/, state);
+    assert.match(laneStyle(markup, "voice-pill-timer"), /^width:0;.*opacity:0;/, state);
   }
 });
 
@@ -176,31 +189,33 @@ test("an interactive voice pill is keyboard focusable", async () => {
 
 const timerText = (markup) => markup.match(/voice-pill-timer.*?<span[^>]*>([^<]*)<\/span>/)?.[1];
 
-test("the recording pill shows only the elapsed time beside the mark", async () => {
+test("the recording pill shows a short waveform and the elapsed time", async () => {
   const recording = await renderPill("recording", true);
+  const { VOICE_PILL_WAVEFORM_BAR_COUNT } =
+    await import("../../src/helpers/voicePillPresentation.js");
 
   assert.equal(timerText(recording), "0:00");
-  assert.match(recording, /voice-pill-timer.*tabular-nums[^"]*opacity-100/);
-  assert.doesNotMatch(recording, /waveform/);
+  assert.match(laneStyle(recording, "voice-pill-waveform"), /^width:42px;opacity:1;/);
+  assert.match(laneStyle(recording, "voice-pill-timer"), /^width:36px;margin-left:6px;opacity:1;/);
+  // One more bar waits outside the lane's right edge.
+  assert.equal(recording.match(/data-waveform-bar/g).length, VOICE_PILL_WAVEFORM_BAR_COUNT + 1);
 });
 
-test("the timer stays hidden until the pill has expanded, and outside a recording", async () => {
-  for (const markup of [
-    await renderPill("recording", true, "right", { timerVisible: false }),
-    await renderPill("idle", false),
-    await renderPill("thinking", false),
-  ]) {
-    assert.match(markup, /voice-pill-timer.*tabular-nums[^"]*opacity-0/);
-  }
+test("the waveform and the time stay hidden until the pill has expanded", async () => {
+  const expanding = await renderPill("recording", true, "right", { waveformVisible: false });
+
+  assert.match(laneStyle(expanding, "voice-pill-waveform"), /^width:42px;opacity:0;/);
+  assert.match(laneStyle(expanding, "voice-pill-timer"), /opacity:0;/);
 });
 
-test("a reconnecting mic keeps the elapsed time on the pill", async () => {
+test("a reconnecting mic keeps the recording layout", async () => {
   const footprint = await pillFootprints();
   const unavailable = await renderPill("unavailable", true);
 
   assert.match(unavailable, /border-2 border-text-primary\/30 animate-pulse/);
   assert.match(unavailable, footprint.recording);
-  assert.match(unavailable, /voice-pill-timer.*tabular-nums[^"]*opacity-100/);
+  assert.match(laneStyle(unavailable, "voice-pill-waveform"), /opacity:1;/);
+  assert.match(laneStyle(unavailable, "voice-pill-timer"), /opacity:1;/);
 });
 
 test("Live Transcript hands visual border ownership to the shared panel", async () => {

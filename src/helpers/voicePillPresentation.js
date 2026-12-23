@@ -1,3 +1,4 @@
+import { waveformLaneWidth } from "../components/dictation/waveformMath";
 import { LIVE_TRANSCRIPT_SURFACE_LIMITS } from "./voiceSurfaceGeometry.mjs";
 
 export { LIVE_TRANSCRIPT_SURFACE_LIMITS };
@@ -6,21 +7,24 @@ export { LIVE_TRANSCRIPT_SURFACE_LIMITS };
 // contract: WINDOW_SIZES.RECORDING in src/helpers/windowConfig.js sizes the
 // native overlay window around the compact recording pill, so these values
 // and that window size may only change together.
-// The recording pill is a row of lanes: the icon, then the elapsed time. The
-// timer lane fits "59:59"; a longer time spills into the insets beside it.
+// The recording pill is a row of lanes: the live waveform, then the elapsed
+// time. The timer lane fits "59:59"; a longer time spills into the space
+// beside it. Every other state shows only the mark.
 export const VOICE_PILL_ICON_SIZE = 22;
+export const VOICE_PILL_WAVEFORM_BAR_COUNT = 11;
 export const VOICE_PILL_LANE_GAP = 6;
 export const VOICE_PILL_TIMER_LANE_WIDTH = 36;
-// The timer side keeps extra air; both insets include the 1px border.
-const VOICE_PILL_ICON_INSET = 6;
-const VOICE_PILL_TIMER_INSET = 12;
+// Both insets include the 1px border. The bars' edge fade makes the waveform
+// side look emptier, but its rounded end needs the extra air.
+export const VOICE_PILL_WAVEFORM_INSET = 12;
+export const VOICE_PILL_TIMER_INSET = 10;
 
 export const VOICE_PILL_FOOTPRINT = Object.freeze({
   idle: Object.freeze({ width: 40, height: 40 }),
   recording: Object.freeze({
     width:
-      VOICE_PILL_ICON_INSET +
-      VOICE_PILL_ICON_SIZE +
+      VOICE_PILL_WAVEFORM_INSET +
+      waveformLaneWidth(VOICE_PILL_WAVEFORM_BAR_COUNT) +
       VOICE_PILL_LANE_GAP +
       VOICE_PILL_TIMER_LANE_WIDTH +
       VOICE_PILL_TIMER_INSET,
@@ -39,9 +43,9 @@ export const LISTENING_ENTRANCE_TIMING = Object.freeze({
   // keeping this short prevents the pill from feeling stuck closed on start.
   thinkingMs: 40,
   expansionMs: 200,
-  // Brief settle after expansion so the timer reveal reads cleanly without
+  // Brief settle after expansion so the waveform reveal reads cleanly without
   // making the expanded pill sit blank.
-  timerDelayMs: 20,
+  waveformDelayMs: 20,
 });
 
 // The pill's morph between the two VOICE_PILL_FOOTPRINT boxes. The cancel
@@ -132,14 +136,14 @@ export function getListeningEntranceTimeline(timing = LISTENING_ENTRANCE_TIMING)
   return {
     expandAtMs: timing.thinkingMs,
     settleAtMs,
-    timerAtMs: settleAtMs + timing.timerDelayMs,
+    waveformAtMs: settleAtMs + timing.waveformDelayMs,
   };
 }
 
 /**
  * Stage a recording entrance without delaying microphone capture. `idle` is
  * treated as the first thinking frame so a recording edge cannot paint the
- * final expanded timer before the layout effect starts the entrance.
+ * final expanded waveform before the layout effect starts the timers.
  */
 export function resolveListeningEntrancePresentation({ isRecording, phase }) {
   if (!isRecording) {
@@ -147,7 +151,7 @@ export function resolveListeningEntrancePresentation({ isRecording, phase }) {
       activeState: null,
       collapseToLogo: false,
       compactPill: false,
-      timerVisible: true,
+      waveformVisible: true,
     };
   }
 
@@ -155,24 +159,24 @@ export function resolveListeningEntrancePresentation({ isRecording, phase }) {
   if (effectivePhase === "thinking") {
     return {
       // Keep the actual recording state stable across every visual phase. The
-      // timer counts while hidden and its reveal changes opacity only; it
-      // never remounts or changes the pill's layout.
+      // waveform and the elapsed time run while hidden and their shared
+      // reveal changes opacity only; it never changes the pill's layout.
       activeState: "recording",
       collapseToLogo: true,
       compactPill: false,
-      timerVisible: false,
+      waveformVisible: false,
     };
   }
 
   if (effectivePhase === "expanding" || effectivePhase === "settled") {
     // Both phases render identically on purpose: "settled" exists only as a
-    // timing beat that holds the finished footprint before the timer
+    // timing beat that holds the finished footprint before the waveform
     // reveal, so the presentation must not change between them.
     return {
       activeState: "recording",
       collapseToLogo: false,
       compactPill: true,
-      timerVisible: false,
+      waveformVisible: false,
     };
   }
 
@@ -180,7 +184,7 @@ export function resolveListeningEntrancePresentation({ isRecording, phase }) {
     activeState: "recording",
     collapseToLogo: false,
     compactPill: true,
-    timerVisible: true,
+    waveformVisible: true,
   };
 }
 

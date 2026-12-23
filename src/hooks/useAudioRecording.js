@@ -1530,6 +1530,11 @@ export const useAudioRecording = (toast, options = {}) => {
     return false;
   }, []);
 
+  const getAudioLevel = useCallback(
+    () => audioManagerRef.current?.getRecordingAudioLevel() ?? null,
+    []
+  );
+
   const toggleListening = async ({
     voiceAgentRequested = false,
     translationRequested = false,
@@ -1558,5 +1563,6 @@ export const useAudioRecording = (toast, options = {}) => {
     cancelRecording,
     cancelProcessing,
     toggleListening,
+    getAudioLevel,
   };
 };

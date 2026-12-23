@@ -178,6 +178,7 @@ export default function App() {
     toggleListening,
     cancelRecording,
     cancelProcessing,
+    getAudioLevel,
   } = recording;
   const isVisuallyProcessing = isProcessing || isPreparing || isStopping;
 
@@ -515,9 +516,10 @@ export default function App() {
               state={commonPillState}
               expanded={!panelOpen && isCompactPill}
               collapseToLogo={!panelOpen && listeningEntrance.collapseToLogo}
-              timerVisible={panelOpen || listeningEntrance.timerVisible}
+              waveformVisible={panelOpen || listeningEntrance.waveformVisible}
               integratedWithPanel={liveTranscript.open}
               liquidFused={cancelSkinActive}
+              getAudioLevel={getAudioLevel}
               isDragging={isDragging}
               horizontalDirection={voiceHorizontalDirection}
               role={pillIsInteractive ? "button" : "status"}

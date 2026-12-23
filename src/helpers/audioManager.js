@@ -33,6 +33,7 @@ import {
   resumeAudioContextWithTimeout,
   wakeStalledAudioContext,
 } from "../utils/audioContext";
+import { analyserRms } from "../utils/audioLevel";
 import {
   applyChineseScript,
   applyChineseScriptAfterCleanup,
@@ -988,12 +989,14 @@ class AudioManager {
       window.electronAPI?.getSystemDefaultMicrophone?.({ refresh: true })?.catch(() => {});
     };
     navigator.mediaDevices?.addEventListener?.("devicechange", this._onDeviceChange);
+    this._levelBuf = { current: null };
     this.recordingStartTime = null;
     this.reasoningAvailabilityCache = { value: false, expiresAt: 0 };
     this.cachedReasoningPreference = null;
     this.isStreaming = false;
     this.streamingAudioContext = null;
     this.streamingSource = null;
+    this.streamingAnalyser = null;
     this.streamingProcessor = null;
     this.streamingStream = null;
     this.streamingCleanupFns = [];
@@ -2325,6 +2328,25 @@ class AudioManager {
     this._silenceCtx = null;
     this._silenceAnalyser = null;
     this._silenceSource = null;
+    if (this._levelBuf) this._levelBuf.current = null;
+  }
+
+  // Live input level (RMS 0..~1) for the waveform, read from whichever
+  // pipeline is recording: the batch speech-gate analyser or the streaming
+  // path's analyser. Null (waveform rests) when neither is live.
+  getRecordingAudioLevel() {
+    const pair = this._silenceAnalyser
+      ? { ctx: this._silenceCtx, analyser: this._silenceAnalyser }
+      : this.streamingAnalyser
+        ? { ctx: this.streamingAudioContext, analyser: this.streamingAnalyser }
+        : null;
+    if (!pair?.ctx) return null;
+    if (pair.ctx.state !== "running") {
+      wakeStalledAudioContext(pair.ctx);
+      return null;
+    }
+    this._levelBuf ??= { current: null };
+    return analyserRms(pair.analyser, this._levelBuf, { sampleRate: pair.ctx.sampleRate });
   }
 
   cancelRecording() {
@@ -6110,6 +6132,7 @@ class AudioManager {
       nextSource.connect(this.streamingProcessor);
       this.streamingSource?.disconnect();
       this.streamingSource = nextSource;
+      if (this.streamingAnalyser) this.streamingSource.connect(this.streamingAnalyser);
       await this.finishStreamingFallbackSegment();
       if (!this.isStreaming || !this.isRecording) {
         throw new Error("Streaming stopped during microphone recovery");
@@ -6358,6 +6381,12 @@ class AudioManager {
       audioContext.onstatechange = () => {
         if (this.streamingAudioContext === audioContext) wakeStalledAudioContext(audioContext);
       };
+
+      // Level source for the live waveform: the batch path reads the
+      // speech-gate analyser, which never attaches to streaming recordings.
+      this.streamingAnalyser = audioContext.createAnalyser();
+      this.streamingAnalyser.fftSize = 2048;
+      this.streamingSource.connect(this.streamingAnalyser);
 
       if (!this.workletModuleLoaded) {
         await audioContext.audioWorklet.addModule(this.getWorkletBlobUrl());
@@ -7181,6 +7210,7 @@ class AudioManager {
       this.streamingProcessor = null;
     }
     this.disconnectStreamingSource();
+    this.streamingAnalyser = null;
     this.streamingAudioContext = null;
 
     // Stop fallback recorder before stopping media tracks
@@ -8039,6 +8069,7 @@ class AudioManager {
 
     this.disconnectStreamingSource();
 
+    this.streamingAnalyser = null;
     this.streamingAudioContext = null;
 
     this.releaseStreamingCaptureStream();

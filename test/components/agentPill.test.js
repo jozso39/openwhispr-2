@@ -71,7 +71,7 @@ test("waiting for an answer, the pill says so and Expand can pulse blue", async 
   assert.doesNotMatch(still, /agent-expand-cue/);
 });
 
-test("the assistant pill draws a live waveform from quiet speech through loud peaks", async (t) => {
+test("dictation draws the newest part of the assistant's live waveform, from quiet speech through loud peaks", async (t) => {
   let root;
   t.after(() => root && React.act(() => root.unmount()));
   const dom = await installHappyDom(t);
@@ -84,9 +84,14 @@ test("the assistant pill draws a live waveform from quiet speech through loud pe
   globalThis.cancelAnimationFrame = (id) => frames.delete(id);
   const vite = await createRendererServer(t, { cachePrefix: "openwhispr-agent-waveform-" });
   const { AgentPill } = await vite.ssrLoadModule("/components/agent/AgentPill.tsx");
+  const { VoicePill } = await vite.ssrLoadModule("/components/dictation/VoicePill.tsx");
   const { WAVEFORM_TRACK_BAR_COUNT } = await vite.ssrLoadModule(
     "/components/dictation/waveformMath.ts"
   );
+  const { VOICE_PILL_WAVEFORM_BAR_COUNT } = await vite.ssrLoadModule(
+    "/helpers/voicePillPresentation.js"
+  );
+  const newestBars = -(VOICE_PILL_WAVEFORM_BAR_COUNT + 1);
   let level = 0;
   const getLevel = () => level;
   const host = dom.document.createElement("div");
@@ -96,24 +101,39 @@ test("the assistant pill draws a live waveform from quiet speech through loud pe
   await React.act(() =>
     root.render(
       React.createElement(
-        "div",
-        { id: "assistant" },
-        React.createElement(AgentPill, {
-          controls: {
-            waveform: true,
-            thinking: false,
-            waiting: false,
-            buttons: ["stop", "keyboard", "close"],
-          },
-          recording: true,
-          readLevel: getLevel,
-          onAction() {},
+        React.Fragment,
+        null,
+        React.createElement(
+          "div",
+          { id: "assistant" },
+          React.createElement(AgentPill, {
+            controls: {
+              waveform: true,
+              thinking: false,
+              waiting: false,
+              buttons: ["stop", "keyboard", "close"],
+            },
+            recording: true,
+            readLevel: getLevel,
+            onAction() {},
+          })
+        ),
+        React.createElement(VoicePill, {
+          variant: "floating",
+          state: "recording",
+          expanded: true,
+          horizontalDirection: "right",
+          getAudioLevel: getLevel,
         })
       )
     )
   );
   const assistantTrack = () => host.querySelector("#assistant [data-waveform-track]");
+  const dictationTrack = () => host.querySelector(".voice-pill-waveform [data-waveform-track]");
   const assistantBars = () => [...host.querySelectorAll("#assistant [data-waveform-bar]")];
+  const dictationBars = () => [
+    ...host.querySelectorAll(".voice-pill-waveform [data-waveform-bar]"),
+  ];
   let now = 0;
   for (const sample of [0, 0.01, 0.03, 0.12, 0.02, 0.08, 0.15, 0, 0.04, 0.1, 0.02]) {
     level = sample;
@@ -122,7 +142,20 @@ test("the assistant pill draws a live waveform from quiet speech through loud pe
     frames.clear();
     pending.forEach((paint) => paint(now));
     assert.equal(assistantBars().length, WAVEFORM_TRACK_BAR_COUNT);
+    assert.equal(assistantTrack().style.transform, dictationTrack().style.transform);
     assert.match(assistantTrack().style.transform, /^translate3d\(-?\d+(\.\d+)?px, 0, 0\)$/);
+    assert.deepEqual(
+      assistantBars()
+        .slice(newestBars)
+        .map((bar) => bar.style.height),
+      dictationBars().map((bar) => bar.style.height)
+    );
+    assert.deepEqual(
+      assistantBars()
+        .slice(newestBars)
+        .map((bar) => bar.style.opacity),
+      dictationBars().map((bar) => bar.style.opacity)
+    );
   }
   assert.ok(assistantBars().some((bar) => parseFloat(bar.style.height) > 20));
   assert.equal(
