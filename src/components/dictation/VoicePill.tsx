@@ -1,17 +1,19 @@
 import { forwardRef, type HTMLAttributes } from "react";
-import { ChevronUp } from "../icons";
 import { cn } from "../lib/utils";
 import { PillWaveform } from "./PillWaveform";
+import { RecordingTimer } from "./RecordingTimer";
 import { VoiceIdentityIcon } from "./VoiceIdentityIcon";
-import {
-  RESTING_WAVE_SILHOUETTE,
-  WAVEFORM_BAR_COUNT,
-  WAVEFORM_LANE_WIDTH_PX,
-} from "./waveformMath";
 import {
   VOICE_PILL_FOOTPRINT,
   VOICE_PILL_GROW_TRANSITION,
+  VOICE_PILL_ICON_SIZE,
+  VOICE_PILL_LANE_GAP,
+  VOICE_PILL_TIMER_INSET,
+  VOICE_PILL_TIMER_LANE_WIDTH,
+  VOICE_PILL_WAVEFORM_BAR_COUNT,
+  VOICE_PILL_WAVEFORM_INSET,
 } from "../../helpers/voicePillPresentation";
+import { waveformLaneWidth } from "./waveformMath";
 
 export type VoicePillState =
   "idle" | "hover" | "recording" | "processing" | "thinking" | "unavailable";
@@ -22,28 +24,15 @@ interface VoicePillProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"
   getAudioLevel: () => number | null;
   expanded?: boolean;
   collapseToLogo?: boolean;
+  /** Reveals the recording lanes: the waveform and the elapsed time. */
   waveformVisible?: boolean;
-  waveformOnlyWhileRecording?: boolean;
   integratedWithPanel?: boolean;
   /** The cancel button's liquid skin owns the fused surface; go headless. */
   liquidFused?: boolean;
   agentMode?: boolean;
-  showExpandChevron?: boolean;
   isDragging?: boolean;
   horizontalDirection?: "left" | "right";
 }
-
-// Sized from WAVEFORM_BAR_COUNT so a bar-count change can never silently
-// desync the resting silhouette from the live waveform's footprint.
-const RESTING_WAVE_HEIGHTS = Array.from(
-  { length: WAVEFORM_BAR_COUNT },
-  (_, index) => RESTING_WAVE_SILHOUETTE[index % RESTING_WAVE_SILHOUETTE.length]
-);
-
-// Icon↔waveform spacing inside the compact pill. Together with the 120px
-// recording footprint and pr-1.5, centering lands the documented 6/12 edge
-// insets (VOICE_PILL_FOOTPRINT in voicePillPresentation.js).
-const COMPACT_CONTENT_GAP_PX = 6;
 
 // Mirrored by .liquid-cancel-skin[data-pill-state] in dictation-panel.css,
 // which redraws this chrome while the cancel skin owns the fused surface —
@@ -57,6 +46,11 @@ const STATE_APPEARANCE: Record<VoicePillState, string> = {
   unavailable: "border-default/60 bg-surface-secondary text-secondary",
 };
 
+// The mark and the recording lanes share the pill's center while it resizes, so
+// whichever leaves is gone before the other appears.
+const LANE_FADE_OUT = "80ms ease-out";
+const LANE_FADE_IN = "120ms ease-out 80ms";
+
 /** One persistent control that resizes between the floating and panel layouts. */
 export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function VoicePill(
   {
@@ -66,11 +60,9 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
     expanded = false,
     collapseToLogo = false,
     waveformVisible = true,
-    waveformOnlyWhileRecording = false,
     integratedWithPanel = false,
     liquidFused = false,
     agentMode = false,
-    showExpandChevron = false,
     isDragging = false,
     horizontalDirection = "right",
     className,
@@ -90,38 +82,37 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
   const showSignalGlow = !isUnavailable && isThinking;
   const isPanel = variant === "panel";
   const collapseToIdentity = collapseToLogo || isThinking;
-  const showCompactPill =
-    !collapseToIdentity && (isRecording || expanded || (isPanel && !waveformOnlyWhileRecording));
-  const showDivider = showCompactPill && waveformVisible && !isRecording && !isUnavailable;
-  // The hidden divider's margins are what carry the compact pill's 6px
-  // icon↔waveform gap; a visible divider keeps 4px flanking its 1px rule.
-  const dividerMargin = showCompactPill ? (showDivider ? 4 : COMPACT_CONTENT_GAP_PX / 2) : 0;
-  const identitySize = 22;
+  const showCompactPill = !collapseToIdentity && (isRecording || expanded);
   const floatingHover = !isPanel && state === "hover";
   const footprint = showCompactPill ? VOICE_PILL_FOOTPRINT.recording : VOICE_PILL_FOOTPRINT.idle;
+
+  const lanesVisible = showCompactPill && waveformVisible;
+  const laneStyle = {
+    opacity: lanesVisible ? 1 : 0,
+    transition: `width ${VOICE_PILL_GROW_TRANSITION}, margin ${VOICE_PILL_GROW_TRANSITION}, opacity ${lanesVisible ? LANE_FADE_IN : LANE_FADE_OUT}`,
+  };
 
   const pill = (
     <div
       ref={ref}
       className={cn(
         "voice-pill-control relative flex items-center justify-center overflow-hidden rounded-full border",
-        showCompactPill && "pr-1.5",
         "shadow-[var(--shadow-card)]",
         STATE_APPEARANCE[state],
         className
       )}
       style={{
-        // Listening uses the same compact pill as the idle state. The previous
-        // wide recording bar made the control feel like a different surface
-        // and forced an unnecessary large window resize.
         width: footprint.width,
         height: footprint.height,
+        // Centering splits the spare width evenly, so the difference between the
+        // two insets goes on the waveform side.
+        paddingLeft: showCompactPill ? VOICE_PILL_WAVEFORM_INSET - VOICE_PILL_TIMER_INSET : 0,
         cursor: isProcessing || isThinking ? "not-allowed" : isDragging ? "grabbing" : "pointer",
         // Yields to the fused rule's `box-shadow: none` while the liquid skin
         // owns the chrome — an inline shadow would outrank it and paint a
         // phantom capsule when a de-fusing skin lingers over a hovered pill.
         boxShadow: floatingHover && !liquidFused ? "var(--shadow-card-hover-subtle)" : undefined,
-        transition: `width ${VOICE_PILL_GROW_TRANSITION}, height ${VOICE_PILL_GROW_TRANSITION}, padding-left ${VOICE_PILL_GROW_TRANSITION}, padding-right ${VOICE_PILL_GROW_TRANSITION}, background-color 220ms ease-out, border-color 220ms ease-out, box-shadow 220ms ease-out`,
+        transition: `width ${VOICE_PILL_GROW_TRANSITION}, height ${VOICE_PILL_GROW_TRANSITION}, padding-left ${VOICE_PILL_GROW_TRANSITION}, background-color 220ms ease-out, border-color 220ms ease-out, box-shadow 220ms ease-out`,
         ...style,
       }}
       data-horizontal-direction={horizontalDirection}
@@ -129,7 +120,6 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
       data-liquid-fused={liquidFused || undefined}
       data-agent-mode={agentMode || undefined}
       data-agent-beam-active={(agentMode && isThinking) || undefined}
-      data-expand-chevron={showExpandChevron || undefined}
       {...props}
     >
       <div
@@ -137,81 +127,56 @@ export const VoicePill = forwardRef<HTMLDivElement, VoicePillProps>(function Voi
         style={{ opacity: state === "hover" ? 0.72 : 0 }}
       />
 
+      {/* The recording lanes replace the mark. It stays mounted and its slot
+          closes with the pill's growth, so it leaves and returns in place. */}
       <span
-        className="voice-pill-identity-slot relative inline-block shrink-0 transition-[width,height] duration-200"
-        style={{ width: identitySize, height: identitySize }}
+        className="voice-pill-identity-slot relative flex shrink-0 items-center justify-center"
+        style={{
+          width: showCompactPill ? 0 : VOICE_PILL_ICON_SIZE,
+          height: VOICE_PILL_ICON_SIZE,
+          opacity: showCompactPill ? 0 : 1,
+          transition: `width ${VOICE_PILL_GROW_TRANSITION}, opacity ${showCompactPill ? LANE_FADE_OUT : LANE_FADE_IN}`,
+        }}
         aria-hidden="true"
       >
-        <span
+        <VoiceIdentityIcon
+          size={VOICE_PILL_ICON_SIZE}
+          agentMode={agentMode}
           className={cn(
-            "voice-pill-identity-logo absolute inset-0 transition-[opacity,transform] duration-200 ease-out",
-            showExpandChevron ? "translate-y-1 scale-75 opacity-0" : "scale-100 opacity-100"
+            "transition-[width,height] duration-200",
+            state === "idle" && "text-primary",
+            (isUnavailable || isProcessing) && "animate-pulse"
           )}
-        >
-          <VoiceIdentityIcon
-            size={identitySize}
-            agentMode={agentMode}
-            className={cn(
-              "transition-[width,height] duration-200",
-              state === "idle" && "text-primary",
-              (isUnavailable || isProcessing) && "animate-pulse"
-            )}
-          />
-        </span>
-        <ChevronUp
-          className={cn(
-            "voice-pill-expand-chevron absolute inset-0 m-auto size-5 transition-[opacity,transform] duration-200 ease-out",
-            showExpandChevron ? "scale-100 opacity-100" : "translate-y-1 scale-75 opacity-0"
-          )}
-          strokeWidth={2}
         />
       </span>
 
       <div
-        className="shrink-0 overflow-hidden bg-border-default/60"
+        className="voice-pill-waveform relative h-6 shrink-0 overflow-hidden text-primary"
         style={{
-          height: 16,
-          width: showDivider ? 1 : 0,
-          marginLeft: dividerMargin,
-          marginRight: dividerMargin,
-          opacity: showDivider ? 1 : 0,
-          transition: `width ${VOICE_PILL_GROW_TRANSITION}, margin ${VOICE_PILL_GROW_TRANSITION}, opacity 180ms ease-out`,
-        }}
-      />
-
-      <div
-        className="voice-pill-waveform relative shrink-0 overflow-hidden text-primary"
-        style={{
-          width: showCompactPill ? WAVEFORM_LANE_WIDTH_PX : 0,
-          height: 24,
-          transition: `width ${VOICE_PILL_GROW_TRANSITION}`,
+          width: showCompactPill ? waveformLaneWidth(VOICE_PILL_WAVEFORM_BAR_COUNT) : 0,
+          ...laneStyle,
         }}
       >
-        <div
-          className="absolute inset-0 flex items-center justify-center gap-[2px] transition-opacity duration-150 ease-out"
-          style={{
-            opacity: showCompactPill && waveformVisible && !isRecording && !isUnavailable ? 1 : 0,
-          }}
-          aria-hidden="true"
-        >
-          {RESTING_WAVE_HEIGHTS.map((height, index) => (
-            <span
-              key={`${height}-${index}`}
-              className="w-[2px] shrink-0 rounded-full bg-current"
-              style={{ height }}
-            />
-          ))}
-        </div>
         <PillWaveform
           getLevel={getAudioLevel}
           active={isRecording}
-          className={cn(
-            "absolute inset-0 transition-opacity duration-150 ease-out",
-            showCompactPill && waveformVisible && (isRecording || isUnavailable)
-              ? "opacity-100"
-              : "opacity-0"
-          )}
+          barCount={VOICE_PILL_WAVEFORM_BAR_COUNT}
         />
+      </div>
+
+      <div
+        className={cn(
+          "voice-pill-timer flex shrink-0 justify-center whitespace-nowrap",
+          !showCompactPill && "overflow-hidden"
+        )}
+        style={{
+          width: showCompactPill ? VOICE_PILL_TIMER_LANE_WIDTH : 0,
+          marginLeft: showCompactPill ? VOICE_PILL_LANE_GAP : 0,
+          ...laneStyle,
+        }}
+      >
+        {/* A lost microphone doesn't end the recording, so its time keeps counting. */}
+        <RecordingTimer running={isRecording || isUnavailable} />
       </div>
 
       {isUnavailable && (

@@ -61,7 +61,6 @@ async function micInUsePill(
         onCancelDictationPreparation: noopDispose,
         onStopDictation: noopDispose,
         dictationLifecycleStateChanged: NOOP,
-        hideDictationPreview: NOOP,
         openRecordingDevicesSettings: async () => {
           settingsOpened += 1;
           return { success: true };

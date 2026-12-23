@@ -36,7 +36,6 @@ import {
   VOICE_PILL_FOOTPRINT,
   isVoicePillActivationKey,
   shouldActivateVoicePill,
-  shouldOfferLiveTranscriptReopen,
 } from "./helpers/voicePillPresentation";
 
 const formatPillHotkeyLabel = (value) =>
@@ -187,8 +186,6 @@ export default function App() {
     resizeToContent: resizeLiveTranscriptToContent,
     onWillOpen: onPanelOpened,
     isRecording,
-    isProcessing,
-    isAssistantVoice,
   });
 
   useLayoutEffect(() => {
@@ -416,13 +413,6 @@ export default function App() {
   const micTooltip = getMicTooltip();
   const panelOpen = liveTranscript.open;
   const panelMounted = liveTranscript.mounted;
-  const canReopenLiveTranscript =
-    shouldOfferLiveTranscriptReopen({
-      manuallyCollapsed: liveTranscript.manuallyCollapsed,
-      isRecording,
-      isProcessing,
-      isAssistantVoice,
-    }) && !panelMounted;
   const voicePillInteraction = resolveVoicePillInteraction({
     liveTranscriptMounted: liveTranscript.mounted,
     isRecording,
@@ -445,10 +435,6 @@ export default function App() {
     : VOICE_PILL_FOOTPRINT.idle;
   const activateVoicePill = () => {
     if (!pillIsInteractive) return;
-    if (canReopenLiveTranscript) {
-      liveTranscript.reopen();
-      return;
-    }
     if (
       shouldActivateVoicePill({
         hasDragged,
@@ -523,11 +509,7 @@ export default function App() {
             }
           }}
         >
-          <PillTooltip
-            content={canReopenLiveTranscript ? t("transcriptionPreview.label") : micTooltip}
-            disabled={panelMounted}
-            align={voicePillPopoverAlign}
-          >
+          <PillTooltip content={micTooltip} disabled={panelMounted} align={voicePillPopoverAlign}>
             <VoicePill
               ref={buttonRef}
               variant={panelOpen ? "panel" : "floating"}
@@ -535,20 +517,14 @@ export default function App() {
               expanded={!panelOpen && isCompactPill}
               collapseToLogo={!panelOpen && listeningEntrance.collapseToLogo}
               waveformVisible={panelOpen || listeningEntrance.waveformVisible}
-              waveformOnlyWhileRecording={panelMounted}
               integratedWithPanel={liveTranscript.open}
               liquidFused={cancelSkinActive}
-              showExpandChevron={canReopenLiveTranscript && isHovered}
               getAudioLevel={getAudioLevel}
               isDragging={isDragging}
               horizontalDirection={voiceHorizontalDirection}
               role={pillIsInteractive ? "button" : "status"}
               tabIndex={pillIsInteractive ? 0 : undefined}
-              aria-label={
-                canReopenLiveTranscript || liveTranscript.mounted
-                  ? t("transcriptionPreview.label")
-                  : micTooltip
-              }
+              aria-label={panelMounted ? t("transcriptionPreview.label") : micTooltip}
               onMouseDown={(e) => {
                 if (panelMounted) {
                   setHasDragged(false);
@@ -664,11 +640,9 @@ export default function App() {
           text={liveTranscript.mounted ? liveTranscript.text : ""}
           measurementText={liveTranscript.mounted ? liveTranscript.measurementText : ""}
           notice={liveTranscript.mounted ? liveTranscript.notice : ""}
-          phase={liveTranscript.phase}
-          processing={liveTranscript.mounted && isProcessing && !isAssistantVoice}
           controlsVisible={liveTranscript.mounted && liveTranscriptEntrance.controlsVisible}
           contentVisible={liveTranscript.mounted && liveTranscriptEntrance.contentVisible}
-          onCollapse={() => liveTranscript.close({ suppress: true })}
+          onCollapse={liveTranscript.close}
           onHoldChange={liveTranscript.holdFinal}
         />
       </VoiceModePanelCore>

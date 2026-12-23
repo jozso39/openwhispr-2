@@ -71,7 +71,7 @@ test("waiting for an answer, the pill says so and Expand can pulse blue", async 
   assert.doesNotMatch(still, /agent-expand-cue/);
 });
 
-test("assistant and dictation render the same live waveform from quiet speech through loud peaks", async (t) => {
+test("dictation draws the newest part of the assistant's live waveform, from quiet speech through loud peaks", async (t) => {
   let root;
   t.after(() => root && React.act(() => root.unmount()));
   const dom = await installHappyDom(t);
@@ -85,9 +85,11 @@ test("assistant and dictation render the same live waveform from quiet speech th
   const vite = await createRendererServer(t, { cachePrefix: "openwhispr-agent-waveform-" });
   const { AgentPill } = await vite.ssrLoadModule("/components/agent/AgentPill.tsx");
   const { VoicePill } = await vite.ssrLoadModule("/components/dictation/VoicePill.tsx");
-  const { WAVEFORM_TRACK_BAR_COUNT } = await vite.ssrLoadModule(
-    "/components/dictation/waveformMath.ts"
+  const { WAVEFORM_BAR_COUNT } = await vite.ssrLoadModule("/components/dictation/waveformMath.ts");
+  const { VOICE_PILL_WAVEFORM_BAR_COUNT } = await vite.ssrLoadModule(
+    "/helpers/voicePillPresentation.js"
   );
+  const newestBars = -(VOICE_PILL_WAVEFORM_BAR_COUNT + 1);
   let level = 0;
   const getLevel = () => level;
   const host = dom.document.createElement("div");
@@ -137,15 +139,19 @@ test("assistant and dictation render the same live waveform from quiet speech th
     const pending = [...frames.values()];
     frames.clear();
     pending.forEach((paint) => paint(now));
-    assert.equal(assistantBars().length, WAVEFORM_TRACK_BAR_COUNT);
+    assert.equal(assistantBars().length, WAVEFORM_BAR_COUNT + 1);
     assert.equal(assistantTrack().style.transform, dictationTrack().style.transform);
     assert.match(assistantTrack().style.transform, /^translate3d\(-?\d+(\.\d+)?px, 0, 0\)$/);
     assert.deepEqual(
-      assistantBars().map((bar) => bar.style.height),
+      assistantBars()
+        .slice(newestBars)
+        .map((bar) => bar.style.height),
       dictationBars().map((bar) => bar.style.height)
     );
     assert.deepEqual(
-      assistantBars().map((bar) => bar.style.opacity),
+      assistantBars()
+        .slice(newestBars)
+        .map((bar) => bar.style.opacity),
       dictationBars().map((bar) => bar.style.opacity)
     );
   }

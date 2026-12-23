@@ -315,7 +315,6 @@ test("window manager starts fail-closed and suppresses normal-app popup surfaces
 
   assert.equal(manager.isMeetingInputAllowed(), false);
   assert.equal(await manager.showMeetingNotification({ detectionId: "onboarding" }), false);
-  assert.equal(await manager.showTranscriptionPreview("partial transcript"), undefined);
   assert.deepEqual(createdWindows, []);
 });
 

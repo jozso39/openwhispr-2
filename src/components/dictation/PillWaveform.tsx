@@ -2,16 +2,15 @@ import React, { useEffect, useRef } from "react";
 import { cn } from "../lib/utils";
 import {
   createWaveformLevelTracker,
+  WAVEFORM_BAR_COUNT,
   WAVEFORM_BAR_GAP_PX,
   WAVEFORM_BAR_MIN_PX,
   WAVEFORM_BAR_PITCH_PX,
-  WAVEFORM_EDGE_FADE_LEFT_PX,
-  WAVEFORM_EDGE_FADE_RIGHT_PX,
-  WAVEFORM_LANE_WIDTH_PX,
   WAVEFORM_PLACEHOLDER_OPACITY,
   WAVEFORM_QUIET_OPACITY,
   WAVEFORM_SCROLL_SPEED_PX_PER_SEC,
-  WAVEFORM_TRACK_BAR_COUNT,
+  waveformEdgeFades,
+  waveformLaneWidth,
   type WaveformBarSample,
 } from "./waveformMath";
 
@@ -20,6 +19,8 @@ interface PillWaveformProps {
   getLevel: () => number | null;
   /** While true the tape glides smoothly left with live levels; false freezes the wave. */
   active: boolean;
+  /** Visible bars; the lane is as wide as they need. */
+  barCount?: number;
   className?: string;
 }
 
@@ -35,7 +36,10 @@ const RECORDED_SILENCE_SAMPLE: WaveformBarSample = {
   opacity: WAVEFORM_QUIET_OPACITY,
 };
 
-const EDGE_FADE_MASK = `linear-gradient(to right, transparent 0px, black ${WAVEFORM_EDGE_FADE_LEFT_PX}px, black calc(100% - ${WAVEFORM_EDGE_FADE_RIGHT_PX}px), transparent 100%)`;
+const edgeFadeMask = (barCount: number) => {
+  const { leftPx, rightPx } = waveformEdgeFades(barCount);
+  return `linear-gradient(to right, transparent 0px, black ${leftPx}px, black calc(100% - ${rightPx}px), transparent 100%)`;
+};
 
 /**
  * Continuous tape-glide waveform: 2px rounded bars with 2px gaps lock their
@@ -43,7 +47,14 @@ const EDGE_FADE_MASK = `linear-gradient(to right, transparent 0px, black ${WAVEF
  * GPU-composited conveyor track. Unrecorded placeholder dots sit dim and are
  * pushed left by brighter recorded samples so live capture reads immediately.
  */
-export function PillWaveform({ getLevel, active, className }: PillWaveformProps) {
+export function PillWaveform({
+  getLevel,
+  active,
+  barCount = WAVEFORM_BAR_COUNT,
+  className,
+}: PillWaveformProps) {
+  const trackBarCount = barCount + 1;
+  const fadeMask = edgeFadeMask(barCount);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const barRefs = useRef<(HTMLDivElement | null)[]>([]);
   const samplesRef = useRef<WaveformBarSample[]>([]);
@@ -55,7 +66,7 @@ export function PillWaveform({ getLevel, active, className }: PillWaveformProps)
     const reducedMotion = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
     const pitchDurationSec = WAVEFORM_BAR_PITCH_PX / WAVEFORM_SCROLL_SPEED_PX_PER_SEC;
     const entryThresholdPx = WAVEFORM_BAR_GAP_PX;
-    const rightIndex = WAVEFORM_TRACK_BAR_COUNT - 1;
+    const rightIndex = trackBarCount - 1;
 
     const writeBar = (index: number, sample: WaveformBarSample) => {
       const bar = barRefs.current[index];
@@ -71,7 +82,7 @@ export function PillWaveform({ getLevel, active, className }: PillWaveformProps)
       }
     };
 
-    samplesRef.current = new Array(WAVEFORM_TRACK_BAR_COUNT).fill(PLACEHOLDER_SAMPLE);
+    samplesRef.current = new Array(trackBarCount).fill(PLACEHOLDER_SAMPLE);
     writeAllBars();
     if (trackRef.current) {
       trackRef.current.style.transform = "translate3d(0px, 0, 0)";
@@ -147,16 +158,16 @@ export function PillWaveform({ getLevel, active, className }: PillWaveformProps)
 
     frame = requestAnimationFrame(paint);
     return () => cancelAnimationFrame(frame);
-  }, [active, getLevel]);
+  }, [active, getLevel, trackBarCount]);
 
   return (
     <div
       className={cn("relative h-full overflow-hidden", className)}
       style={{
-        width: WAVEFORM_LANE_WIDTH_PX,
+        width: waveformLaneWidth(barCount),
         contain: "layout style",
-        maskImage: EDGE_FADE_MASK,
-        WebkitMaskImage: EDGE_FADE_MASK,
+        maskImage: fadeMask,
+        WebkitMaskImage: fadeMask,
       }}
       aria-hidden="true"
     >
@@ -166,7 +177,7 @@ export function PillWaveform({ getLevel, active, className }: PillWaveformProps)
         className="flex h-full items-center will-change-transform"
         style={{ gap: WAVEFORM_BAR_GAP_PX }}
       >
-        {Array.from({ length: WAVEFORM_TRACK_BAR_COUNT }, (_, i) => (
+        {Array.from({ length: trackBarCount }, (_, i) => (
           <div
             key={i}
             ref={(el) => {

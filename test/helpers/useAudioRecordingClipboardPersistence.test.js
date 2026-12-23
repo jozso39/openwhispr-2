@@ -74,7 +74,7 @@ async function mountCompletionHarness(
     writeClipboard = async () => ({ success: true }),
     replaceSelectedText = async () => ({ success: true }),
     saveTranscription = async () => true,
-  }
+  } = {}
 ) {
   let root = null;
   t.after(async () => {
@@ -114,8 +114,6 @@ async function mountCompletionHarness(
         onCancelDictationPreparation: noopDispose,
         onStopDictation: noopDispose,
         dictationLifecycleStateChanged: async () => true,
-        completeDictationPreview: NOOP,
-        hideDictationPreview: NOOP,
         setScreenContextEnabled: NOOP,
         async writeClipboard(text) {
           bridgeWrites.push(text);
@@ -130,7 +128,6 @@ async function mountCompletionHarness(
   globalThis.__clipboardPersistenceSettings = {
     autoPasteEnabled: false,
     keepTranscriptionInClipboard: true,
-    showTranscriptionPreview: false,
     snippets: [],
     useLocalWhisper: false,
     pauseMediaOnDictation: false,
@@ -246,9 +243,7 @@ test("clipboard-only unsuccessful bridge response is logged without cancelling p
 });
 
 test("clipboard-only delivery uses the main-process bridge for a streaming-capable result", async (t) => {
-  const harness = await mountCompletionHarness(t, {
-    settings: { showTranscriptionPreview: true },
-  });
+  const harness = await mountCompletionHarness(t);
 
   await harness.complete({
     success: true,

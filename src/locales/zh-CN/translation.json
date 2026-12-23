@@ -1915,8 +1915,6 @@
         "modelsReady": "模型已就绪",
         "deleteModels": "删除模型"
       },
-      "transcriptionPreview": "实时转录预览",
-      "transcriptionPreviewDescription": "在浮动窗口中显示转录结果，然后再进行文本整理",
       "aec": {
         "toggle": {
           "title": "会议回声消除",
@@ -5233,13 +5231,9 @@
   },
   "transcriptionPreview": {
     "label": "预览",
-    "listening": "正在聆听...",
-    "polishing": "正在润色...",
-    "ready": "就绪",
     "copy": "复制",
     "copied": "已复制",
-    "collapse": "折叠转录",
-    "waitingForInput": "说点什么..."
+    "collapse": "折叠转录"
   },
   "transcript": {
     "speaker": {

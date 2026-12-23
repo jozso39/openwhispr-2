@@ -31,7 +31,7 @@ async function renderCard(t, props = {}) {
     },
   });
   const container = installInteractiveDom(t);
-  // The scroll region watches its own size to stay pinned to the newest line.
+  // The scroll region watches its own size.
   globalThis.ResizeObserver = class {
     observe() {}
     disconnect() {}
@@ -53,8 +53,6 @@ async function renderCard(t, props = {}) {
         text: TRANSCRIPT,
         measurementText: TRANSCRIPT,
         notice: NOTICE,
-        phase: "final",
-        processing: false,
         controlsVisible: true,
         contentVisible: true,
         onCollapse: () => events.push("closed"),

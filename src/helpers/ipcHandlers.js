@@ -1115,7 +1115,6 @@ class IPCHandlers {
     this._dictationConnectPromise = null;
     this._dictationIdleTimer = null;
     this._geminiIdleTimer = null;
-    this._dictationPreviewEnabled = false;
     this._meetingMicStreaming = null;
     this._meetingSystemStreaming = null;
     this._hotkeyCaptureMode = false;
@@ -2618,10 +2617,6 @@ class IPCHandlers {
       if (capture.streaming && this._dictationStreaming === capture.streaming) {
         retireStreaming(capture.streaming);
         this._dictationStreaming = null;
-        if (this._dictationPreviewEnabled) {
-          this.windowManager.hideTranscriptionPreview();
-          this._dictationPreviewEnabled = false;
-        }
         const registration = this._remoteStreamPolicies.get("_dictationStreaming");
         if (!registration?.pending && registration?.streaming === capture.streaming)
           this._remoteStreamPolicies.delete("_dictationStreaming");
@@ -2641,10 +2636,6 @@ class IPCHandlers {
       if (dictationRecordingOwner === capture) dictationRecordingOwner = null;
       capture.unwatch();
       if (this._dictationStreaming === capture.streaming) this._dictationStreaming = null;
-      if (!this._dictationStreaming && this._dictationPreviewEnabled) {
-        this.windowManager.hideTranscriptionPreview();
-        this._dictationPreviewEnabled = false;
-      }
       const registration = this._remoteStreamPolicies.get("_dictationStreaming");
       if (!registration?.pending && registration?.streaming === capture.streaming)
         this._remoteStreamPolicies.delete("_dictationStreaming");
@@ -15062,148 +15053,36 @@ class IPCHandlers {
       meetingEchoLeakDetector.reset();
     };
 
+    // A dictation with an online Parakeet model is transcribed here while the
+    // user speaks; its text goes back to the renderer when the session stops.
     let dictationPreviewMode = false;
+    // Audio that arrives before the stream is open.
     let dictationPreviewBuffer = [];
-    let dictationPreviewTimer = null;
-    let dictationPreviewTranscribing = false;
-    let dictationPreviewProvider = null;
-    let dictationPreviewModel = null;
-    let dictationPreviewLanguage = null;
-    let dictationPreviewSessionActive = false;
     let dictationPreviewChunkCount = 0;
-    // Online-runtime models stream here instead of the 1.5s chunked path.
     let dictationPreviewStream = null;
     let dictationPreviewPolicyError = null;
-    // false = headless streaming session (commit-only, no preview window).
-    let dictationPreviewDisplay = true;
     // Bumped on every reset so async preview work can detect a stale session.
     let dictationPreviewGen = 0;
-    // Cloud partials can arrive faster than the preview window is created. Keep
-    // preview updates, completion, and dismissal ordered so a late partial can
-    // never overwrite the final result or reopen a dismissed window.
-    let dictationPreviewOperation = Promise.resolve();
 
-    const queueDictationPreviewOperation = (operation) => {
-      const result = dictationPreviewOperation.catch(() => {}).then(operation);
-      dictationPreviewOperation = result.then(
-        () => undefined,
-        () => undefined
-      );
-      return result;
-    };
-
-    const resetDictationPreviewState = ({ preserveSession = false } = {}) => {
+    const resetDictationPreviewState = () => {
       dictationPreviewPolicyError = null;
       dictationPreviewGen++;
-      if (dictationPreviewTimer) {
-        clearInterval(dictationPreviewTimer);
-        dictationPreviewTimer = null;
-      }
       if (dictationPreviewStream) {
         dictationPreviewStream.abort();
         dictationPreviewStream = null;
       }
       dictationPreviewMode = false;
-      if (!preserveSession) {
-        dictationPreviewSessionActive = false;
-      }
       dictationPreviewBuffer = [];
-      dictationPreviewTranscribing = false;
-      dictationPreviewProvider = null;
-      dictationPreviewModel = null;
-      dictationPreviewLanguage = null;
-      dictationPreviewDisplay = true;
     };
 
     this._stopLocalDictationPreview = () => {
-      if (!dictationPreviewMode) return;
-      resetDictationPreviewState();
-      this.windowManager.hideTranscriptionPreview();
+      if (dictationPreviewMode) resetDictationPreviewState();
     };
 
     const stopDictationPreviewForPolicy = (error) => {
       resetDictationPreviewState();
       dictationPreviewPolicyError = error;
-      this.windowManager.hideTranscriptionPreview();
       return { success: false, error: error.message, code: error.code, streamed: false, text: "" };
-    };
-
-    const startDictationPreviewTimer = () => {
-      if (!dictationPreviewTimer) {
-        dictationPreviewTimer = setInterval(() => transcribeDictationPreviewChunk(), 1500);
-      }
-    };
-
-    const transcribeDictationPreviewChunk = async () => {
-      // The chunked path only feeds the preview window.
-      if (!dictationPreviewDisplay) return;
-      if (dictationPreviewTranscribing) return;
-      if (!dictationPreviewBuffer.length) return;
-
-      const gen = dictationPreviewGen;
-      const provider = dictationPreviewProvider;
-      const model = dictationPreviewModel;
-      const language = dictationPreviewLanguage;
-      dictationPreviewTranscribing = true;
-      try {
-        const pcm = Buffer.concat(dictationPreviewBuffer);
-        dictationPreviewBuffer = [];
-
-        const { rms, sampleCount } = computeChunkStats(pcm);
-        debugLogger.debug("Dictation preview chunk", {
-          pcmBytes: pcm.length,
-          rms: rms.toFixed(6),
-          samples: sampleCount,
-        });
-        if (rms < 0.002) return;
-
-        const wav = pcm16ToWav(pcm);
-
-        let result;
-        if (isSherpaLocalProvider(provider)) {
-          result = await this.parakeetManager.transcribeLocalParakeet(wav, {
-            model,
-            language,
-          });
-        } else {
-          const vadOptions = this._resolveWhisperVadOptions("dictation");
-          result = await transcribeWithDictionary(
-            this.whisperManager,
-            wav,
-            { model, language, ...vadOptions },
-            this._getDictionaryTiers(),
-            { onEcho: "discard" }
-          );
-        }
-
-        if (gen !== dictationPreviewGen) return;
-        if (result?.success && result.text?.trim()) {
-          this.windowManager.appendTranscriptionPreview(result.text.trim());
-        } else if (result && !result.success) {
-          if (isLocalModelPolicyRefusal(result)) {
-            stopDictationPreviewForPolicy(
-              Object.assign(new Error(result.error), { code: result.code })
-            );
-            return;
-          }
-          debugLogger.warn("Dictation preview chunk returned failure", {
-            error: result.error || result.message,
-            provider,
-          });
-        }
-      } catch (error) {
-        if (gen !== dictationPreviewGen) return;
-        if (isLocalModelPolicyRefusal(error)) {
-          stopDictationPreviewForPolicy(error);
-          return;
-        }
-        debugLogger.error("Dictation preview transcription chunk failed", {
-          error: error.message,
-          provider,
-        });
-      } finally {
-        if (gen === dictationPreviewGen) dictationPreviewTranscribing = false;
-      }
     };
 
     const stopMeetingReconnect = () => {
@@ -15411,9 +15290,6 @@ class IPCHandlers {
       streaming.onPartialTranscript = (text) => {
         if (!canNotify()) return;
         event.sender.send("dictation-realtime-partial", text);
-        if (this._dictationPreviewEnabled && text) {
-          this.windowManager.showTranscriptionPreview(text);
-        }
       };
       streaming.onFinalTranscript = (text) => {
         if (canNotify()) event.sender.send("dictation-realtime-final", text);
@@ -15428,12 +15304,10 @@ class IPCHandlers {
             ? { ...ipcErrorFields(err), sarvamCaptureId: capture.id }
             : err.message;
         event.sender.send("dictation-realtime-error", error);
-        if (this._dictationPreviewEnabled) this.windowManager.hideTranscriptionPreview();
       };
       streaming.onSessionEnd = (data) => {
         if (!canNotify()) return;
         event.sender.send("dictation-realtime-session-end", data || {});
-        if (this._dictationPreviewEnabled) this.windowManager.hideTranscriptionPreview();
       };
     };
 
@@ -15539,7 +15413,6 @@ class IPCHandlers {
       ownProductStream(capture ? null : this._dictationStreaming);
 
       clearDictationIdleTimer();
-      this._dictationPreviewEnabled = !!options.preview;
 
       // The renderer is already streaming frames when a start redials (it wires
       // the worklet before calling start), so the old session is retired without
@@ -17086,7 +16959,6 @@ class IPCHandlers {
       }
       try {
         clearDictationIdleTimer();
-        this._dictationPreviewEnabled = !!options.preview;
         // A warmup still connecting may be the connection this start wants. Managed audio
         // waits in the renderer; other routes need the connection before this tick ends.
         if (ownsConnection && !capture && this._dictationConnectPromise) {
@@ -17315,7 +17187,6 @@ class IPCHandlers {
       dictationStopGeneration += 1;
       dictationRecordingOwner = null;
       clearDictationIdleTimer();
-      // A policy retirement may already have taken the stream; its preview is still up.
       const streaming = this._dictationStreaming;
       const result = streaming
         ? await streaming.disconnect().catch(() => ({ text: "" }))
@@ -17323,82 +17194,54 @@ class IPCHandlers {
       if (this._dictationStreaming !== streaming) return { success: true, ...result };
       this._dictationStreaming = null;
       if (sarvamCapture && sarvamCapture.streaming === streaming) sarvamCapture.streaming = null;
-      if (this._dictationPreviewEnabled) {
-        this.windowManager.hideTranscriptionPreview();
-        this._dictationPreviewEnabled = false;
-      }
       return { success: true, ...result, text: result.text || "" };
     });
 
-    handleProduct(
-      "start-dictation-preview",
-      async (_event, { provider, model, language, display = true }) => {
-        resetDictationPreviewState();
-        const gen = dictationPreviewGen;
-        dictationPreviewMode = true;
-        dictationPreviewSessionActive = true;
-        dictationPreviewProvider = provider;
-        dictationPreviewModel = model;
-        dictationPreviewLanguage = language || null;
-        dictationPreviewDisplay = display;
-        dictationPreviewChunkCount = 0;
-        if (display) this.windowManager.showTranscriptionPreview("");
+    handleProduct("start-dictation-preview", async (_event, { model }) => {
+      resetDictationPreviewState();
+      if (!this.parakeetManager.supportsOnlineStreaming(model)) return { success: true };
+      const gen = dictationPreviewGen;
+      dictationPreviewMode = true;
+      dictationPreviewChunkCount = 0;
 
-        if (provider === "nvidia" && this.parakeetManager.supportsOnlineStreaming(model)) {
-          try {
-            const stream = await this.parakeetManager.createOnlineStream(model, {
-              onUpdate: (text) => {
-                if (gen === dictationPreviewGen && text && dictationPreviewDisplay) {
-                  this.windowManager.showTranscriptionPreview(text);
-                }
-              },
-              onError: (error) => {
-                if (gen !== dictationPreviewGen || dictationPreviewStream !== stream) return;
-                if (isLocalModelPolicyRefusal(error)) {
-                  stopDictationPreviewForPolicy(error);
-                  return;
-                }
-                // Keep the preview alive on the chunked path; the final
-                // transcript falls back to decoding the full recording.
-                debugLogger.warn("Online preview stream failed mid-session, falling back", {
-                  model,
-                  error: error.message,
-                });
-                dictationPreviewStream = null;
-                if (dictationPreviewDisplay) startDictationPreviewTimer();
-              },
-            });
-            if (gen !== dictationPreviewGen) {
-              stream.abort();
-              return { success: true };
+      try {
+        const stream = await this.parakeetManager.createOnlineStream(model, {
+          onError: (error) => {
+            if (gen !== dictationPreviewGen || dictationPreviewStream !== stream) return;
+            if (isLocalModelPolicyRefusal(error)) {
+              stopDictationPreviewForPolicy(error);
+              return;
             }
-            dictationPreviewStream = stream;
-            for (const chunk of dictationPreviewBuffer) {
-              stream.sendPcm16(chunk);
-            }
-            dictationPreviewBuffer = [];
-            return { success: true };
-          } catch (error) {
-            if (gen !== dictationPreviewGen) return { success: true };
-            if (isLocalModelPolicyRefusal(error)) return stopDictationPreviewForPolicy(error);
-            debugLogger.warn("Online preview stream unavailable, falling back to chunked preview", {
+            // The final transcript falls back to decoding the full recording.
+            debugLogger.warn("Online dictation stream failed mid-session, falling back", {
               model,
               error: error.message,
             });
-          }
-        }
-
-        if (gen !== dictationPreviewGen) return { success: true };
-        if (!display) {
-          // A headless session exists only to feed the online stream; without
-          // one, buffered PCM would just accumulate with no consumer.
-          resetDictationPreviewState();
+            dictationPreviewStream = null;
+            resetDictationPreviewState();
+          },
+        });
+        if (gen !== dictationPreviewGen) {
+          stream.abort();
           return { success: true };
         }
-        startDictationPreviewTimer();
-        return { success: true };
+        dictationPreviewStream = stream;
+        for (const chunk of dictationPreviewBuffer) {
+          stream.sendPcm16(chunk);
+        }
+        dictationPreviewBuffer = [];
+      } catch (error) {
+        if (gen !== dictationPreviewGen) return { success: true };
+        if (isLocalModelPolicyRefusal(error)) return stopDictationPreviewForPolicy(error);
+        debugLogger.warn("Online dictation stream unavailable, decoding the full recording", {
+          model,
+          error: error.message,
+        });
+        // Without a stream, buffered PCM would just accumulate with no consumer.
+        resetDictationPreviewState();
       }
-    );
+      return { success: true };
+    });
 
     ipcMain.on("dictation-preview-audio", (_event, audioBuffer) => {
       if (!dictationPreviewMode) return;
@@ -17423,55 +17266,10 @@ class IPCHandlers {
       dictationPreviewBuffer.push(pcm);
     });
 
-    ipcMain.handle("dismiss-dictation-preview", () =>
-      queueDictationPreviewOperation(async () => {
-        resetDictationPreviewState();
-        this.windowManager.hideTranscriptionPreview();
-        return { success: true };
-      })
-    );
-
-    ipcMain.handle("update-dictation-preview", (_event, text, options = {}) =>
-      queueDictationPreviewOperation(async () => {
-        if (typeof text !== "string") {
-          return { success: true };
-        }
-        const trimmed = text.trim();
-        if (!trimmed && !options?.openSession) {
-          return { success: true };
-        }
-        if (!dictationPreviewSessionActive) {
-          resetDictationPreviewState();
-          dictationPreviewSessionActive = true;
-          dictationPreviewDisplay = true;
-        }
-        await this.windowManager.showTranscriptionPreview(trimmed);
-        return { success: true };
-      })
-    );
-
-    ipcMain.handle("complete-dictation-preview", (_event, { text } = {}) =>
-      queueDictationPreviewOperation(async () => {
-        if (!dictationPreviewSessionActive) {
-          return { success: true };
-        }
-        if (typeof text === "string" && text.trim()) {
-          this.windowManager.completeTranscriptionPreview(text);
-        } else {
-          resetDictationPreviewState();
-          this.windowManager.hideTranscriptionPreview();
-        }
-        return { success: true };
-      })
-    );
-
-    ipcMain.handle("hide-dictation-preview", () =>
-      queueDictationPreviewOperation(async () => {
-        resetDictationPreviewState();
-        this.windowManager.hideTranscriptionPreview();
-        return { success: true };
-      })
-    );
+    ipcMain.handle("dismiss-dictation-preview", () => {
+      resetDictationPreviewState();
+      return { success: true };
+    });
 
     ipcMain.handle("stop-dictation-preview", async (_event, options = {}) => {
       if (dictationPreviewPolicyError) {
@@ -17480,12 +17278,6 @@ class IPCHandlers {
         dictationPreviewPolicyError = null;
         return refusal;
       }
-      if (!dictationPreviewMode && !dictationPreviewSessionActive) {
-        return { success: true, streamed: false, text: "" };
-      }
-      clearInterval(dictationPreviewTimer);
-      dictationPreviewTimer = null;
-      const display = dictationPreviewDisplay;
       // Missing flag defaults to trusted so non-streaming callers never regress.
       const rendererFlushOk = options.flushed !== false;
       let streamed = false;
@@ -17513,18 +17305,8 @@ class IPCHandlers {
           // Trust the streamed transcript only on a clean server flush and a clean renderer flush.
           streamed = !result.truncated && rendererFlushOk;
         }
-        if (streamedText && display && dictationPreviewSessionActive) {
-          this.windowManager.showTranscriptionPreview(streamedText);
-        }
       }
-      // Offline chunks only draw previews. The renderer decodes the full
-      // recording separately, so another preview decode here competes with
-      // final transcription without contributing to its result.
-      resetDictationPreviewState({ preserveSession: display });
-      if (!display || !dictationPreviewSessionActive) {
-        return { success: true, streamed, text: streamedText };
-      }
-      this.windowManager.holdTranscriptionPreview(options);
+      resetDictationPreviewState();
       return { success: true, streamed, text: streamedText };
     });
 

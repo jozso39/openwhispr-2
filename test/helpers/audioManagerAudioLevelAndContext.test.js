@@ -121,6 +121,42 @@ test("getRecordingAudioLevel nudges interrupted contexts awake and returns null"
   assert.equal(resumed, 1);
 });
 
+test("a replaced streaming microphone feeds the waveform's analyser again", async (t) => {
+  const { createManager } = await load(t);
+  const connections = [];
+  const analyser = {};
+  const processor = {};
+  const manager = createManager({
+    isStreaming: true,
+    isRecording: true,
+    streamingAnalyser: analyser,
+    streamingProcessor: processor,
+    streamingSource: { disconnect() {} },
+    streamingAudioContext: {
+      createMediaStreamSource: () => ({ connect: (node) => connections.push(node) }),
+    },
+    async finishStreamingFallbackSegment() {},
+    startStreamingFallbackRecorder() {},
+  });
+
+  await manager.replaceStreamingMic({ getTracks: () => [] }, { getTracks: () => [] });
+
+  assert.deepEqual(connections, [processor, analyser]);
+});
+
+test("wakeStalledAudioContext resumes only a suspended or interrupted context", async () => {
+  const { wakeStalledAudioContext } = await import("../../src/utils/audioContext.ts");
+  const resumed = [];
+  const context = (state) => ({ state, resume: async () => resumed.push(state) });
+
+  for (const state of ["running", "suspended", "interrupted", "closed"]) {
+    wakeStalledAudioContext(context(state));
+  }
+  wakeStalledAudioContext(null);
+
+  assert.deepEqual(resumed, ["suspended", "interrupted"]);
+});
+
 test("devicechange recycles idle persistentAudioContext without cancelling an in-flight mic open", async (t) => {
   const { AudioManager } = await load(t);
   const listeners = new Map();

@@ -1,55 +1,41 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createLatestValueScheduler } from "../utils/latestValueScheduler";
 import {
   getLiveTranscriptEntranceTimeline,
   LIVE_TRANSCRIPT_ENTRANCE_TIMING,
   LIVE_TRANSCRIPT_SURFACE_LIMITS,
-  shouldOfferLiveTranscriptReopen,
 } from "../helpers/voicePillPresentation";
 
-const LIVE_TRANSCRIPT_RENDER_INTERVAL_MS = 50;
 const LIVE_TRANSCRIPT_SHELL_GROW_MS = 180;
 const LIVE_TRANSCRIPT_CLOSE_UNMOUNT_MS = 320;
 const LIVE_TRANSCRIPT_FINAL_HIDE_MS = 4000;
 
 /**
- * Owns the live transcript panel: its open/close/entrance choreography, the
- * buffered text scheduler, and the measure-then-reveal pipeline that keeps a
- * new transcript line from pushing the panel up before its BrowserWindow
- * catches up.
+ * Owns the panel that holds a finished transcript: the card for a dictation
+ * with no text field to paste into, and "View transcript" after an error. It
+ * runs the open/close/entrance choreography and the measure-then-reveal
+ * pipeline that keeps the text from pushing the panel up before its
+ * BrowserWindow catches up.
  */
-export function useLiveTranscriptPanel({
-  resizeToContent,
-  onWillOpen,
-  isRecording,
-  isProcessing,
-  isAssistantVoice,
-}) {
+export function useLiveTranscriptPanel({ resizeToContent, onWillOpen, isRecording }) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [text, setText] = useState("");
   const [measurementText, setMeasurementText] = useState("");
-  const [phase, setPhase] = useState("listening");
   const [entrancePhase, setEntrancePhase] = useState("idle");
-  const [manuallyCollapsed, setManuallyCollapsed] = useState(false);
   // Why a final transcript is on the panel rather than in the user's app.
   const [notice, setNotice] = useState("");
 
   const openRef = useRef(open);
-  const suppressedRef = useRef(false);
-  const reopenEligibleRef = useRef(false);
   const closeTimerRef = useRef(null);
   const finalHideTimerRef = useRef(null);
   const finalHoldRef = useRef(false);
   const finalHideMsRef = useRef(LIVE_TRANSCRIPT_FINAL_HIDE_MS);
-  const phaseRef = useRef("listening");
   const openFrameRef = useRef(null);
   const openPromiseRef = useRef(null);
   const openGenerationRef = useRef(0);
   const entranceTimersRef = useRef([]);
   const sourceTextRef = useRef("");
   const contentReadyRef = useRef(false);
-  const textSchedulerRef = useRef(null);
   const resizePromiseRef = useRef(Promise.resolve({ success: true }));
   const measurementResizeRef = useRef({
     revision: null,
@@ -57,20 +43,9 @@ export function useLiveTranscriptPanel({
   });
   const presentationGenerationRef = useRef(0);
 
-  if (textSchedulerRef.current === null) {
-    textSchedulerRef.current = createLatestValueScheduler(
-      setMeasurementText,
-      LIVE_TRANSCRIPT_RENDER_INTERVAL_MS
-    );
-  }
-
   useLayoutEffect(() => {
     openRef.current = open;
   }, [open]);
-
-  useLayoutEffect(() => {
-    phaseRef.current = phase;
-  }, [phase]);
 
   const requestHeight = useCallback(
     (height, revision = null) => {
@@ -84,15 +59,12 @@ export function useLiveTranscriptPanel({
     [resizeToContent]
   );
 
-  const updateText = useCallback((value, { immediate = false } = {}) => {
+  const updateText = useCallback((value) => {
     sourceTextRef.current = value;
-    if (contentReadyRef.current) {
-      textSchedulerRef.current.push(value, { immediate });
-    }
+    if (contentReadyRef.current) setMeasurementText(value);
   }, []);
 
   const prepareBufferedText = useCallback(() => {
-    textSchedulerRef.current.cancel();
     setMeasurementText(sourceTextRef.current);
   }, []);
 
@@ -103,7 +75,6 @@ export function useLiveTranscriptPanel({
   }, []);
 
   const resetText = useCallback(() => {
-    textSchedulerRef.current.cancel();
     sourceTextRef.current = "";
     contentReadyRef.current = false;
     presentationGenerationRef.current += 1;
@@ -117,7 +88,7 @@ export function useLiveTranscriptPanel({
     finalHideMsRef.current = LIVE_TRANSCRIPT_FINAL_HIDE_MS;
   }, []);
 
-  // Pending transcript text is rendered invisibly first. Its real wrapping is
+  // Pending text is rendered invisibly first. Its real wrapping is
   // measured at the final panel width, the native window settles to that
   // height, and only then does the visible line update. This prevents a new
   // line from pushing the panel upward before its BrowserWindow catches up.
@@ -169,44 +140,28 @@ export function useLiveTranscriptPanel({
     finalHideTimerRef.current = null;
   }, []);
 
-  const close = useCallback(
-    ({ suppress = false, clear = false } = {}) => {
-      clearFinalHide();
-      finalHoldRef.current = false;
-      if (suppress) {
-        suppressedRef.current = true;
-        setManuallyCollapsed(reopenEligibleRef.current);
-      }
-      if (clear) {
-        setManuallyCollapsed(false);
-        textSchedulerRef.current.flush();
-      }
-      openGenerationRef.current += 1;
-      cancelAnimationFrame(openFrameRef.current);
-      clearEntranceTimers();
-      openRef.current = false;
-      setOpen(false);
-      setEntrancePhase("idle");
-      contentReadyRef.current = false;
-      textSchedulerRef.current.cancel();
-      clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = setTimeout(() => {
-        setMounted(false);
-        if (clear) {
-          resetText();
-          setPhase("listening");
-        }
-      }, LIVE_TRANSCRIPT_CLOSE_UNMOUNT_MS);
-    },
-    [clearEntranceTimers, clearFinalHide, resetText]
-  );
+  const close = useCallback(() => {
+    clearFinalHide();
+    finalHoldRef.current = false;
+    openGenerationRef.current += 1;
+    // The aborted entrance must not hold back the next one.
+    openPromiseRef.current = null;
+    cancelAnimationFrame(openFrameRef.current);
+    clearEntranceTimers();
+    openRef.current = false;
+    setOpen(false);
+    setEntrancePhase("idle");
+    contentReadyRef.current = false;
+    clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = setTimeout(() => {
+      setMounted(false);
+      resetText();
+    }, LIVE_TRANSCRIPT_CLOSE_UNMOUNT_MS);
+  }, [clearEntranceTimers, clearFinalHide, resetText]);
 
   const openPanel = useCallback(() => {
     clearFinalHide();
-    if (suppressedRef.current || openRef.current) {
-      return;
-    }
-    if (openPromiseRef.current) return;
+    if (openRef.current || openPromiseRef.current) return;
 
     clearTimeout(closeTimerRef.current);
     clearEntranceTimers();
@@ -219,16 +174,9 @@ export function useLiveTranscriptPanel({
       // Live Transcript owns an adaptive footprint. Enter at its footer-sized
       // surface instead of flashing a full-size window before measurement.
       await requestHeight(LIVE_TRANSCRIPT_SURFACE_LIMITS.minHeight);
-      if (generation !== openGenerationRef.current || suppressedRef.current) {
-        if (generation === openGenerationRef.current) {
-          openRef.current = false;
-        }
-        return;
-      }
+      if (generation !== openGenerationRef.current) return;
       onWillOpen?.();
-      setManuallyCollapsed(false);
       contentReadyRef.current = false;
-      textSchedulerRef.current.cancel();
       setText("");
       setEntrancePhase("encapsulate");
       setMounted(true);
@@ -289,17 +237,12 @@ export function useLiveTranscriptPanel({
     resumeText,
   ]);
 
-  const reopen = useCallback(() => {
-    suppressedRef.current = false;
-    openPanel();
-  }, [openPanel]);
-
   const scheduleFinalHide = useCallback(() => {
     clearFinalHide();
     finalHideTimerRef.current = setTimeout(() => {
       finalHideTimerRef.current = null;
-      if (finalHoldRef.current || phaseRef.current !== "final" || !openRef.current) return;
-      close({ clear: true });
+      if (finalHoldRef.current || !openRef.current) return;
+      close();
     }, finalHideMsRef.current);
   }, [clearFinalHide, close]);
 
@@ -310,7 +253,7 @@ export function useLiveTranscriptPanel({
         clearFinalHide();
         return;
       }
-      if (phaseRef.current === "final" && openRef.current && finalHideTimerRef.current === null) {
+      if (openRef.current && finalHideTimerRef.current === null) {
         scheduleFinalHide();
       }
     },
@@ -323,27 +266,21 @@ export function useLiveTranscriptPanel({
     (value, { notice: finalNotice = "", hideAfterMs = LIVE_TRANSCRIPT_FINAL_HIDE_MS } = {}) => {
       const finalText = typeof value === "string" ? value.trim() : "";
       if (!finalText) return;
-      suppressedRef.current = false;
-      setManuallyCollapsed(false);
-      updateText(finalText, { immediate: true });
+      updateText(finalText);
       setNotice(finalNotice);
       finalHideMsRef.current = hideAfterMs;
-      setPhase("final");
       openPanel();
       scheduleFinalHide();
     },
     [openPanel, scheduleFinalHide, updateText]
   );
 
-  // Errors replace the live transcript surface, so unmount it immediately
-  // and suppress late preview events until the next recording begins.
+  // Errors replace the transcript surface, so unmount it immediately.
   const dismissForError = useCallback(() => {
     clearFinalHide();
     finalHoldRef.current = false;
-    suppressedRef.current = true;
     openGenerationRef.current += 1;
     openPromiseRef.current = null;
-    setManuallyCollapsed(false);
     cancelAnimationFrame(openFrameRef.current);
     clearTimeout(closeTimerRef.current);
     clearEntranceTimers();
@@ -351,100 +288,14 @@ export function useLiveTranscriptPanel({
     setOpen(false);
     setMounted(false);
     resetText();
-    setPhase("listening");
     setEntrancePhase("idle");
   }, [clearEntranceTimers, clearFinalHide, resetText]);
 
+  // The recording owns the pill and its timer, so a card still up from the
+  // last dictation goes away when the next one starts.
   useEffect(() => {
-    const reveal = () => {
-      if (!suppressedRef.current) openPanel();
-    };
-
-    const disposeText = window.electronAPI?.onPreviewText?.((incoming) => {
-      clearFinalHide();
-      const value = incoming?.trim?.() || "";
-      updateText(value);
-      setPhase(value ? "live" : "listening");
-      reveal();
-    });
-    const disposeAppend = window.electronAPI?.onPreviewAppend?.((chunk) => {
-      clearFinalHide();
-      const value = chunk?.trim?.();
-      if (!value) return;
-      const current = sourceTextRef.current;
-      updateText(current ? `${current} ${value}` : value);
-      setPhase("live");
-      reveal();
-    });
-    const disposeHold = window.electronAPI?.onPreviewHold?.((payload) => {
-      textSchedulerRef.current.flush();
-      setPhase(payload?.showCleanup ? "cleanup" : "final");
-      reveal();
-    });
-    const disposeResult = window.electronAPI?.onPreviewResult?.((payload) => {
-      const value = payload?.text?.trim?.();
-      if (!value) {
-        close({ clear: true });
-        return;
-      }
-      updateText(value, { immediate: true });
-      setPhase("final");
-      reveal();
-      scheduleFinalHide();
-    });
-    const disposeHide = window.electronAPI?.onPreviewHide?.(() => {
-      close({ clear: true });
-    });
-
-    return () => {
-      disposeText?.();
-      disposeAppend?.();
-      disposeHold?.();
-      disposeResult?.();
-      disposeHide?.();
-    };
-  }, [clearFinalHide, close, openPanel, scheduleFinalHide, updateText]);
-
-  useLayoutEffect(() => {
-    reopenEligibleRef.current = shouldOfferLiveTranscriptReopen({
-      manuallyCollapsed: true,
-      isRecording,
-      isProcessing,
-      isAssistantVoice,
-    });
-  }, [isAssistantVoice, isProcessing, isRecording]);
-
-  const previousNormalRecordingRef = useRef(false);
-  useLayoutEffect(() => {
-    const normalRecording = isRecording && !isAssistantVoice;
-    if (normalRecording && !previousNormalRecordingRef.current) {
-      clearFinalHide();
-      finalHoldRef.current = false;
-    }
-  }, [clearFinalHide, isAssistantVoice, isRecording]);
-
-  useEffect(() => {
-    const normalRecording = isRecording && !isAssistantVoice;
-    if (normalRecording && !previousNormalRecordingRef.current) {
-      suppressedRef.current = false;
-      setManuallyCollapsed(false);
-      const contentWasReady = openRef.current && contentReadyRef.current;
-      resetText();
-      // An open panel is reused without another entrance to resume its text.
-      contentReadyRef.current = contentWasReady;
-      setPhase("listening");
-    }
-    previousNormalRecordingRef.current = normalRecording;
-
-    if (isRecording && isAssistantVoice && mounted) {
-      close({ clear: true });
-    }
-  }, [isAssistantVoice, isRecording, mounted, close, resetText]);
-
-  useEffect(() => {
-    if (!isAssistantVoice && (isRecording || isProcessing)) return;
-    setManuallyCollapsed(false);
-  }, [isAssistantVoice, isProcessing, isRecording]);
+    if (isRecording) close();
+  }, [close, isRecording]);
 
   useEffect(
     () => () => {
@@ -452,7 +303,6 @@ export function useLiveTranscriptPanel({
       clearFinalHide();
       cancelAnimationFrame(openFrameRef.current);
       clearEntranceTimers();
-      textSchedulerRef.current.cancel();
     },
     [clearEntranceTimers, clearFinalHide]
   );
@@ -462,14 +312,11 @@ export function useLiveTranscriptPanel({
     mounted,
     text,
     measurementText,
-    phase,
     entrancePhase,
-    manuallyCollapsed,
     notice,
     openRef,
     requestHeight,
     close,
-    reopen,
     holdFinal,
     showFinalText,
     dismissForError,

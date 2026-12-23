@@ -52,7 +52,6 @@ async function mount(t, { settings = {}, pasteOutcome } = {}) {
       autoPasteEnabled: true,
       keepTranscriptionInClipboard: false,
       showCardWithoutTextField: true,
-      showTranscriptionPreview: false,
       snippets: [],
       useLocalWhisper: false,
       pauseMediaOnDictation: false,
@@ -61,7 +60,6 @@ async function mount(t, { settings = {}, pasteOutcome } = {}) {
     },
   });
   const clipboardWrites = [];
-  const hiddenPreviews = [];
   installBrowserGlobals(t, {
     window: {
       electronAPI: {
@@ -73,8 +71,6 @@ async function mount(t, { settings = {}, pasteOutcome } = {}) {
         onCancelDictationPreparation: noopDispose,
         onStopDictation: noopDispose,
         dictationLifecycleStateChanged: async () => true,
-        completeDictationPreview: () => {},
-        hideDictationPreview: () => hiddenPreviews.push(true),
         setScreenContextEnabled: () => {},
         writeClipboard: async (text) => {
           clipboardWrites.push(text);
@@ -111,7 +107,6 @@ async function mount(t, { settings = {}, pasteOutcome } = {}) {
   return {
     ...state,
     clipboardWrites,
-    hiddenPreviews,
     shown,
     toasts,
     complete: (text = "Dictated with nothing focused") =>
@@ -144,7 +139,6 @@ test("a dictation with no text field in focus shows the transcript card instead 
   ]);
   assert.deepEqual(h.toasts, [], "no error pill or toast");
   assert.deepEqual(h.clipboardWrites, [], "the clipboard is left to the Copy button");
-  assert.deepEqual(h.hiddenPreviews, [], "the panel that carries the card is not hidden");
   assert.equal(h.saves.length, 1, "the dictation is still saved to history");
   assert.equal(h.saves[0][0], "Dictated with nothing focused");
 });
@@ -180,5 +174,4 @@ test("a pasted dictation shows no card", async (t) => {
 
   assert.equal(h.pastes[0].options.skipWithoutTextTarget, true);
   assert.deepEqual(h.shown, []);
-  assert.equal(h.hiddenPreviews.length, 1);
 });

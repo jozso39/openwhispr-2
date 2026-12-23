@@ -1,25 +1,29 @@
-// 19 visible 2px bars with 2px gaps (4px integer pitch prevents flexbox
-// subpixel snap wobble across conveyor wrap frames) inside a 74px lane,
+// By default 19 visible 2px bars with 2px gaps (4px integer pitch prevents
+// flexbox subpixel snap wobble across conveyor wrap frames) inside a 74px lane,
 // gliding continuously left at 30px/s with one offscreen right-edge buffer bar.
 export const WAVEFORM_BAR_COUNT = 19;
-export const WAVEFORM_TRACK_BAR_COUNT = WAVEFORM_BAR_COUNT + 1;
 const WAVEFORM_BAR_WIDTH_PX = 2;
 export const WAVEFORM_BAR_GAP_PX = 2;
 export const WAVEFORM_BAR_PITCH_PX = WAVEFORM_BAR_WIDTH_PX + WAVEFORM_BAR_GAP_PX;
-export const WAVEFORM_LANE_WIDTH_PX =
-  WAVEFORM_BAR_COUNT * WAVEFORM_BAR_WIDTH_PX + (WAVEFORM_BAR_COUNT - 1) * WAVEFORM_BAR_GAP_PX;
+export const waveformLaneWidth = (barCount: number): number =>
+  barCount * WAVEFORM_BAR_PITCH_PX - WAVEFORM_BAR_GAP_PX;
 export const WAVEFORM_BAR_MIN_PX = 2;
 export const WAVEFORM_BAR_MAX_PX = 22;
 export const WAVEFORM_PLACEHOLDER_OPACITY = 0.24;
 export const WAVEFORM_QUIET_OPACITY = 0.42;
 const WAVEFORM_ACTIVE_OPACITY = 0.9;
 export const WAVEFORM_SCROLL_SPEED_PX_PER_SEC = 30;
-export const WAVEFORM_EDGE_FADE_LEFT_PX = 8;
-export const WAVEFORM_EDGE_FADE_RIGHT_PX = 6;
+const WAVEFORM_EDGE_FADE_LEFT_PX = 8;
+const WAVEFORM_EDGE_FADE_RIGHT_PX = 6;
 
-export const RESTING_WAVE_SILHOUETTE = [
-  2, 4, 8, 13, 6, 3, 9, 16, 11, 5, 19, 22, 14, 7, 16, 12, 6, 4, 2,
-];
+/** The edge fades belong to the default lane; a shorter one scales them down. */
+export const waveformEdgeFades = (barCount: number): { leftPx: number; rightPx: number } => {
+  const scale = waveformLaneWidth(barCount) / waveformLaneWidth(WAVEFORM_BAR_COUNT);
+  return {
+    leftPx: WAVEFORM_EDGE_FADE_LEFT_PX * scale,
+    rightPx: WAVEFORM_EDGE_FADE_RIGHT_PX * scale,
+  };
+};
 
 // Bluetooth HFP headsets (AirPods) often sit around 0.005-0.022 RMS with AGC
 // disabled, while built-in mics sit around 0.03-0.16. A decaying peak above a

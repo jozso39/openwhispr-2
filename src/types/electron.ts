@@ -4566,18 +4566,10 @@ declare global {
         recordingSessionId?: string;
       } | null>;
       onNoteNavigationPending?: (callback: () => void) => () => void;
-      onPreviewText?: (callback: (text: string) => void) => () => void;
-      onPreviewAppend?: (callback: (text: string) => void) => () => void;
-      onPreviewHold?: (callback: (payload: { showCleanup: boolean }) => void) => () => void;
-      onPreviewResult?: (callback: (payload: { text: string }) => void) => () => void;
-      onPreviewHide?: (callback: () => void) => () => void;
       startDictationPreview?: (opts: {
-        provider: string;
         model: string;
-        language?: string;
-        display?: boolean;
       }) => Promise<{ success: boolean; error?: string; code?: string }>;
-      stopDictationPreview?: (opts?: { showCleanup?: boolean; flushed?: boolean }) => Promise<{
+      stopDictationPreview?: (opts?: { flushed?: boolean }) => Promise<{
         success: boolean;
         streamed?: boolean;
         text?: string;
@@ -4585,12 +4577,6 @@ declare global {
         code?: string;
       }>;
       dismissDictationPreview?: () => Promise<{ success: boolean }>;
-      updateDictationPreview?: (
-        text: string,
-        opts?: { openSession?: boolean }
-      ) => Promise<{ success: boolean }>;
-      completeDictationPreview?: (payload: { text?: string }) => Promise<{ success: boolean }>;
-      hideDictationPreview?: () => Promise<{ success: boolean }>;
       sendDictationPreviewAudio?: (data: ArrayBuffer) => void;
 
       // Sync operations

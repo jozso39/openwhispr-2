@@ -38,7 +38,6 @@ function finalizingManager(AudioManager, tap) {
     micRecovery: { stop() {} },
     teardownSpeechGate() {},
     cleanupPreview: async () => null,
-    shouldShowPreviewCleanupState: () => false,
     mergeRecordedSegments: async () => webm(),
     getLargestRecordedSegment: () => null,
     processAudio: async (blob, metadata) => {
@@ -126,7 +125,6 @@ const offlineLocal = {
   useLocalWhisper: true,
   localTranscriptionProvider: "nvidia",
   parakeetModel: "orukeet-v0.1.0",
-  showTranscriptionPreview: false,
 };
 
 test("every batch recording gets a tap; only offline local engines decode it", async (t) => {
@@ -271,19 +269,15 @@ test("without a prepared capture the tap is built before the mic opens and attac
   assert.deepEqual(events, ["tap", "acquire", "recorder", "attach:fresh"]);
 });
 
-const whisperPreview = {
-  ...offlineLocal,
-  localTranscriptionProvider: "whisper",
-  showTranscriptionPreview: true,
-};
-// Online models run the same worklet with the preview off: its stream is the
-// transcript they commit at stop.
+const whisperLocal = { ...offlineLocal, localTranscriptionProvider: "whisper" };
+// An online model's stream is the transcript it commits at stop.
 const onlineCommit = { ...offlineLocal, parakeetModel: "nemotron-speech-streaming-en-0.6b" };
 
 for (const [label, settings, resolution, previews] of [
-  ["a personal local setup starts its preview", whisperPreview, "null", 1],
-  ["the enterprise route starts none", whisperPreview, `{ kind: "managed" }`, 0],
-  ["an online model streams its commit with the preview off", onlineCommit, "null", 1],
+  ["Whisper starts none", whisperLocal, "null", 0],
+  ["an offline Parakeet model starts none", offlineLocal, "null", 0],
+  ["the enterprise route starts none", onlineCommit, `{ kind: "managed" }`, 0],
+  ["an online model streams its commit", onlineCommit, "null", 1],
 ]) {
   test(`recording with a local PCM stream: ${label}`, async (t) => {
     const { AudioManager, window } = await loadWithSettings(t, settings, {
@@ -317,7 +311,7 @@ for (const [label, settings, resolution, previews] of [
 
     assert.equal(await manager.startRecording(), true);
     assert.equal(started.length, previews);
-    assert.equal(manager._streamingCommitActive, settings === onlineCommit);
+    assert.equal(manager._streamingCommitActive, previews === 1);
     if (previews) {
       // The capture is stereo (#472) and the worklet reads one channel, so
       // Web Audio mixes both down first, as the batch path's FFmpeg -ac 1 does.

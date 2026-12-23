@@ -149,14 +149,13 @@ function scenario(t) {
     _dictationStreaming: null,
     _dictationConnectPromise: null,
     _dictationIdleTimer: null,
-    _dictationPreviewEnabled: false,
     environmentManager: new Proxy(
       { getSarvamKey: () => "test-key" },
       {
         get: (value, property) => value[property] ?? anything(),
       }
     ),
-    windowManager: { hideTranscriptionPreview() {}, showTranscriptionPreview() {} },
+    windowManager: {},
   };
   const IPCHandlers = require(handlersModulePath);
   IPCHandlers.prototype.setupHandlers.call(

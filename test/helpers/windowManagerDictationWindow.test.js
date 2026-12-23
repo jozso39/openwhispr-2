@@ -231,41 +231,6 @@ test("overlay links open in the browser, never an in-app window or a local file"
   assert.deepEqual(opened, ["https://attacker.example/"]);
 });
 
-test("live transcript updates do not restack an already visible dictation window", async () => {
-  const manager = new WindowManager();
-  const calls = [];
-  manager.setOnboardingActive(false);
-  manager.mainWindow = {
-    isDestroyed: () => false,
-    isVisible: () => true,
-    showInactive: () => calls.push("showInactive"),
-    webContents: { send: () => undefined },
-  };
-  manager.enforceMainWindowOnTop = () => calls.push("onTop");
-
-  await manager.showTranscriptionPreview("one");
-  await manager.showTranscriptionPreview("two");
-
-  assert.deepEqual(calls, []);
-});
-
-test("the first live transcript update still surfaces a hidden dictation window", async () => {
-  const manager = new WindowManager();
-  const calls = [];
-  manager.setOnboardingActive(false);
-  manager.mainWindow = {
-    isDestroyed: () => false,
-    isVisible: () => false,
-    showInactive: () => calls.push("showInactive"),
-    webContents: { send: () => undefined },
-  };
-  manager.enforceMainWindowOnTop = () => calls.push("onTop");
-
-  await manager.showTranscriptionPreview("hello");
-
-  assert.deepEqual(calls, ["showInactive", "onTop"]);
-});
-
 test("compact onboarding exposes the complete window-control contract", () => {
   const manager = new WindowManager();
   const state = {};

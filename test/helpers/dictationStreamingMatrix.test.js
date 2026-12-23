@@ -30,11 +30,7 @@ const RENDERER_STREAMING_PROVIDERS = [
 
 // Providers that share the dictation-realtime-* IPC channels and therefore
 // need a fetchRealtimeToken entry under exactly their renderer name.
-const SHARED_CHANNEL_PROVIDERS = [
-  "openai-realtime",
-  "elevenlabs-realtime",
-  "tinfoil-realtime",
-];
+const SHARED_CHANNEL_PROVIDERS = ["openai-realtime", "elevenlabs-realtime", "tinfoil-realtime"];
 
 const SETTINGS_DEFAULTS = {
   cloudTranscriptionProvider: "openai",
@@ -420,20 +416,7 @@ test("options: tinfoil-realtime keeps its always-on preview (#1120)", async () =
     mode: "byok",
     environment: undefined,
     tenant: undefined,
-    preview: true,
   });
-});
-
-test("tinfoil realtime does not request the main-side preview for a voice-assistant recording", async () => {
-  const { buildStreamingSessionOptions } = await loadRouting();
-  const options = buildStreamingSessionOptions({
-    providerName: "tinfoil-realtime",
-    settings: { cloudTranscriptionModel: "m", cloudTranscriptionMode: "byok" },
-    language: "en",
-    keyterms: [],
-    voiceAgentRequested: true,
-  });
-  assert.equal(options.preview, undefined);
 });
 
 test("options: corti carries environment and tenant; auto language is omitted", async () => {

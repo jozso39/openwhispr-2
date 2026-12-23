@@ -48,9 +48,6 @@ export default class FakeAudioManager {
   cancelPreparedMicCapture() {}
   cleanup() {}
   warmupStreamingConnection() {}
-  getRecordingAudioLevel() {
-    return null;
-  }
   report(state) {
     this.state = state;
     this.callbacks.onStateChange?.(state);
@@ -159,10 +156,6 @@ async function mountHook(t, route = MANAGED_HOSTED_STT, options) {
         },
         registerCancelHotkey: () => globalThis.__startEvents.push("register"),
         unregisterCancelHotkey: () => globalThis.__startEvents.push("unregister"),
-        updateDictationPreview: async (text) => {
-          globalThis.__previewUpdates?.push(text);
-          return { success: true };
-        },
       },
     },
   });
@@ -541,32 +534,4 @@ test("a manager rebuilt mid-recording releases Escape and media, and the next st
     await hook.api.startRecording();
   });
   assert.deepEqual(globalThis.__startEvents, STARTED);
-});
-
-test("streaming commits update the live preview immediately when a turn finalizes", async (t) => {
-  globalThis.__previewUpdates = [];
-  t.after(() => {
-    delete globalThis.__previewUpdates;
-  });
-  const hook = await mountHook(t, MANAGED_GEMINI);
-  hook.useSettingsStore.setState({
-    showTranscriptionPreview: true,
-    cloudTranscriptionMode: "openwhispr",
-  });
-
-  let activeManager;
-  globalThis.__startOnStart = (manager) => {
-    activeManager = manager;
-    manager.streamingSupportsLivePartials = true;
-    manager.report(RECORDING);
-    manager.finishStart(true);
-  };
-  await React.act(async () => {
-    await hook.api.startRecording();
-  });
-  await React.act(async () => {
-    activeManager.streamingFinalText = "First turn settled.";
-    activeManager.callbacks.onStreamingCommit?.("First turn settled.");
-  });
-  assert.deepEqual(globalThis.__previewUpdates, ["First turn settled."]);
 });

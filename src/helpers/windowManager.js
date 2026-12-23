@@ -1696,46 +1696,6 @@ class WindowManager {
     await this.loadWindowContent(this.controlPanelWindow, true);
   }
 
-  async showTranscriptionPreview(text) {
-    if (this._onboardingActive) return;
-    if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
-    this.mainWindow.webContents.send("preview-text", text);
-    // Partials arrive several times a second; re-showing a visible window
-    // restacks it (and re-fires "show") on every chunk (#1262).
-    if (!this.mainWindow.isVisible()) {
-      this.mainWindow.showInactive();
-      this.enforceMainWindowOnTop();
-    }
-  }
-
-  appendTranscriptionPreview(text) {
-    if (this._onboardingActive) return;
-    if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
-    this.mainWindow.webContents.send("preview-append", text);
-  }
-
-  holdTranscriptionPreview(options = {}) {
-    if (this._onboardingActive) return;
-    if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
-    const payload = {
-      showCleanup: !!options.showCleanup,
-    };
-    this.mainWindow.webContents.send("preview-hold", payload);
-  }
-
-  completeTranscriptionPreview(text) {
-    if (this._onboardingActive) return;
-    if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
-    const payload = { text };
-    this.mainWindow.webContents.send("preview-result", payload);
-    this.enforceMainWindowOnTop();
-  }
-
-  hideTranscriptionPreview() {
-    if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
-    this.mainWindow.webContents.send("preview-hide");
-  }
-
   // The display the user is working on is the one showing the app being dictated
   // into, which on a multi-monitor desk is often not the one the mouse rests on.
   // Falls back to the cursor when the target has no readable window (non-macOS,
@@ -2080,7 +2040,6 @@ class WindowManager {
 
   _hideNormalAppSurfaces() {
     this.hideDictationPanel();
-    this.hideTranscriptionPreview();
     this.agentWindow?.dismiss();
     this.dismissMeetingNotification({ flushQueued: false });
   }

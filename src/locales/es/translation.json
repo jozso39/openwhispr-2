@@ -1922,8 +1922,6 @@
         "modelsReady": "Modelos listos",
         "deleteModels": "Eliminar modelos"
       },
-      "transcriptionPreview": "Vista previa en vivo",
-      "transcriptionPreviewDescription": "Mostrar transcripción en una ventana flotante antes de la corrección",
       "aec": {
         "toggle": {
           "title": "Cancelación de eco para reuniones",
@@ -5257,13 +5255,9 @@
   },
   "transcriptionPreview": {
     "label": "Vista previa",
-    "listening": "Escuchando...",
-    "polishing": "Corrigiendo...",
-    "ready": "Listo",
     "copy": "Copiar",
     "copied": "Copiado",
-    "collapse": "Contraer transcripción",
-    "waitingForInput": "Di algo..."
+    "collapse": "Contraer transcripción"
   },
   "transcript": {
     "speaker": {
