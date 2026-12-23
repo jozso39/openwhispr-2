@@ -207,7 +207,7 @@ function ModeEditor({
             id={nameId}
             dir="auto"
             maxLength={40}
-            className="h-7 w-56 text-xs"
+            className="h-7 w-64 text-xs"
             value={draft.value("name", mode.name)}
             placeholder={languageProfileName({ ...mode, name: "" })}
             onChange={(event) => draft.change("name", event.target.value, saveName)}
@@ -221,7 +221,7 @@ function ModeEditor({
           description={t("languageProfiles.language.description")}
         >
           <LanguageSelector
-            className="w-56"
+            className="w-64"
             ariaLabel={t("languageProfiles.language.label")}
             options={languages}
             value={mode.language ?? ""}

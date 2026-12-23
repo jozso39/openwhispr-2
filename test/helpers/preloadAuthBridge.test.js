@@ -344,15 +344,15 @@ test("agent streaming listeners strip Electron events and preserve correlation",
   assert.equal(listeners.has("cloud-agent-stream-end"), false);
 });
 
-test("prepare-dictation calls back without the Electron event", () => {
+test("prepare-dictation passes on what starts, without the Electron event", () => {
   const { api, listeners } = loadPreloadApi();
   const received = [];
   const dispose = api.onPrepareDictation((...args) => received.push(args));
 
-  listeners.get("prepare-dictation")?.({ senderId: 1 });
+  listeners.get("prepare-dictation")?.({ senderId: 1 }, { languageProfileId: "czech" });
 
   dispose();
-  assert.deepEqual(received, [[]]);
+  assert.deepEqual(received, [[{ languageProfileId: "czech" }]]);
   assert.equal(listeners.has("prepare-dictation"), false);
 });
 

@@ -165,6 +165,10 @@ test("history shows the mode and language only once there is a choice of modes",
   assert.deepEqual(dictationModeDetails(row, one, nameOf), []);
   assert.deepEqual(dictationModeDetails(row, two, nameOf), ["Default", "Slovak"]);
   assert.deepEqual(
+    dictationModeDetails(row, two, () => "Slovak"),
+    ["Slovak"]
+  );
+  assert.deepEqual(
     dictationModeDetails(
       { language_profile_id: "gone", language_profile_name: "Old" },
       one,

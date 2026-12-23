@@ -425,5 +425,7 @@ export function dictationModeDetails(
   const profile = profiles.find((candidate) => candidate.id === id);
   if (profile && profiles.length === 1) return [];
   const name = profile ? nameOf(profile) : row.language_profile_name;
-  return [name, getLanguageLabel(row.language)].filter((part): part is string => !!part);
+  const details = [name, getLanguageLabel(row.language)].filter((part): part is string => !!part);
+  // A mode is often named after its language: "Czech", not "Czech · Czech".
+  return [...new Set(details)];
 }
