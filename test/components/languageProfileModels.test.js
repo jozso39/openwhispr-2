@@ -62,10 +62,7 @@ async function mountModels(t) {
 
 test("a mode's picks are saved in the mode and leave Settings alone", async (t) => {
   const { store, mode, act } = await mountModels(t);
-  const settingsOf = () => {
-    const { languageProfiles, ...settings } = store.getState();
-    return JSON.stringify(settings);
-  };
+  const settingsOf = () => JSON.stringify({ ...store.getState(), languageProfiles: null });
   const before = settingsOf();
   const { speech, cleanup } = globalThis.__modelPickers;
 
