@@ -85,9 +85,7 @@ test("dictation draws the newest part of the assistant's live waveform, from qui
   const vite = await createRendererServer(t, { cachePrefix: "openwhispr-agent-waveform-" });
   const { AgentPill } = await vite.ssrLoadModule("/components/agent/AgentPill.tsx");
   const { VoicePill } = await vite.ssrLoadModule("/components/dictation/VoicePill.tsx");
-  const { WAVEFORM_TRACK_BAR_COUNT } = await vite.ssrLoadModule(
-    "/components/dictation/waveformMath.ts"
-  );
+  const { WAVEFORM_BAR_COUNT } = await vite.ssrLoadModule("/components/dictation/waveformMath.ts");
   const { VOICE_PILL_WAVEFORM_BAR_COUNT } = await vite.ssrLoadModule(
     "/helpers/voicePillPresentation.js"
   );
@@ -141,7 +139,7 @@ test("dictation draws the newest part of the assistant's live waveform, from qui
     const pending = [...frames.values()];
     frames.clear();
     pending.forEach((paint) => paint(now));
-    assert.equal(assistantBars().length, WAVEFORM_TRACK_BAR_COUNT);
+    assert.equal(assistantBars().length, WAVEFORM_BAR_COUNT + 1);
     assert.equal(assistantTrack().style.transform, dictationTrack().style.transform);
     assert.match(assistantTrack().style.transform, /^translate3d\(-?\d+(\.\d+)?px, 0, 0\)$/);
     assert.deepEqual(

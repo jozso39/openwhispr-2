@@ -2,7 +2,6 @@
 // flexbox subpixel snap wobble across conveyor wrap frames) inside a 74px lane,
 // gliding continuously left at 30px/s with one offscreen right-edge buffer bar.
 export const WAVEFORM_BAR_COUNT = 19;
-export const WAVEFORM_TRACK_BAR_COUNT = WAVEFORM_BAR_COUNT + 1;
 const WAVEFORM_BAR_WIDTH_PX = 2;
 export const WAVEFORM_BAR_GAP_PX = 2;
 export const WAVEFORM_BAR_PITCH_PX = WAVEFORM_BAR_WIDTH_PX + WAVEFORM_BAR_GAP_PX;
@@ -25,10 +24,6 @@ export const waveformEdgeFades = (barCount: number): { leftPx: number; rightPx: 
     rightPx: WAVEFORM_EDGE_FADE_RIGHT_PX * scale,
   };
 };
-
-export const RESTING_WAVE_SILHOUETTE = [
-  2, 4, 8, 13, 6, 3, 9, 16, 11, 5, 19, 22, 14, 7, 16, 12, 6, 4, 2,
-];
 
 // Bluetooth HFP headsets (AirPods) often sit around 0.005-0.022 RMS with AGC
 // disabled, while built-in mics sit around 0.03-0.16. A decaying peak above a
