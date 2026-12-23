@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 
 // Mirrors of the shared pill contract, pinned against it below so these
 // fixtures can never drift from the geometry the component actually renders.
-const PILL = { w: 120, h: 36 };
+const PILL = { w: 82, h: 36 };
 const R = 14;
 const GAP = 8;
 const SIZE = 28;
@@ -50,7 +50,7 @@ test("swallowed cancel stays pill-shaped at in-between footprints", async () => 
   const { traceFusedOutline, emergenceBlend } =
     await import("../../src/components/dictation/liquidFusion.ts");
   // The skin tweens through these while the pill's own width/height
-  // transition runs (40×40 idle ⇄ 120×36 recording), so the t=0 tangency must
+  // transition runs (40×40 idle ⇄ 82×36 recording), so the t=0 tangency must
   // hold for every in-between capsule, not just the resting footprints.
   for (const pill of [
     { w: 60, h: 39 },

@@ -80,45 +80,17 @@ test("getOrCreateAudioContext recycles an interrupted persistent context", async
   assert.equal(manager.workletModuleLoaded, false);
 });
 
-test("getRecordingAudioLevel reads float tail window with sub-byte precision for quiet headsets", async (t) => {
-  const { createManager } = await load(t);
-  const fftSize = 2048;
-  const samples = new Float32Array(fftSize);
-  // Put a loud burst in the stale opening half and quiet AirPods-level speech
-  // (0.006, below 8-bit 1/128 quantization) in the latest ~35ms tail.
-  samples.fill(0.5, 0, 1024);
-  samples.fill(0.006, 1488);
+test("wakeStalledAudioContext resumes only a suspended or interrupted context", async () => {
+  const { wakeStalledAudioContext } = await import("../../src/utils/audioContext.ts");
+  const resumed = [];
+  const context = (state) => ({ state, resume: async () => resumed.push(state) });
 
-  const manager = createManager({
-    streamingAudioContext: { state: "running", sampleRate: 16000 },
-    streamingAnalyser: {
-      fftSize,
-      getFloatTimeDomainData(target) {
-        target.set(samples);
-      },
-    },
-  });
+  for (const state of ["running", "suspended", "interrupted", "closed"]) {
+    wakeStalledAudioContext(context(state));
+  }
+  wakeStalledAudioContext(null);
 
-  const rms = manager.getRecordingAudioLevel();
-  assert.ok(rms !== null);
-  assert.ok(Math.abs(rms - 0.006) < 0.0005, `expected ~0.006 from tail window, got ${rms}`);
-});
-
-test("getRecordingAudioLevel nudges interrupted contexts awake and returns null", async (t) => {
-  const { createManager } = await load(t);
-  let resumed = 0;
-  const manager = createManager({
-    streamingAudioContext: {
-      state: "interrupted",
-      resume: async () => {
-        resumed += 1;
-      },
-    },
-    streamingAnalyser: { fftSize: 2048 },
-  });
-
-  assert.equal(manager.getRecordingAudioLevel(), null);
-  assert.equal(resumed, 1);
+  assert.deepEqual(resumed, ["suspended", "interrupted"]);
 });
 
 test("devicechange recycles idle persistentAudioContext without cancelling an in-flight mic open", async (t) => {

@@ -285,7 +285,7 @@ OpenWhispr is an Electron-based desktop dictation application that uses whisper.
 ### React Hooks (src/hooks/)
 
 - **useAudioRecording.js**: MediaRecorder API wrapper with error handling
-- **useLiveTranscriptPanel.js**: Live transcript panel lifecycle (entrance choreography, buffered text scheduler, measure-then-reveal resize pipeline, preview IPC wiring)
+- **useLiveTranscriptPanel.js**: The panel that holds a finished transcript (the no-text-field card and "View transcript" after an error): entrance choreography, measure-then-reveal resize pipeline. It never shows text while recording
 - **useMainWindowSizeOwner.js**: Single owner of the main window size: the Live Transcript panel, then the ladder (error > menu > toast > pill > base), and the dictation-error pill handoff
 - **useWindowResizeCompensation.js**: Masks split native setBounds frames via CSS-variable counter-translation
 - **useMainProcessNotifications.tsx**: Main-process notifications (hotkey fallback, GPU fallback, learned corrections) as toasts
@@ -339,9 +339,9 @@ OpenWhispr is an Electron-based desktop dictation application that uses whisper.
 
 - **Runtimes**: Models are `offline` (default) or `online` per their registry `runtime` field. Offline models use the bundled `sherpa-onnx-ws-{platform}-{arch}` (offline websocket server); online models use `sherpa-onnx-online-ws-{platform}-{arch}` (online websocket server). Both are downloaded by `scripts/download-sherpa-onnx.js`. Partial/final JSON results are merged by `parakeetWsResult.js`.
 
-- **Streaming Commit (online models)**: For online-runtime models, dictation streams worklet PCM to a persistent websocket stream during capture (regardless of the preview toggle) and commits the flushed text at stop as the final transcript — no second decode of the recording. The stop flush is truncation-aware (`finish()` extends its deadline while results keep arriving and flags `truncated`); anything but a clean flush falls back to the record-then-transcribe path (`transcribe-local-parakeet`), which for online models decodes the whole recording over a single stream (no 15s segmentation; segments only bound memory for very long files).
+- **Streaming Commit (online models)**: For online-runtime models, dictation streams worklet PCM to a persistent websocket stream during capture and commits the flushed text at stop as the final transcript — no second decode of the recording. The stop flush is truncation-aware (`finish()` extends its deadline while results keep arriving and flags `truncated`); anything but a clean flush falls back to the record-then-transcribe path (`transcribe-local-parakeet`), which for online models decodes the whole recording over a single stream (no 15s segmentation; segments only bound memory for very long files).
 
-- **Live Transcription Preview**: When the preview toggle is on and an online-runtime model is selected, the preview shares the streaming-commit websocket: partial results update the preview window live (replacing text via `showTranscriptionPreview`). Offline models keep the 1.5s buffered-chunk path (appending via `appendTranscriptionPreview`). If the stream can't start or dies mid-dictation, the preview falls back to the chunked path and the final transcript falls back to the full decode. Tests: `test/helpers/parakeetOnlineStream.test.js` (mock websocket server).
+- **No live text**: While recording, the pill shows only the elapsed time (`RecordingTimer.tsx`, `src/utils/recordingTimer.ts`), counted from when the recording shows, not from `recordingStartTime`, which pre-roll back-dates. The `*-dictation-preview` IPC channel remains for online models only and never displays anything: `stop-dictation-preview` returns the stream's final text. If the stream can't start or dies mid-dictation, the final transcript falls back to the full decode. Tests: `test/helpers/parakeetOnlineStream.test.js` (mock websocket server), `test/helpers/dictationPreviewStop.test.js`.
 
 - **Download URLs**: Models from sherpa-onnx ASR models release on GitHub
 
@@ -426,7 +426,7 @@ FFmpeg is bundled with the app and doesn't require system installation:
 
 For offline local engines (whisper.cpp, Parakeet/Orukeet, Cohere) the renderer also keeps a 16 kHz mono PCM copy of the same stream from the moment the mic opens (`pcmTap.js`, pre-roll included, capped at 4 minutes) and sends that WAV instead of the WebM, so no FFmpeg decode runs after stop; the WebM still goes to history and remains the fallback for cloud providers and long recordings.
 
-The capture is stereo (`TRANSCRIPTION_AUDIO_CONSTRAINTS` asks for `channelCount: 2`, #472) and the `pcm-streaming-processor` worklet reads only its first channel, so every node running it (this tap, the local preview and online-model streaming commit, and managed streaming dictation) is created with `{ channelCount: 1, channelCountMode: "explicit" }`: Web Audio mixes both channels down, as FFmpeg's `-ac 1` does on the batch path, and a mic that carries the voice on its right channel isn't streamed as silence.
+The capture is stereo (`TRANSCRIPTION_AUDIO_CONSTRAINTS` asks for `channelCount: 2`, #472) and the `pcm-streaming-processor` worklet reads only its first channel, so every node running it (this tap, online-model streaming commit, and managed streaming dictation) is created with `{ channelCount: 1, channelCountMode: "explicit" }`: Web Audio mixes both channels down, as FFmpeg's `-ac 1` does on the batch path, and a mic that carries the voice on its right channel isn't streamed as silence.
 
 ### 3. Local Whisper Models (GGML format)
 

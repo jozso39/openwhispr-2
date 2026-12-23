@@ -260,7 +260,6 @@ const STT_CONFIG_TTL_MS = 15 * 60 * 1000;
 const RECORDING_TIMESLICE_MS = 250; // flush chunks periodically so short recordings still carry audio frames. See #871.
 // Failure detector only: fires when the worklet or audio graph is dead and never flushes.
 const PREVIEW_FLUSH_WATCHDOG_MS = 1000;
-const STREAMING_CONTEXT_WATCH_MS = 100;
 const STREAMING_PCM_SAMPLE_RATE = 16000;
 const STREAMING_PCM_FRAME_BYTES = STREAMING_PCM_FRAME_SAMPLES * Int16Array.BYTES_PER_ELEMENT;
 const neverCancelled = () => false;
@@ -6357,11 +6356,9 @@ class AudioManager {
       this.streamingSource = audioContext.createMediaStreamSource(stream);
       this.streamingStream = stream;
       // A context that stalls mid-recording stops feeding the provider.
-      this._stopStreamingContextWatch();
-      this._streamingContextWatch = setInterval(
-        () => wakeStalledAudioContext(this.streamingAudioContext),
-        STREAMING_CONTEXT_WATCH_MS
-      );
+      audioContext.onstatechange = () => {
+        if (this.streamingAudioContext === audioContext) wakeStalledAudioContext(audioContext);
+      };
 
       if (!this.workletModuleLoaded) {
         await audioContext.audioWorklet.addModule(this.getWorkletBlobUrl());
@@ -7186,7 +7183,6 @@ class AudioManager {
       this.streamingProcessor = null;
     }
     this.disconnectStreamingSource();
-    this._stopStreamingContextWatch();
     this.streamingAudioContext = null;
 
     // Stop fallback recorder before stopping media tracks
@@ -8002,11 +7998,6 @@ class AudioManager {
     return (await window.electronAPI?.stopDictationPreview?.({ flushed })) || null;
   }
 
-  _stopStreamingContextWatch() {
-    clearInterval(this._streamingContextWatch);
-    this._streamingContextWatch = null;
-  }
-
   disconnectStreamingSource() {
     if (this.streamingSource) {
       try {
@@ -8050,7 +8041,6 @@ class AudioManager {
 
     this.disconnectStreamingSource();
 
-    this._stopStreamingContextWatch();
     this.streamingAudioContext = null;
 
     this.releaseStreamingCaptureStream();

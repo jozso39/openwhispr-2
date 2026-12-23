@@ -136,43 +136,36 @@ test("the idle pill keeps its configured resting dock", async () => {
   );
 });
 
-test("Live Transcript restores stop and cancel interactions", async () => {
+test("the pill is only a mark under the transcript panel, unless it is recording", async () => {
   const { resolveVoicePillInteraction } = await load();
+  const interactive = (state) => resolveVoicePillInteraction(state).pillInteractive;
 
-  assert.deepEqual(
-    resolveVoicePillInteraction({
-      liveTranscriptMounted: true,
-      isRecording: true,
-      isProcessing: false,
-    }),
-    { pillInteractive: true, cancelVisible: true }
-  );
-  assert.deepEqual(
-    resolveVoicePillInteraction({
-      liveTranscriptMounted: true,
-      isRecording: false,
-      isProcessing: true,
-    }),
-    { pillInteractive: false, cancelVisible: true }
-  );
-  // The bare pill (no Live Transcript) exposes discard on hover, as before the panel.
-  assert.deepEqual(
-    resolveVoicePillInteraction({
-      liveTranscriptMounted: false,
-      isRecording: false,
-      isProcessing: true,
-      isHovered: true,
-    }),
-    { pillInteractive: true, cancelVisible: true }
-  );
-  assert.deepEqual(
-    resolveVoicePillInteraction({
-      liveTranscriptMounted: false,
-      isRecording: false,
-      isProcessing: true,
-      isHovered: false,
-    }),
-    { pillInteractive: true, cancelVisible: false }
+  assert.equal(interactive({ liveTranscriptMounted: true, isRecording: false }), false);
+  assert.equal(interactive({ liveTranscriptMounted: true, isRecording: true }), true);
+  assert.equal(interactive({ liveTranscriptMounted: false, isRecording: false }), true);
+});
+
+test("cancel shows on hover while recording or processing", async () => {
+  const { resolveVoicePillInteraction } = await load();
+  const cancelVisible = (state) =>
+    resolveVoicePillInteraction({ liveTranscriptMounted: false, ...state }).cancelVisible;
+
+  assert.equal(cancelVisible({ isRecording: true, isHovered: true }), true);
+  assert.equal(cancelVisible({ isProcessing: true, isHovered: true }), true);
+  assert.equal(cancelVisible({ isRecording: true, isHovered: false }), false);
+  assert.equal(cancelVisible({ isHovered: true }), false);
+  // A card closing under a new recording must not flash the cancel button.
+  assert.equal(cancelVisible({ liveTranscriptMounted: true, isRecording: true }), false);
+});
+
+test("the timer and the hover cancel fit the native overlay window", async () => {
+  const { VOICE_PILL_FOOTPRINT, VOICE_PILL_CANCEL } = await load();
+  const { WINDOW_SIZES } = require("../../src/helpers/windowConfig");
+  const dockInsets = 2 * 12;
+
+  assert.ok(
+    VOICE_PILL_FOOTPRINT.recording.width + VOICE_PILL_CANCEL.gap + VOICE_PILL_CANCEL.size <=
+      WINDOW_SIZES.RECORDING.width - dockInsets
   );
 });
 
@@ -249,11 +242,11 @@ test("listening entrance starts in the thinking circle before expanding", async 
     activeState: "recording",
     collapseToLogo: true,
     compactPill: false,
-    waveformVisible: false,
+    timerVisible: false,
   });
 });
 
-test("listening entrance expands before revealing the waveform", async () => {
+test("listening entrance expands before revealing the timer", async () => {
   const { resolveListeningEntrancePresentation } = await load();
   assert.deepEqual(
     resolveListeningEntrancePresentation({ isRecording: true, phase: "expanding" }),
@@ -261,29 +254,29 @@ test("listening entrance expands before revealing the waveform", async () => {
       activeState: "recording",
       collapseToLogo: false,
       compactPill: true,
-      waveformVisible: false,
+      timerVisible: false,
     }
   );
 });
 
-test("listening entrance settles at full width before revealing the waveform", async () => {
+test("listening entrance settles at full width before revealing the timer", async () => {
   const { resolveListeningEntrancePresentation } = await load();
   const settled = resolveListeningEntrancePresentation({
     isRecording: true,
     phase: "settled",
   });
-  const waveform = resolveListeningEntrancePresentation({
+  const timer = resolveListeningEntrancePresentation({
     isRecording: true,
-    phase: "waveform",
+    phase: "timer",
   });
 
   assert.deepEqual(settled, {
     activeState: "recording",
     collapseToLogo: false,
     compactPill: true,
-    waveformVisible: false,
+    timerVisible: false,
   });
-  assert.deepEqual(waveform, { ...settled, waveformVisible: true });
+  assert.deepEqual(timer, { ...settled, timerVisible: true });
 });
 
 test("listening entrance timers preserve the visual order", async () => {
@@ -292,7 +285,7 @@ test("listening entrance timers preserve the visual order", async () => {
   const timeline = getListeningEntranceTimeline();
   assert.ok(timeline.expandAtMs > 0);
   assert.ok(timeline.settleAtMs > timeline.expandAtMs);
-  assert.ok(timeline.waveformAtMs > timeline.settleAtMs);
+  assert.ok(timeline.timerAtMs > timeline.settleAtMs);
 });
 
 test("stopping during the entrance cancels the staged recording presentation", async () => {
@@ -303,7 +296,7 @@ test("stopping during the entrance cancels the staged recording presentation", a
       activeState: null,
       collapseToLogo: false,
       compactPill: false,
-      waveformVisible: true,
+      timerVisible: true,
     }
   );
 });
@@ -357,46 +350,5 @@ test("regular dictation transcription contracts to the rotating thinking circle"
       assistantThinking: false,
     }),
     { activeState: "thinking", compactPill: false, isAgentThinking: false }
-  );
-});
-
-test("Live Transcript reopen belongs only to an active normal dictation", async () => {
-  const { shouldOfferLiveTranscriptReopen } = await load();
-
-  assert.equal(
-    shouldOfferLiveTranscriptReopen({
-      manuallyCollapsed: true,
-      isRecording: true,
-      isProcessing: false,
-      isAssistantVoice: false,
-    }),
-    true
-  );
-  assert.equal(
-    shouldOfferLiveTranscriptReopen({
-      manuallyCollapsed: true,
-      isRecording: false,
-      isProcessing: true,
-      isAssistantVoice: false,
-    }),
-    true
-  );
-  assert.equal(
-    shouldOfferLiveTranscriptReopen({
-      manuallyCollapsed: true,
-      isRecording: false,
-      isProcessing: false,
-      isAssistantVoice: false,
-    }),
-    false
-  );
-  assert.equal(
-    shouldOfferLiveTranscriptReopen({
-      manuallyCollapsed: true,
-      isRecording: true,
-      isProcessing: false,
-      isAssistantVoice: true,
-    }),
-    false
   );
 });

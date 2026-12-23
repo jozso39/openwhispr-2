@@ -9,6 +9,7 @@ const {
 } = require("../lib/rendererTestHarness");
 
 const FINAL_HIDE_MS = 4000;
+const CLOSE_UNMOUNT_MS = 320;
 
 function capturePanelTimers(t) {
   const originalSetTimeout = globalThis.setTimeout;
@@ -39,20 +40,7 @@ async function mountLiveTranscript(t, initialProps = {}) {
   t.after(async () => {
     if (root) await React.act(async () => root.unmount());
   });
-  const previewListeners = new Map();
-  installBrowserGlobals(t, {
-    window: {
-      electronAPI: Object.fromEntries(
-        ["onPreviewText", "onPreviewAppend", "onPreviewResult", "onPreviewHide"].map((method) => [
-          method,
-          (listener) => {
-            previewListeners.set(method, listener);
-            return () => previewListeners.delete(method);
-          },
-        ])
-      ),
-    },
-  });
+  installBrowserGlobals(t);
   const container = installHookDom(t);
   const vite = await createRendererServer(t, {
     cachePrefix: "openwhispr-live-transcript-hold-test-",
@@ -62,8 +50,6 @@ async function mountLiveTranscript(t, initialProps = {}) {
     resizeToContent: async () => ({ success: true }),
     onWillOpen: () => {},
     isRecording: false,
-    isProcessing: false,
-    isAssistantVoice: false,
     ...initialProps,
   };
   let panel;
@@ -78,10 +64,6 @@ async function mountLiveTranscript(t, initialProps = {}) {
   });
   return {
     getPanel: () => panel,
-    emitPreview: async (method, payload) => {
-      assert.ok(previewListeners.has(method), `Missing preview listener: ${method}`);
-      await React.act(async () => previewListeners.get(method)(payload));
-    },
     rerender: async (nextProps) => {
       props = { ...props, ...nextProps };
       await React.act(async () => root.render(React.createElement(Harness)));
@@ -132,51 +114,44 @@ function capturePresentationClock(t) {
   };
 }
 
-test("rapid consecutive recordings update an already-visible final transcript panel", async (t) => {
-  let entrances = 0;
-  const { getPanel, emitPreview, rerender } = await mountLiveTranscript(t, {
-    isRecording: true,
-    onWillOpen: () => entrances++,
-  });
+test("a transcript card still up when the next recording starts goes away", async (t) => {
+  const { getPanel, rerender } = await mountLiveTranscript(t);
   const advance = capturePresentationClock(t);
 
-  await emitPreview("onPreviewAppend", "first recording");
+  await React.act(async () => getPanel().showFinalText("first dictation", { hideAfterMs: 20000 }));
   await advance(2200);
-  assert.equal(getPanel().text, "first recording");
+  assert.equal(getPanel().text, "first dictation");
   assert.equal(getPanel().entrancePhase, "content");
 
-  for (const nextText of ["second recording", "third recording"]) {
-    await rerender({ isRecording: false });
-    await emitPreview("onPreviewResult", { text: "previous final result" });
-    await advance(200);
-    assert.equal(getPanel().text, "previous final result");
+  await rerender({ isRecording: true });
+  assert.equal(getPanel().open, false, "the recording shows only its timer");
+  await advance(400);
+  assert.equal(getPanel().mounted, false);
+  assert.equal(getPanel().text, "");
 
-    await rerender({ isRecording: true });
-    assert.equal(getPanel().text, "", "a new recording clears the previous transcript");
-    await emitPreview("onPreviewText", "");
-    await emitPreview("onPreviewAppend", nextText);
-    await advance(400);
-
-    assert.equal(getPanel().open, true);
-    assert.equal(getPanel().text, nextText);
-    assert.equal(entrances, 1, "an open panel does not replay its entrance");
-  }
+  await rerender({ isRecording: false });
+  await React.act(async () => getPanel().showFinalText("second dictation"));
+  await advance(2200);
+  assert.equal(getPanel().open, true);
+  assert.equal(getPanel().text, "second dictation");
 });
 
-test("a new recording during panel entrance keeps text buffered until the surface is ready", async (t) => {
-  const { getPanel, emitPreview, rerender } = await mountLiveTranscript(t, { isRecording: true });
+test("a recording that starts during the card's entrance stops it, and the next card still opens", async (t) => {
+  let entrances = 0;
+  const { getPanel, rerender } = await mountLiveTranscript(t, { onWillOpen: () => entrances++ });
   const advance = capturePresentationClock(t);
 
-  await emitPreview("onPreviewAppend", "old recording");
+  await React.act(async () => getPanel().showFinalText("first dictation"));
   await advance(100);
-  await rerender({ isRecording: false });
   await rerender({ isRecording: true });
-  await emitPreview("onPreviewAppend", "fresh recording");
-  await advance(400);
-  assert.equal(getPanel().text, "", "text must not bypass the panel entrance");
+  await advance(2200);
+  assert.equal(getPanel().mounted, false);
 
-  await advance(1800);
-  assert.equal(getPanel().text, "fresh recording");
+  await rerender({ isRecording: false });
+  await React.act(async () => getPanel().showFinalText("second dictation"));
+  await advance(2200);
+  assert.equal(getPanel().text, "second dictation");
+  assert.equal(entrances, 2);
 });
 
 async function showNextFinalAndRunHide(panel, getFinalHideTimer) {
@@ -193,7 +168,7 @@ test("closing a held final releases the hold before the next final result", asyn
   const getFinalHideTimer = capturePanelTimers(t);
 
   getPanel().holdFinal(true);
-  await React.act(async () => getPanel().close({ clear: true }));
+  await React.act(async () => getPanel().close());
   await showNextFinalAndRunHide(getPanel(), getFinalHideTimer);
 
   assert.equal(getPanel().openRef.current, false);
@@ -262,7 +237,6 @@ test("a transcript that was not pasted opens the panel with its notice and a lon
   await showUnpasted(getPanel());
 
   assert.equal(getPanel().openRef.current, true);
-  assert.equal(getPanel().phase, "final");
   assert.equal(getPanel().notice, "Not pasted");
   assert.equal(getHideTimer(), undefined, "the short final flash must not close the card");
   const hideTimer = getHideTimer(UNPASTED_CARD_MS);
@@ -293,7 +267,7 @@ test("closing an unpasted transcript dismisses it and cancels its countdown", as
   const getHideTimer = capturePanelTimers(t);
 
   await showUnpasted(getPanel());
-  await React.act(async () => getPanel().close({ suppress: true }));
+  await React.act(async () => getPanel().close());
 
   assert.equal(getPanel().openRef.current, false);
   assert.equal(getHideTimer(UNPASTED_CARD_MS), undefined);
@@ -305,8 +279,10 @@ test("the next dictation drops the notice and the longer countdown", async (t) =
 
   await showUnpasted(getPanel());
   await rerender({ isRecording: true });
-  assert.equal(getPanel().notice, "");
+  assert.equal(getPanel().openRef.current, false);
   assert.equal(getHideTimer(UNPASTED_CARD_MS), undefined);
+  await React.act(async () => getHideTimer(CLOSE_UNMOUNT_MS).callback());
+  assert.equal(getPanel().notice, "");
 
   await rerender({ isRecording: false });
   await React.act(async () => getPanel().showFinalText("a pasted dictation's transcript"));

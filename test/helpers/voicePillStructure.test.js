@@ -12,14 +12,6 @@ const readDictationStyles = () =>
   fs.readFileSync(path.join(sourceRoot, "src/styles/theme-tokens.css"), "utf8") +
   fs.readFileSync(path.join(sourceRoot, "src/styles/dictation-panel.css"), "utf8");
 
-// The pill renders the resting silhouette (visible bar count) and the live
-// tape-glide conveyor (visible bars + 1 offscreen entry buffer bar).
-const totalWaveBars = async () => {
-  const { WAVEFORM_BAR_COUNT, WAVEFORM_TRACK_BAR_COUNT } =
-    await import("../../src/components/dictation/waveformMath.ts");
-  return WAVEFORM_BAR_COUNT + WAVEFORM_TRACK_BAR_COUNT;
-};
-
 // The pill's rendered footprints are a native-window contract (see
 // VOICE_PILL_FOOTPRINT); every footprint assertion derives from the exported
 // constants so the literals live in exactly one place.
@@ -39,7 +31,6 @@ const renderPill = async (state, expanded, horizontalDirection = "right", overri
     state,
     expanded,
     horizontalDirection,
-    getAudioLevel: () => 0,
     ...overrides,
   });
 };
@@ -55,9 +46,8 @@ test("thinking and recording keep the same persistent glow and pill roots", asyn
   }
   assert.match(thinking, /class="processing-signal-glow" data-active="true"/);
   assert.doesNotMatch(recording, /data-active/);
-  const expectedBars = await totalWaveBars();
-  assert.equal((thinking.match(/rounded-full bg-current/g) || []).length, expectedBars);
-  assert.equal((recording.match(/rounded-full bg-current/g) || []).length, expectedBars);
+  assert.match(thinking, /voice-pill-timer/);
+  assert.match(recording, /voice-pill-timer/);
 });
 
 test("one Signal glow serves both identities: blue processing, purple agent", async () => {
@@ -87,7 +77,7 @@ test("the pill renders exactly the footprints the native window ladder is sized 
   assert.doesNotMatch(recording, footprint.idle);
 });
 
-test("panel thinking contracts to the identity circle instead of freezing a waveform", async () => {
+test("panel thinking contracts to the identity circle instead of freezing a timer", async () => {
   const footprint = await pillFootprints();
   const panelThinking = await renderPill("thinking", false, "right", {
     variant: "panel",
@@ -104,12 +94,10 @@ test("an idle Agent panel starts with the normal pill and expands only while lis
   const idleAgent = await renderPill("idle", false, "right", {
     variant: "panel",
     agentMode: true,
-    waveformOnlyWhileRecording: true,
   });
   const listeningAgent = await renderPill("recording", false, "right", {
     variant: "panel",
     agentMode: true,
-    waveformOnlyWhileRecording: true,
   });
 
   assert.match(idleAgent, footprint.idle);
@@ -119,7 +107,7 @@ test("an idle Agent panel starts with the normal pill and expands only while lis
   assert.doesNotMatch(listeningAgent, /data-active/);
 });
 
-test("the waveform stays to the right of the identity across docks and voice modes", async () => {
+test("the timer stays to the right of the identity across docks and voice modes", async () => {
   const right = await renderPill("recording", true, "right");
   const left = await renderPill("recording", true, "left");
   const leftAgent = await renderPill("recording", true, "left", {
@@ -138,29 +126,8 @@ test("the waveform stays to the right of the identity across docks and voice mod
   for (const markup of [right, left, leftAgent, leftLiveTranscript]) {
     assert.doesNotMatch(markup, /flex-row-reverse/);
     assert.ok(markup.indexOf("voice-pill-identity-slot") >= 0);
-    assert.ok(markup.indexOf("voice-pill-waveform") > markup.indexOf("voice-pill-identity-slot"));
+    assert.ok(markup.indexOf("voice-pill-timer") > markup.indexOf("voice-pill-identity-slot"));
   }
-});
-
-test("the collapsed Live Transcript pill transitions its logo into an expand chevron", async () => {
-  const resting = await renderPill("recording", true);
-  const hovered = await renderPill("recording", true, "right", {
-    showExpandChevron: true,
-  });
-  const leftHovered = await renderPill("recording", true, "left", {
-    showExpandChevron: true,
-  });
-
-  assert.doesNotMatch(resting, /data-expand-chevron/);
-  assert.match(resting, /voice-pill-identity-logo[^"\n]*scale-100 opacity-100/);
-  assert.match(resting, /voice-pill-expand-chevron[^"\n]*opacity-0/);
-  assert.match(hovered, /data-expand-chevron="true"/);
-  assert.match(hovered, /voice-pill-identity-logo[^"\n]*opacity-0/);
-  assert.match(hovered, /voice-pill-expand-chevron[^"\n]*scale-100 opacity-100/);
-  assert.doesNotMatch(leftHovered, /flex-row-reverse/);
-  assert.ok(
-    leftHovered.indexOf("voice-pill-expand-chevron") < leftHovered.indexOf("voice-pill-waveform")
-  );
 });
 
 test("the idle pill keeps the logo at normal foreground strength", async () => {
@@ -184,7 +151,7 @@ test("the floating hover pill changes surface treatment without zooming", async 
   assert.match(hovered, /<svg width="22" height="22"/);
 });
 
-test("the waveform pill keeps the normal compact logo footprint", async () => {
+test("the recording pill keeps the normal compact logo footprint", async () => {
   const idle = await renderPill("idle", false);
   const recording = await renderPill("recording", true);
   const liveTranscript = await renderPill("recording", true, "right", {
@@ -207,54 +174,33 @@ test("an interactive voice pill is keyboard focusable", async () => {
   assert.match(interactive, /tabindex="0"/);
 });
 
-test("the waveform uses foreground contrast, thin hairline caps, and adaptive dynamic range", async () => {
+const timerText = (markup) => markup.match(/voice-pill-timer.*?<span[^>]*>([^<]*)<\/span>/)?.[1];
+
+test("the recording pill shows only the elapsed time beside the mark", async () => {
   const recording = await renderPill("recording", true);
-  const {
-    WAVEFORM_BAR_MIN_PX,
-    WAVEFORM_BAR_MAX_PX,
-    WAVEFORM_QUIET_OPACITY,
-    createWaveformLevelTracker,
-    resolveWaveformBarHeight,
-  } = await import("../../src/components/dictation/waveformMath.ts");
 
-  assert.match(recording, /relative shrink-0 overflow-hidden text-primary/);
-  assert.equal(
-    (recording.match(/w-\[2px\] shrink-0 rounded-full bg-current/g) || []).length,
-    await totalWaveBars()
-  );
-  assert.equal(WAVEFORM_BAR_MIN_PX, 2);
-  assert.equal(WAVEFORM_BAR_MAX_PX, 22);
-  assert.equal(resolveWaveformBarHeight(0), WAVEFORM_BAR_MIN_PX);
-  assert.equal(resolveWaveformBarHeight(1), WAVEFORM_BAR_MAX_PX);
-  assert.ok(resolveWaveformBarHeight(0.15) > 20);
-
-  // Quiet Bluetooth headsets (e.g. AirPods HFP at 0.006-0.022 RMS) should reach
-  // full dynamic height while silence/hiss stays at the muted dotted baseline.
-  const headsetTracker = createWaveformLevelTracker();
-  const quiet = headsetTracker.next(0.0012);
-  assert.equal(quiet.heightPx, WAVEFORM_BAR_MIN_PX);
-  assert.equal(quiet.opacity, WAVEFORM_QUIET_OPACITY);
-  const airpodsPeak = headsetTracker.next(0.018);
-  assert.ok(airpodsPeak.heightPx > 18, `expected AirPods peak > 18px, got ${airpodsPeak.heightPx}`);
-  assert.ok(airpodsPeak.opacity >= 0.85);
-
-  // Hot built-in/USB mics adapt their ceiling upward so moderate syllables stay
-  // visually distinct from loud peaks instead of clipping into a flat wall.
-  const desktopTracker = createWaveformLevelTracker();
-  const loudPeak = desktopTracker.next(0.14);
-  const midSyllable = desktopTracker.next(0.045);
-  assert.ok(loudPeak.heightPx > 21);
-  assert.ok(midSyllable.heightPx < loudPeak.heightPx - 6);
-  assert.ok(midSyllable.heightPx > 8);
+  assert.equal(timerText(recording), "0:00");
+  assert.match(recording, /voice-pill-timer.*tabular-nums[^"]*opacity-100/);
+  assert.doesNotMatch(recording, /waveform/);
 });
 
-test("reconnecting mic keeps the live waveform lane clean instead of flashing the resting silhouette", async () => {
+test("the timer stays hidden until the pill has expanded, and outside a recording", async () => {
+  for (const markup of [
+    await renderPill("recording", true, "right", { timerVisible: false }),
+    await renderPill("idle", false),
+    await renderPill("thinking", false),
+  ]) {
+    assert.match(markup, /voice-pill-timer.*tabular-nums[^"]*opacity-0/);
+  }
+});
+
+test("a reconnecting mic keeps the elapsed time on the pill", async () => {
+  const footprint = await pillFootprints();
   const unavailable = await renderPill("unavailable", true);
 
   assert.match(unavailable, /border-2 border-text-primary\/30 animate-pulse/);
-  // No 1px divider or resting silhouette popping in during brief reconnects.
-  assert.doesNotMatch(unavailable, /width:1px;margin-left:4px/);
-  assert.match(unavailable, /style="opacity:0" aria-hidden="true"><span/);
+  assert.match(unavailable, footprint.recording);
+  assert.match(unavailable, /voice-pill-timer.*tabular-nums[^"]*opacity-100/);
 });
 
 test("Live Transcript hands visual border ownership to the shared panel", async () => {
@@ -269,7 +215,7 @@ test("Live Transcript hands visual border ownership to the shared panel", async 
   assert.doesNotMatch(standalone, /data-integrated-with-panel/);
 });
 
-test("Agent Mode uses the supplied mark, a purple perimeter glow, and a neutral waveform", async () => {
+test("Agent Mode uses the supplied mark, a purple perimeter glow, and a neutral timer", async () => {
   const agentRecording = await renderPill("recording", true, "right", {
     agentMode: true,
   });
@@ -293,10 +239,6 @@ test("Agent Mode uses the supplied mark, a purple perimeter glow, and a neutral 
   assert.match(agentRecording, /voice-identity-final-agent/);
   assert.ok(agentRecording.includes(`d="${AGENT_MODE_PATH}"`));
   assert.doesNotMatch(agentRecording, /agent-waveform-background|text-agent-brand/);
-  assert.equal(
-    (agentRecording.match(/w-\[2px\] shrink-0 rounded-full bg-current/g) || []).length,
-    await totalWaveBars()
-  );
   assert.doesNotMatch(normalRecording, /agent-waveform-background/);
 });
 
