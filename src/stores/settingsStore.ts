@@ -3520,7 +3520,9 @@ const SECRET_SCOPE_KEY_SETTERS = {
   chatAgentCustomApiKey: "setChatAgentCustomApiKey",
 } as const;
 
-const ROUTE_FIELDS = ["provider", "model", "cloudBaseUrl", "remoteUrl", "customApiKey"] as const;
+// A custom endpoint's URL or key alone is no choice yet: its model is picked last, and
+// until then the provider in effect is still the one inherited from dictation cleanup.
+const ROUTE_FIELDS = ["provider", "model", "remoteUrl"] as const;
 
 export function setResolvedLLMConfig(
   scope: InferenceScope,
@@ -3528,7 +3530,7 @@ export function setResolvedLLMConfig(
 ): void {
   const def: InferenceScopeDefinition = INFERENCE_SCOPES[scope];
   const updates: Partial<SettingsState> = {};
-  // A provider, model or endpoint picked for note formatting is a choice of its own:
+  // A provider, model or server picked for note formatting is a choice of its own:
   // keep the mode it was picked under, or the next cleanup switch would drag it along.
   const choosesRoute = ROUTE_FIELDS.some((field) => patch[field] !== undefined);
   if (scope === "noteFormatting" && !patch.mode && choosesRoute && followsCleanupMode()) {

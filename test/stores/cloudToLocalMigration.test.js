@@ -178,6 +178,7 @@ test("note formatting stops following cleanup once the user picks something for 
     { mode: "providers" },
     { provider: "anthropic", model: "claude-sonnet-5-6" },
     { model: "gpt-5-mini" },
+    { provider: "custom", model: "my-model" },
   ]) {
     const { storage, mod, note } = await loadStore(t, OWN_KEY_CLEANUP);
     mod.setResolvedLLMConfig("noteFormatting", patch);
@@ -187,9 +188,11 @@ test("note formatting stops following cleanup once the user picks something for 
   }
 });
 
-test("a thinking or effort setting alone doesn't stop note formatting following", async (t) => {
+test("thinking, effort or a half-entered endpoint doesn't stop note formatting following", async (t) => {
   const { storage, mod, note } = await loadStore(t, OWN_KEY_CLEANUP);
   mod.setResolvedLLMConfig("noteFormatting", { reasoningEffort: "low", disableThinking: true });
+  mod.setResolvedLLMConfig("noteFormatting", { cloudBaseUrl: "https://llm.example.com/v1" });
+  mod.setResolvedLLMConfig("noteFormatting", { customApiKey: "fake" });
   assert.equal(storage.getItem("noteFormattingMode"), null);
   mod.setResolvedLLMConfig("dictationCleanup", { mode: "self-hosted" });
   assert.equal(note().mode, "self-hosted");
