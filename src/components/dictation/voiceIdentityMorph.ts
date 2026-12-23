@@ -16,22 +16,32 @@ interface MorphPair {
   to: CubicPath;
 }
 
+// The brand ring, whose line dips into a háček at the top. The dip is deeper
+// than in BrandMarkIcon so that it still reads at the pill's 22 px.
 const LISTENING_RING: CubicPath = {
   start: [4.929, 19.071],
   curves: [
     [1.024, 15.166, 1.024, 8.834, 4.929, 4.929],
-    [8.834, 1.024, 15.166, 1.024, 19.071, 4.929],
+    [5.818, 4.04, 6.866, 3.327, 8.019, 2.827],
+    [9.346, 3.899, 10.673, 4.972, 12, 6.045],
+    [13.327, 4.972, 14.654, 3.899, 15.981, 2.827],
+    [17.134, 3.327, 18.182, 4.04, 19.071, 4.929],
     [22.976, 8.834, 22.976, 15.166, 19.071, 19.071],
     [15.166, 22.976, 8.834, 22.976, 4.929, 19.071],
   ],
   closed: true,
 };
 
+// One curve per LISTENING_RING curve: the leaf's right edge is split in four to
+// receive the ring's dip.
 const AGENT_LEAF_CONTOUR: CubicPath = {
   start: [6.1, 19.8],
   curves: [
     [7.2, 13, 10.8, 6.1, 20.4, 5.1],
-    [19.7, 7.5, 18.9, 10.1, 17.3, 11.5],
+    [20.225, 5.7, 20.044, 6.313, 19.845, 6.916],
+    [19.647, 7.519, 19.431, 8.112, 19.188, 8.675],
+    [18.944, 9.237, 18.672, 9.769, 18.361, 10.247],
+    [18.05, 10.725, 17.7, 11.15, 17.3, 11.5],
     [15.5, 13.2, 13.2, 14.3, 10.4, 14.8],
     [8.3, 15.1, 7.2, 17.1, 6.1, 19.8],
   ],
@@ -41,19 +51,19 @@ const AGENT_LEAF_CONTOUR: CubicPath = {
 const MORPH_PATHS = {
   shell: { from: LISTENING_RING, to: AGENT_LEAF_CONTOUR },
   leftBar: {
-    from: { start: [8.75, 10], curves: [[8.75, 11.2, 8.75, 12.8, 8.75, 14]] },
+    from: { start: [8.75, 10.6], curves: [[8.75, 11.8, 8.75, 13.2, 8.75, 14.4]] },
     to: { start: [4.7, 7.1], curves: [[5.8, 7.1, 7.1, 7.1, 8.3, 7.1]] },
   },
   centerBar: {
-    from: { start: [12, 8], curves: [[12, 10.2, 12, 13.8, 12, 16]] },
+    from: { start: [12, 9.7], curves: [[12, 11.7, 12, 14.3, 12, 16.3]] },
     to: { start: [6.4, 19], curves: [[9.1, 13.2, 13.6, 8.2, 19.4, 5.5]] },
   },
   rightBar: {
-    from: { start: [15.25, 10], curves: [[15.25, 11.2, 15.25, 12.8, 15.25, 14]] },
+    from: { start: [15.25, 10.6], curves: [[15.25, 11.8, 15.25, 13.2, 15.25, 14.4]] },
     to: { start: [10.3, 14], curves: [[12.2, 14, 14.8, 12.3, 16.8, 9.7]] },
   },
   sparkCross: {
-    from: { start: [8.75, 10], curves: [[8.75, 11.2, 8.75, 12.8, 8.75, 14]] },
+    from: { start: [8.75, 10.6], curves: [[8.75, 11.8, 8.75, 13.2, 8.75, 14.4]] },
     to: { start: [6.5, 5.2], curves: [[6.5, 6.3, 6.5, 7.8, 6.5, 8.9]] },
   },
 } satisfies Record<string, MorphPair>;

@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14B88A"/><stop offset="1" stop-color="#05624A"/></linearGradient></defs><rect width="1024" height="1024" rx="241" fill="url(#g)"/><g stroke="#fff" stroke-width="77" stroke-linecap="round" stroke-linejoin="round" fill="none">
-<path d="M425 146 L512 211 L599 146"/>
-<path d="M276 593V693"/><path d="M394 519V767"/><path d="M512 407V879"/><path d="M630 519V767"/><path d="M748 593V693"/>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14B88A"/><stop offset="1" stop-color="#05624A"/></linearGradient></defs><rect width="1024" height="1024" rx="241" fill="url(#g)"/><g stroke="#fff" stroke-width="74" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M599 210A314 314 0 1 1 425 210L512 275Z"/><path d="M512 383V641"/><path d="M627 457V568"/><path d="M397 457V568"/></g></svg>
