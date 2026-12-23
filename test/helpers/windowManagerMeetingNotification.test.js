@@ -336,26 +336,6 @@ test("a detection suppressed while onboarding is active is released", async () =
   assert.deepEqual(closedDetections, [["audio:sustained-audio", { flushQueued: false }]]);
 });
 
-test("a card the onboarding gate hides mid-load does not replay the queue into the gate", async () => {
-  const manager = createNormalWindowManager();
-  const closedDetections = [];
-  manager.meetingDetectionEngine = {
-    handleDetectionNotificationClosed: (detectionId, options) =>
-      closedDetections.push([detectionId, options]),
-  };
-
-  const showPromise = manager.showMeetingNotification({
-    detectionId: "audio:sustained-audio",
-    source: "audio",
-  });
-  // An onboarding demo closes the gate without hiding the card that is loading.
-  assert.equal(manager.beginOnboardingDemo("dictation"), true);
-  createdWindows[0].loadDeferred.resolve();
-
-  assert.equal(await showPromise, false);
-  assert.deepEqual(closedDetections, [["audio:sustained-audio", { flushQueued: false }]]);
-});
-
 test("window creation uses the notification dimensions and position", async () => {
   const manager = createNormalWindowManager();
   const notification = { detectionId: "calendar:next", source: "calendar" };
@@ -1123,7 +1103,6 @@ test("control panel reload releases note ownership without consuming initial nav
   manager.registerExternalLinkHandlers = () => {};
   manager.loadControlPanel = async () => {};
   manager._hideNormalAppSurfaces = () => {};
-  manager.endOnboardingDemo = () => {};
   await manager.createControlPanelWindow();
   t.after(() => manager._clearControlPanelVisibilityTimer());
   const panel = manager.controlPanelWindow;

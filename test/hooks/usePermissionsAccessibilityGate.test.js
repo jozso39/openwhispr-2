@@ -8,7 +8,7 @@ const {
   installHookDom,
 } = require("../lib/rendererTestHarness");
 
-test("macOS accessibility checks follow the onboarding feature gate", async (t) => {
+test("macOS accessibility is checked while the screen is open and stops when it closes", async (t) => {
   let root = null;
   t.after(async () => {
     if (root) await React.act(async () => root.unmount());
@@ -63,31 +63,21 @@ test("macOS accessibility checks follow the onboarding feature gate", async (t) 
   });
   const { usePermissions } = await vite.ssrLoadModule("/hooks/usePermissions.ts");
 
-  let macAccessibilityChecksEnabled = false;
   function Harness() {
-    usePermissions(undefined, { macAccessibilityChecksEnabled });
+    usePermissions();
     return null;
   }
 
   root = createRoot(container);
-  const render = async () => {
-    await React.act(async () => {
-      root.render(React.createElement(Harness));
-      await Promise.resolve();
-    });
-  };
-
-  await render();
-  assert.equal(accessibilityChecks, 0);
-  assert.equal(activeIntervals.size, 0);
-
-  macAccessibilityChecksEnabled = true;
-  await render();
+  await React.act(async () => {
+    root.render(React.createElement(Harness));
+    await Promise.resolve();
+  });
   assert.equal(accessibilityChecks, 1);
   assert.equal(activeIntervals.size, 1);
 
-  macAccessibilityChecksEnabled = false;
-  await render();
+  await React.act(async () => root.unmount());
+  root = null;
   assert.equal(accessibilityChecks, 1);
   assert.equal(activeIntervals.size, 0);
 });

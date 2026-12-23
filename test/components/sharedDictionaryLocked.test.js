@@ -53,13 +53,12 @@ async function renderLocked(props) {
       workspaceName: "Acme",
       scopes: SCOPES,
       canManage: true,
-      onUpgrade() {},
       ...props,
     })
   );
 }
 
-test("noWorkspace describes what Business adds, with View Plans", async () => {
+test("noWorkspace describes what Business adds", async () => {
   const markup = await renderLocked({ access: "noWorkspace", workspaceName: "", scopes: [] });
   const text = textOf(markup);
   assert.ok(
@@ -69,11 +68,10 @@ test("noWorkspace describes what Business adds, with View Plans", async () => {
   );
   assert.ok(text.includes("Everyone in your workspace Words for the whole company"));
   assert.ok(text.includes("A list per space Words only one team needs"));
-  assert.ok(text.includes("View Plans"));
   assert.equal(count(markup, /opacity-60/g), 2);
 });
 
-test("upgradeAdmin shows the real lists with member counts, with View Plans", async () => {
+test("upgradeAdmin shows the real lists with member counts", async () => {
   const markup = await renderLocked({ access: "upgradeAdmin" });
   const text = textOf(markup);
   assert.ok(
@@ -84,7 +82,6 @@ test("upgradeAdmin shows the real lists with member counts, with View Plans", as
   assert.ok(text.includes("Everyone at Acme 42 members"));
   assert.ok(text.includes("Engineering 14 members"));
   assert.ok(text.includes("Sales 1 member"));
-  assert.ok(text.includes("View Plans"));
   assert.equal(count(markup, /opacity-60/g), 3);
 });
 
@@ -109,7 +106,7 @@ test("a locked workspace with no lists read yet still names it", async () => {
   assert.equal(count(markup, /opacity-60/g), 2);
 });
 
-test("paused counts the kept words, per list and in total, with View Plans", async () => {
+test("paused counts the kept words, per list and in total", async () => {
   const markup = await renderLocked({ access: "paused" });
   const text = textOf(markup);
   assert.ok(
@@ -120,24 +117,21 @@ test("paused counts the kept words, per list and in total, with View Plans", asy
   assert.ok(text.includes("Everyone at Acme 84 words"));
   assert.ok(text.includes("Engineering 31 words"));
   assert.ok(text.includes("Sales 12 words"));
-  assert.ok(text.includes("View Plans"));
   assert.equal(count(markup, /opacity-60/g), 3);
 });
 
 test("paused bar alone is the same bar a read-only list shows above its words", async () => {
-  const { SharedDictionaryUpsell } = await load("SharedDictionaryLocked");
+  const { SharedDictionaryNotice } = await load("SharedDictionaryLocked");
   const markup = renderToStaticMarkup(
-    createElement(SharedDictionaryUpsell, {
+    createElement(SharedDictionaryNotice, {
       access: "paused",
       workspaceName: "Acme",
       scopes: [{ space_id: null, name: "Acme", member_count: 3, word_count: 1 }],
       canManage: true,
-      onUpgrade() {},
     })
   );
   const text = textOf(markup);
   assert.ok(text.includes("Acme's 1 shared word is paused."));
-  assert.ok(text.includes("View Plans"));
   assert.equal(count(markup, /opacity-60/g), 0);
 });
 

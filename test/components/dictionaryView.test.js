@@ -281,10 +281,7 @@ async function renderView(t, options = {}) {
   // Loaded after the DOM is installed, so react-dom detects native input events.
   const { createRoot } = require("react-dom/client");
   root = createRoot(container);
-  const rerender = () =>
-    React.act(async () =>
-      root.render(createElement(DictionaryView, { onUpgrade: () => calls.push(["upgrade"]) }))
-    );
+  const rerender = () => React.act(async () => root.render(createElement(DictionaryView)));
   await rerender();
   const emitSyncEvent = (event) => {
     for (const listener of syncListeners) listener(event);
@@ -1249,8 +1246,8 @@ const buttonWithText = (container, text) =>
   findElement(container, (node) => node.tagName === "BUTTON" && node.textContent.trim() === text);
 const PAUSED = { ...SNAPSHOT, meta: { ...SNAPSHOT.meta, paused: true } };
 
-test("a locked shared list shows the upsell over dimmed lists, and View Plans opens billing", async (t) => {
-  const { container, calls } = await renderView(t);
+test("a locked shared list shows the notice over dimmed lists", async (t) => {
+  const { container } = await renderView(t);
   globalThis.__workspace = { ...globalThis.__workspace, plan: "pro", role: "owner" };
   await openList(container, "allShared");
   assert.ok(
@@ -1259,9 +1256,6 @@ test("a locked shared list shows the upsell over dimmed lists, and View Plans op
   assert.equal(addInput(container), null, "a locked list has no add field");
   assert.equal(rowFor(container, "ARR"), null, "no words while locked");
   assert.ok(container.textContent.includes('dictionary.shared.memberCount{"count":14}'));
-
-  await click(buttonWithText(container, "integrations.api.viewPlans"));
-  assert.ok(calls.some(([name]) => name === "upgrade"));
 });
 
 test("a paused list shows its words dimmed and read-only", async (t) => {

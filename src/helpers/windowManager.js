@@ -1144,8 +1144,9 @@ class WindowManager {
     this._sendDictationToggle("toggle-dictation");
   }
 
-  // The assistant lives in its own window, which refuses the hotkey during onboarding.
+  // The assistant lives in its own window; its hotkey does nothing during onboarding.
   sendToggleVoiceAgent() {
+    if (this._onboardingActive) return;
     this.agentWindow?.handleHotkey();
   }
 

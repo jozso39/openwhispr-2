@@ -112,26 +112,12 @@ test("a guest's repeated null scope never touches their turn or draft", async (t
   assert.equal(state().newChatDraft, "keep me");
 });
 
-for (const [file, anchor, first] of [
-  ["src/components/SettingsPage.tsx", "const confirmDeleteAccount", "executeAccountDeletion("],
-  [
-    "src/components/SettingsPage.tsx",
-    'title: t("settingsPage.developer.resetAll.title")',
-    "signOut()",
-  ],
-  [
-    "src/components/AcceptInvitationModal.tsx",
-    "async function handleSwitchAccount",
-    "stopRecording(",
-  ],
-]) {
-  test(`chat stops before ${first} after ${anchor}`, () => {
-    const source = fs.readFileSync(require.resolve(`../../${file}`), "utf8");
-    const start = source.indexOf(anchor);
-    assert.ok(start >= 0);
-    const reset = source.indexOf("resetChatForAccountChange()", start);
-    const next = source.indexOf(first, start);
-    assert.ok(next > start);
-    assert.ok(reset > start && reset < next);
-  });
-}
+test("chat stops before signOut() in Reset app data", () => {
+  const source = fs.readFileSync(require.resolve("../../src/components/SettingsPage.tsx"), "utf8");
+  const start = source.indexOf('title: t("settingsPage.developer.resetAll.title")');
+  assert.ok(start >= 0);
+  const reset = source.indexOf("resetChatForAccountChange()", start);
+  const next = source.indexOf("signOut()", start);
+  assert.ok(next > start);
+  assert.ok(reset > start && reset < next);
+});

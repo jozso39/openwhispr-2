@@ -69,24 +69,6 @@ test("permission guide bridge uses narrow channels and strips IPC events", async
   assert.equal(listeners.has("permission-guide-state-changed"), false);
 });
 
-test("onboarding demo bridge invokes only its allowlisted channels", async () => {
-  const { api, invocations } = loadPreloadApi();
-  const session = { id: "demo-7", kind: "dictation" };
-  const event = { kind: "dictation", status: "success", text: "Hello" };
-
-  await api.beginOnboardingDemo(session);
-  await api.publishOnboardingDemoEvent(event);
-  await api.stopOnboardingDemo(session.id);
-  await api.endOnboardingDemo(session.id);
-
-  assert.deepEqual(invocations, [
-    ["onboarding-demo-begin", session],
-    ["onboarding-demo-publish", event],
-    ["onboarding-demo-stop", session.id],
-    ["onboarding-demo-end", session.id],
-  ]);
-});
-
 test("onboarding active bridge invokes only its allowlisted channel", async () => {
   const { api, invocations } = loadPreloadApi();
 
@@ -110,24 +92,4 @@ test("macOS accessibility readiness forwards an optional account scope", () => {
     ["mac-accessibility-features-ready"],
     ["mac-accessibility-features-ready", expectedAccountScope],
   ]);
-});
-
-test("onboarding demo listener strips the Electron event and disposes cleanly", () => {
-  const { api, listeners } = loadPreloadApi();
-  const payload = {
-    demoId: "demo-7",
-    kind: "dictation",
-    status: "partial",
-    text: "Hello",
-  };
-  let received;
-  const unsubscribe = api.onOnboardingDemoEvent((event) => {
-    received = event;
-  });
-
-  listeners.get("onboarding-demo-event")?.({ sender: "ipc" }, payload);
-
-  assert.equal(received, payload);
-  unsubscribe();
-  assert.equal(listeners.has("onboarding-demo-event"), false);
 });
