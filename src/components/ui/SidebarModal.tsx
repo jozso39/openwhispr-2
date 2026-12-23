@@ -29,15 +29,7 @@ interface SidebarModalProps<T extends string> {
   onSectionChange: (section: T) => void;
   children: React.ReactNode;
   sidebarWidth?: string;
-  wide?: boolean;
   version?: string;
-  /** Rendered above the nav (hidden in compact mode), e.g. account identity. */
-  header?: React.ReactNode;
-  /**
-   * Rendered at the top of the narrow rail in compact mode, where `header` is hidden. It takes
-   * the same slot, so when both are the same component it keeps its state across the switch.
-   */
-  compactHeader?: React.ReactNode;
   /**
    * Account-level notice, e.g. an organization-managed policy. Sits under the
    * header in the sidebar; when the sidebar is compact it collapses to an icon
@@ -55,10 +47,7 @@ export default function SidebarModal<T extends string>({
   onSectionChange,
   children,
   sidebarWidth = "w-[226px]",
-  wide = false,
   version,
-  header,
-  compactHeader,
   notice,
 }: SidebarModalProps<T>) {
   const { t } = useTranslation();
@@ -165,7 +154,7 @@ export default function SidebarModal<T extends string>({
           }}
           className={cn(
             "fixed left-[50%] top-[50%] z-50 max-h-[85vh] translate-x-[-50%] translate-y-[-50%] rounded-xl p-0 overflow-hidden outline-none bg-surface-primary border border-default shadow-[0_25px_50px_-12px_rgba(0,0,0,0.25)] dark:bg-surface-secondary dark:shadow-[0_25px_60px_-12px_rgba(0,0,0,0.5),0_0_0_1px_rgba(255,255,255,0.05)] duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-98 data-[state=open]:zoom-in-98",
-            wide ? "w-[95vw] max-w-[1180px]" : "w-[90vw] max-w-[1020px]"
+            "w-[90vw] max-w-[1020px]"
           )}
         >
           <div className="relative h-full max-h-[85vh] overflow-hidden">
@@ -189,14 +178,8 @@ export default function SidebarModal<T extends string>({
               <div
                 className={`${actualSidebarWidth} shrink-0 border-e border-default/70 dark:border-default flex flex-col bg-surface-secondary transition-[width] duration-200 ease-out`}
               >
-                {/* Identity / custom header */}
-                {(isCompact ? compactHeader : header) && (
-                  <div className={isCompact ? "flex justify-center px-1.5 pt-4" : "px-4 pt-5 pb-1"}>
-                    {isCompact ? compactHeader : header}
-                  </div>
-                )}
                 {notice && !isCompact && (
-                  <div className="flex justify-center px-4 pb-1">
+                  <div className="flex justify-center px-4 pt-5 pb-1">
                     <span
                       aria-hidden="true"
                       title={notice.description}
@@ -212,7 +195,7 @@ export default function SidebarModal<T extends string>({
                 {/* Navigation */}
                 <nav
                   className={`relative flex-1 pb-2 overflow-y-auto ${
-                    isCompact ? (compactHeader ? "px-1.5 pt-2" : "px-1.5 pt-4") : "px-2 pt-3"
+                    isCompact ? "px-1.5 pt-4" : "px-2 pt-3"
                   }`}
                 >
                   {groupedItems.map((group, groupIndex) => (
@@ -308,13 +291,7 @@ export default function SidebarModal<T extends string>({
                 <SettingsLayoutProvider value={layoutValue}>
                   {/* The close button (and compact notice badge) float over this column's top corner
                       (top-4, 26px tall); pt-[22px] centres a text-xs heading (line-height 1.15) on that row. */}
-                  {/* A page marked data-settings-fill (People) takes the column's height, so its own
-                      table scrolls under a fixed header instead of the whole column. */}
-                  <div
-                    className={`${isCompact ? "p-4" : wide ? "px-7 pb-5" : "px-14 pb-5"} pt-[22px] has-[[data-settings-fill]]:flex has-[[data-settings-fill]]:h-full has-[[data-settings-fill]]:flex-col`}
-                  >
-                    {children}
-                  </div>
+                  <div className={`${isCompact ? "p-4" : "px-14 pb-5"} pt-[22px]`}>{children}</div>
                 </SettingsLayoutProvider>
               </div>
             </div>

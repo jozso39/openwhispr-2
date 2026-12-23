@@ -913,8 +913,8 @@ export const useAudioRecording = (toast, options = {}) => {
 
           // Spoken under an account that has since been replaced. Its row is saved
           // as that account's, so the snippets now loaded (the next account's)
-          // must not expand into it, and neither the agent window nor the
-          // onboarding demo may answer it for the next account.
+          // must not expand into it, and the agent window may not answer it for the
+          // next account.
           const outlivedAccount =
             (result.assistantConversation || getSettings().snippets?.length > 0) &&
             (await window.electronAPI?.accountChangedSince?.(result.analyticsOccurredAt));
@@ -1281,10 +1281,9 @@ export const useAudioRecording = (toast, options = {}) => {
           }
 
           // Cleanup can be missing or can fail whether or not the paste landed
-          // (#2631, #1003), so the toast is told which. The onboarding demo's
-          // paste is a no-op into its own text box, so it reports nothing there.
-          // A paste held back behind a newer dictation stays quiet too: that
-          // recording owns the pill, and an unconfigured warning stays unspent.
+          // (#2631, #1003), so the toast is told which. A paste held
+          // back behind a newer dictation stays quiet: that recording owns the
+          // pill, and an unconfigured warning stays unspent.
           if (
             result.cleanupFailure &&
             !heldBehindNewerDictation &&

@@ -47,7 +47,7 @@ export type { ToolDefinition, ToolResult } from "./ToolRegistry";
 interface ToolRegistrySettings {
   isSignedIn: boolean;
   cloudBackupEnabled: boolean;
-  /** Disabled for onboarding demos; supported normal chat surfaces default to enabled. */
+  /** Supported normal chat surfaces default to enabled. */
   productHelpEnabled?: boolean;
   calendarConnected: boolean;
   /** Pins search_notes to a container (overview chat); the LLM cannot widen it. */

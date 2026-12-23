@@ -83,8 +83,6 @@ export interface HotkeySettings {
 }
 
 export interface OnboardingSettings {
-  onboardingUseCases: string[];
-  onboardingUseCaseNote: string;
   spokenLanguages: string[];
 }
 

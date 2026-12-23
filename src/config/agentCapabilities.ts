@@ -48,7 +48,7 @@ export interface UnavailableCapabilityInput {
   isSignedIn: boolean;
   webSearch: { allowed: boolean; blockedByOrg: boolean };
   calendarConnected: boolean;
-  /** Omitted on surfaces that never offer connectors (container chat, onboarding demo). */
+  /** Omitted on surfaces that never offer connectors (container chat). */
   connectors?: {
     hasPlan: boolean;
     allowed: boolean;

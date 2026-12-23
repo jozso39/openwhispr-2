@@ -312,11 +312,10 @@ export interface ChatTurnOptions {
   allowNoteApprovals?: boolean;
   /**
    * Name capabilities that exist but aren't usable here, and how to turn them
-   * on. Off only where the request already says what to do without them (the
-   * onboarding demo answers with suggested times instead).
+   * on. Off only where the request already says what to do without them.
    */
   nameUnavailableCapabilities?: boolean;
-  /** Disable product-help tools on guided surfaces such as the onboarding demo. */
+  /** Disable product-help tools on guided surfaces. */
   productHelpEnabled?: boolean;
   /** The user's skills reach the model. Off unless a surface opts in. */
   skillsEnabled?: boolean;
