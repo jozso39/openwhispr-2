@@ -1457,6 +1457,15 @@ class DatabaseManager {
       } catch (err) {
         if (!err.message.includes("duplicate column")) throw err;
       }
+      // The mode a dictation was made in and the language it is in. The name stays readable
+      // once the mode is renamed or deleted; the id is what a retry looks up.
+      for (const column of ["language_profile_id", "language_profile_name", "language"]) {
+        try {
+          this.db.exec(`ALTER TABLE transcriptions ADD COLUMN ${column} TEXT`);
+        } catch (err) {
+          if (!err.message.includes("duplicate column")) throw err;
+        }
+      }
 
       this.db.exec(`
         CREATE TABLE IF NOT EXISTS custom_dictionary (
@@ -3092,6 +3101,9 @@ class DatabaseManager {
       errorMessage = null,
       errorCode = null,
       routeKind = null,
+      languageProfileId = null,
+      languageProfileName = null,
+      language = null,
       clientTranscriptionId = randomUUID(),
       analyticsOccurredAt = null,
     } = {}
@@ -3112,8 +3124,9 @@ class DatabaseManager {
       const stmt = this.db.prepare(
         `INSERT INTO transcriptions (
            text, raw_text, status, error_message, error_code, route_kind,
+           language_profile_id, language_profile_name, language,
            client_transcription_id, timestamp, account_id
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), ?)`
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), ?)`
       );
       const result = stmt.run(
         text,
@@ -3122,6 +3135,9 @@ class DatabaseManager {
         errorMessage,
         errorCode,
         routeKind,
+        languageProfileId,
+        languageProfileName,
+        language,
         clientTranscriptionId,
         occurredAt,
         spokenUnder

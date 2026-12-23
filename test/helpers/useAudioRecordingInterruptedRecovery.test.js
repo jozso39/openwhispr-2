@@ -13,6 +13,7 @@ const {
 const FAKE_AUDIO_MANAGER_SOURCE = `
 export const recoveries = [];
 export default class FakeAudioManager {
+  captureLanguageProfile() {}
   getState() {
     return {};
   }

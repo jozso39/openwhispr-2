@@ -138,3 +138,25 @@ test("warm-up follows the mode in use for speech and cleanup, not for the other 
   const state = s.useSettingsStore.getState();
   assert.equal(s.selectWarmDictationState(state), state);
 });
+
+test("a retry runs in the mode that made the dictation, or in its language once that is gone", async (t) => {
+  const s = await loadStore(t, [
+    { id: "default" },
+    { id: "en", name: "English", language: "en", transcription: WHISPER },
+  ]);
+  const inMode = s.getRetrySettings({ language_profile_id: "en", language: "en" });
+  assert.equal(inMode.settings.whisperModel, "small");
+  assert.equal(inMode.languageProfile.id, "en");
+  assert.equal(inMode.deletedMode, undefined);
+
+  const gone = s.getRetrySettings({
+    language_profile_id: "old",
+    language_profile_name: "Old mode",
+    language: "sk",
+  });
+  assert.equal(gone.settings.whisperModel, "turbo");
+  assert.equal(gone.settings.preferredLanguage, "sk");
+  assert.equal(gone.deletedMode, "Old mode");
+
+  assert.deepEqual(s.getRetrySettings({}).settings, s.getSettings());
+});

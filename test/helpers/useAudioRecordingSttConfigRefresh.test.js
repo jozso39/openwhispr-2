@@ -20,6 +20,7 @@ export default class FakeAudioManager {
     globalThis.__sttRefreshManager = this;
   }
   setCallbacks(callbacks) { this.callbacks = callbacks; }
+  captureLanguageProfile() {}
   getState() { return { isRecording: false, isProcessing: false, isStreaming: false }; }
   isSttConfigStale() { return globalThis.__sttRefreshStale; }
   setSttConfig(config) { this.sttConfig = config; }
@@ -132,6 +133,7 @@ export default class FakeAudioManager {
     globalThis.__sttSwitchManager = this;
   }
   setCallbacks(callbacks) { this.callbacks = callbacks; }
+  captureLanguageProfile() {}
   getState() {
     const recording = Boolean(globalThis.__sttSwitchRecording);
     return { isRecording: recording, isProcessing: false, isStreaming: recording };

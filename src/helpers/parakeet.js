@@ -337,6 +337,13 @@ class ParakeetManager {
     return this.serverManager.startServer(modelName, language);
   }
 
+  isTranscribing() {
+    const { wsServer, coreMlServer, cohereOnnxServer } = this.serverManager;
+    return [wsServer, coreMlServer, cohereOnnxServer].some(
+      (server) => server?.activeTranscriptions.size > 0
+    );
+  }
+
   async stopServer() {
     await this._cancelBackgroundUpgrade();
     await this.serverManager?.stopServer?.();

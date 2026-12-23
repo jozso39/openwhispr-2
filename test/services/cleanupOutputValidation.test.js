@@ -108,6 +108,7 @@ test("cleanup validates completed provider output using the request's prompt set
   await t.test("history retry keeps the raw row on rejected cleanup, flags partials", async () => {
     setCustomPrompt("");
     useSettingsStore.setState({
+      useCleanupModel: true,
       cleanupMode: "local",
       cleanupProvider: "local",
       cleanupModel: "test-model",
@@ -167,6 +168,7 @@ test("cleanup validates completed provider output using the request's prompt set
     );
     const toasts = [];
     let displayedRow;
+    let dictation;
     const retry = vm.runInNewContext(`${code}\nretry`, {
       require: (id) => {
         if (id === "../services/ReasoningService") return { __esModule: true, default: service };
@@ -185,11 +187,13 @@ test("cleanup validates completed provider output using the request's prompt set
       limitBatchKeyterms,
       sarvamTranscriptLanguage: (await vite.ssrLoadModule("/utils/sarvam.js"))
         .sarvamTranscriptLanguage,
-      getSettings: settingsModule.getSettings,
+      getRetrySettings: settingsModule.getRetrySettings,
+      findTranscription: () => dictation,
+      languageProfileCleanupRequest: (await vite.ssrLoadModule("/utils/languageProfiles.ts"))
+        .languageProfileCleanupRequest,
       getManagedTranscriptionResolution: () => null,
       isTranscriptionContextAllowed: () => true,
       usePolicyStore,
-      useCleanupModel: true,
       getAgentName: () => "OpenWhispr",
       executeTranslationChain,
       shouldRunTranslateStep,
@@ -302,6 +306,48 @@ test("cleanup validates completed provider output using the request's prompt set
         JSON.stringify(options)
       );
     }
+
+    // The mode that made the dictation decides the retry, not the one active now.
+    const { createLanguageProfile } = await vite.ssrLoadModule("/utils/languageProfiles.ts");
+    useSettingsStore.setState({
+      languageProfiles: [
+        createLanguageProfile("default"),
+        createLanguageProfile("sk", {
+          language: "sk",
+          cleanupPrompt: "Mode prompt",
+          cleanup: { cleanupMode: "local", cleanupProvider: "local", cleanupModel: "mode-model" },
+        }),
+      ],
+    });
+    const cleanups = [];
+    window.electronAPI.retryTranscription = async (_id, settings) => {
+      retrySettings = settings;
+      return { success: true, transcription: row };
+    };
+    window.electronAPI.processLocalReasoning = async (_text, model, _agent, config) => {
+      cleanups.push([model, config.systemPrompt.includes("Mode prompt")]);
+      return { success: true, text: RAW };
+    };
+    dictation = { language_profile_id: "sk", language_profile_name: "Slovak", language: "sk" };
+    toasts.length = 0;
+    await retry(row.id);
+    assert.equal(retrySettings.preferredLanguage, "sk");
+    assert.deepEqual(cleanups, [["mode-model", true]]);
+    assert.deepEqual(shown(), [{ title: "controlPanel.history.retrySuccess" }]);
+
+    // A deleted mode leaves its language, and the retry says what happened.
+    useSettingsStore.setState({ languageProfiles: [createLanguageProfile("default")] });
+    toasts.length = 0;
+    await retry(row.id);
+    assert.equal(retrySettings.preferredLanguage, "sk");
+    assert.deepEqual(cleanups[1], ["test-model", false]);
+    assert.deepEqual(shown(), [
+      {
+        title: "controlPanel.history.retrySuccess",
+        description: "controlPanel.history.retryModeDeleted",
+      },
+    ]);
+    dictation = undefined;
 
     const chineseRaw = "這是繁體中文軟體";
     const chineseClean = "这是为什么？";

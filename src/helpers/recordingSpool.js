@@ -55,7 +55,8 @@ function discardSession(sessionId) {
   write((store) => store.delete(IDBKeyRange.bound([sessionId, 0], [sessionId, Infinity])));
 }
 
-export function startRecordingSpool(routeKind = null) {
+/** `history` is what the saved row keeps beside the audio (route, mode, language). */
+export function startRecordingSpool(history = {}) {
   const sessionId = crypto.randomUUID();
   const startedAt = Date.now();
   let seq = 0;
@@ -75,7 +76,7 @@ export function startRecordingSpool(routeKind = null) {
           seq: seq++,
           segment,
           mimeType,
-          routeKind,
+          history,
           startedAt,
           at: Date.now(),
           chunk,
@@ -111,7 +112,8 @@ export async function takeInterruptedRecordings() {
     if (!session) {
       session = {
         startedAt: row.startedAt,
-        routeKind: row.routeKind,
+        // Recordings spooled before modes existed carry only the route.
+        history: row.history ?? { routeKind: row.routeKind ?? null },
         lastAt: row.at,
         segments: [],
       };
@@ -126,7 +128,7 @@ export async function takeInterruptedRecordings() {
   return [...sessions].map(([sessionId, session]) => ({
     startedAt: session.startedAt,
     durationMs: session.lastAt - session.startedAt,
-    routeKind: session.routeKind,
+    history: session.history,
     segments: session.segments
       .filter(Boolean)
       .map(({ mimeType, chunks }) => new Blob(chunks, { type: mimeType })),

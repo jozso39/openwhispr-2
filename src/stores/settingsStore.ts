@@ -3992,6 +3992,32 @@ export function getLanguageProfile(id?: string | null): LanguageProfile {
   );
 }
 
+/**
+ * What a saved dictation is retried with: the mode that made it, as it is set up now. When
+ * that mode is gone, today's settings in the language the dictation was in, with the name to
+ * tell the user about. Rows from before modes, and translations, follow Settings.
+ */
+export function getRetrySettings(row: {
+  language_profile_id?: string | null;
+  language_profile_name?: string | null;
+  language?: string | null;
+}): { settings: SettingsState; languageProfile: LanguageProfile | null; deletedMode?: string } {
+  const id = row.language_profile_id;
+  if (!id) return { settings: getSettings(), languageProfile: null };
+  const languageProfile = useSettingsStore
+    .getState()
+    .languageProfiles.find((profile) => profile.id === id);
+  if (languageProfile) {
+    return { settings: getLanguageProfileSettings(languageProfile), languageProfile };
+  }
+  const settings = getSettings();
+  return {
+    settings: row.language ? { ...settings, preferredLanguage: row.language } : settings,
+    languageProfile: null,
+    deletedMode: row.language_profile_name ?? id,
+  };
+}
+
 const MEETING_MODEL_KEYS = {
   whisper: "meetingWhisperModel",
   nvidia: "meetingParakeetModel",
@@ -4445,16 +4471,15 @@ export function reconcileRetiredCloudModelSelections(): void {
   }
 }
 
-export function getEffectiveCleanupModel() {
-  const state = getSettings();
+export function getEffectiveCleanupModel(state = getSettings()) {
   if (selectIsCloudCleanupMode(state)) {
     return "";
   }
   return selectResolvedLLMConfig(state, "dictationCleanup").model;
 }
 
-export function isCloudCleanupMode() {
-  return selectIsCloudCleanupMode(getSettings());
+export function isCloudCleanupMode(state = getSettings()) {
+  return selectIsCloudCleanupMode(state);
 }
 
 export function isCloudDictationAgentMode() {

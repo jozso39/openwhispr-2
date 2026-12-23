@@ -155,3 +155,22 @@ test("a mode's model can be read and written by its selection key", () => {
   assert.equal(untouched, profiles[1]);
   assert.equal(modes.parseLanguageProfileSelectionKey("cleanupModel"), null);
 });
+
+test("history shows the mode and language only once there is a choice of modes", () => {
+  const { createLanguageProfile, dictationModeDetails } = modes;
+  const nameOf = (profile) => profile.name || "Default";
+  const one = [createLanguageProfile("default")];
+  const two = [...one, createLanguageProfile("en", { name: "English" })];
+  const row = { language_profile_id: "default", language_profile_name: "Default", language: "sk" };
+  assert.deepEqual(dictationModeDetails(row, one, nameOf), []);
+  assert.deepEqual(dictationModeDetails(row, two, nameOf), ["Default", "Slovak"]);
+  assert.deepEqual(
+    dictationModeDetails(
+      { language_profile_id: "gone", language_profile_name: "Old" },
+      one,
+      nameOf
+    ),
+    ["Old"]
+  );
+  assert.deepEqual(dictationModeDetails({ language: "sk" }, two, nameOf), []);
+});

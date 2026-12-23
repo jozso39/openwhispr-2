@@ -63,6 +63,7 @@ async function mount(t) {
       "/utils/visualFrame": "export async function waitForVisualFrames() {}",
       "/helpers/audioManager": `export default class FakeAudioManager {
       constructor() { this.voiceAgentRequested=false; this.sttConfig={success:true}; this.streamingFinalText="raw words"; this.starts=0; this.saves=0; globalThis.__pasteRecoveryManager=this; }
+      captureLanguageProfile() {}
       setCallbacks(callbacks) { this.callbacks=callbacks; }
       getState() { return { isRecording:false, isProcessing:false }; }
       shouldUseStreaming() { return false; }

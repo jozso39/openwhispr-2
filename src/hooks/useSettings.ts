@@ -5,6 +5,7 @@ import {
   initializeSettings,
   selectLocalServerPrefs,
   selectDictationSpeechPrefs,
+  selectWarmDictationState,
 } from "../stores/settingsStore";
 import logger from "../utils/logger";
 import { subscribeAgentNameChanges } from "../utils/agentName";
@@ -227,7 +228,9 @@ function useSettingsLifecycle(): AutoLearnCorrectionsValue {
 
   // Sync startup pre-warming preferences to main process. Every window sends
   // policy-effective local models for all scopes before main decides to stop the shared server.
-  const preferredLanguage = useSettingsStore((settings) => settings.preferredLanguage);
+  const preferredLanguage = useSettingsStore(
+    (settings) => selectWarmDictationState(settings).preferredLanguage
+  );
   const keepLocalModelLoaded = useSettingsStore((settings) => settings.keepLocalModelLoaded);
   const policySnapshot = usePolicySnapshot();
   const dictationSpeechPrefs = useSettingsStore(
@@ -244,7 +247,7 @@ function useSettingsLifecycle(): AutoLearnCorrectionsValue {
       ...selectDictationSpeechPrefs(useSettingsStore.getState(), policySnapshot),
     }))
   );
-  const localCleanupPrompt = useSettingsStore((state) => {
+  const localCleanupPrompt = useSettingsStore((rawState) => {
     if (
       !localServerPrefs.useCleanupModel ||
       localServerPrefs.cleanupMode !== "local" ||
@@ -252,6 +255,7 @@ function useSettingsLifecycle(): AutoLearnCorrectionsValue {
     ) {
       return undefined;
     }
+    const state = selectWarmDictationState(rawState);
     const sourceLanguage =
       state.useDictationTranslation && state.translationTargetLanguage?.trim()
         ? state.translationSourceLanguage
@@ -283,7 +287,8 @@ function useSettingsLifecycle(): AutoLearnCorrectionsValue {
       language,
       uiLanguage,
       null,
-      cleanupScript
+      cleanupScript,
+      state.customPrompts.cleanup || undefined
     );
   });
   const policySettled = isPolicySettled(policySnapshot);

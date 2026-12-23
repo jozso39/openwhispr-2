@@ -20,6 +20,7 @@ export default class FakeAudioManager {
     this.sttConfig = { success: true };
     FakeAudioManager.instance = this;
   }
+  captureLanguageProfile() {}
   getState() {
     return {};
   }

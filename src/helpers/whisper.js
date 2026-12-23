@@ -700,6 +700,10 @@ class WhisperManager extends EventEmitter {
     });
   }
 
+  isTranscribing() {
+    return this._activeTranscriptions > 0;
+  }
+
   async transcribeViaServer(audioBlob, model, language, initialPrompt = null, options = {}) {
     // Mark the server busy so a wake re-warm doesn't kill an in-flight dictation. See #766.
     this._activeTranscriptions += 1;

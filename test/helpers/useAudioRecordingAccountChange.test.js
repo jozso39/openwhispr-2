@@ -15,6 +15,7 @@ export default class FakeAudioManager {
   constructor() {
     managers.push(this);
   }
+  captureLanguageProfile() {}
   getState() {
     return {};
   }
@@ -329,7 +330,11 @@ for (const keepHistory of [true, false]) {
       [
         "Cleaned under the workspace",
         "cleaned under the workspace",
-        { clientTranscriptionId: "dictation-1", analyticsOccurredAt: "2026-12-01T10:00:00.000Z" },
+        {
+          clientTranscriptionId: "dictation-1",
+          languageProfile: null,
+          analyticsOccurredAt: "2026-12-01T10:00:00.000Z",
+        },
       ],
     ]);
     assert.equal(commands.length, 0);

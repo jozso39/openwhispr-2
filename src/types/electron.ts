@@ -465,6 +465,9 @@ export interface TranscriptionItem {
   error_message: string | null;
   error_code: TranscriptionErrorCode;
   route_kind?: string | null;
+  language_profile_id?: string | null;
+  language_profile_name?: string | null;
+  language?: string | null;
   client_transcription_id: string;
   account_id?: string | null;
   cloud_id: string | null;
@@ -2039,6 +2042,9 @@ declare global {
           status?: TranscriptionStatus;
           errorMessage?: string | null;
           errorCode?: TranscriptionErrorCode;
+          languageProfileId?: string | null;
+          languageProfileName?: string | null;
+          language?: string | null;
           clientTranscriptionId?: string;
           analyticsOccurredAt?: string;
         }

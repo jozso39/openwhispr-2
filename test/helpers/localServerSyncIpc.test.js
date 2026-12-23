@@ -139,8 +139,15 @@ function sync({ loaded, signedIn = false, policySettled = true, ...scopes }) {
 
 test("only a dictation speech engine change stops servers shared with local meetings", async (t) => {
   const stopped = [];
-  target.whisperManager = { stopServer: async () => stopped.push("whisper") };
-  target.parakeetManager = { stopServer: async () => stopped.push("parakeet") };
+  let uploading = false;
+  target.whisperManager = {
+    stopServer: async () => stopped.push("whisper"),
+    isTranscribing: () => uploading,
+  };
+  target.parakeetManager = {
+    stopServer: async () => stopped.push("parakeet"),
+    isTranscribing: () => false,
+  };
   t.after(() => {
     delete target.whisperManager;
     delete target.parakeetManager;
@@ -159,7 +166,19 @@ test("only a dictation speech engine change stops servers shared with local meet
   await sync({ ...local, localTranscriptionProvider: "whisper", model: "tiny" });
   assert.deepEqual(stopped.splice(0), ["parakeet"]);
   await sync({});
-  assert.deepEqual(stopped, ["whisper", "parakeet"], "an actual cloud switch still retires both");
+  assert.deepEqual(
+    stopped.splice(0),
+    ["whisper", "parakeet"],
+    "an actual cloud switch still retires both"
+  );
+
+  await sync({ ...local, localTranscriptionProvider: "whisper", model: "tiny" });
+  stopped.splice(0);
+  uploading = true;
+  await sync(local);
+  assert.deepEqual(stopped, [], "a mode on another engine leaves a running decode its server");
+  await sync({ ...local, localTranscriptionProvider: "whisper", model: "tiny" });
+  assert.deepEqual(stopped, ["parakeet"], "and coming back withdraws the pending stop");
 });
 
 test("a window sync keeps the server while another scope still needs its model", async () => {

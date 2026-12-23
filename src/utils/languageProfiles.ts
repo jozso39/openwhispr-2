@@ -7,6 +7,8 @@
  * notes read the same settings. Whatever a profile leaves unset follows Settings.
  */
 
+import { getLanguageLabel } from "./languageSupport";
+
 /** Settings a profile's own transcription model overrides, under their settings names. */
 export interface LanguageProfileTranscription {
   transcriptionMode: "local" | "providers";
@@ -219,6 +221,26 @@ export function fixedLanguageOf(profile: LanguageProfile | null | undefined): st
   return profile?.language && profile.language !== "auto" ? profile.language : undefined;
 }
 
+/**
+ * What a cleanup request names for a mode with its own prompt or model. Anything it leaves
+ * out falls back to Settings. `settings` are the ones the mode is already laid over.
+ */
+export function languageProfileCleanupRequest(
+  settings: LanguageProfileSettings & { cleanupCustomApiKey?: string },
+  profile: LanguageProfile | null | undefined
+): { cleanupPrompt?: string; provider?: string; baseUrl?: string; customApiKey?: string } {
+  if (!profile) return {};
+  // A policy may have replaced the mode's model with the managed one.
+  const ownModel = !!profile.cleanup && settings.cleanupMode === profile.cleanup.cleanupMode;
+  return {
+    ...(profile.cleanupPrompt ? { cleanupPrompt: profile.cleanupPrompt } : {}),
+    ...(ownModel ? { provider: settings.cleanupProvider } : {}),
+    ...(ownModel && settings.cleanupProvider === "custom"
+      ? { baseUrl: settings.cleanupCloudBaseUrl, customApiKey: settings.cleanupCustomApiKey }
+      : {}),
+  };
+}
+
 /** What "its own model" starts from: today's choice, when a profile can hold it. */
 export function seedTranscription(settings: LanguageProfileSettings): LanguageProfileTranscription {
   return normalizeTranscription(settings) as LanguageProfileTranscription;
@@ -270,17 +292,6 @@ export function languageProfileLabel(
   const place = String(index + 1);
   const letters = Array.from(label).slice(0, Math.max(0, LABEL_LENGTH - place.length));
   return `${letters.join("")}${place}`;
-}
-
-/** Everything saved about a profile with a dictation: its name survives its deletion. */
-export function languageProfileStamp(profile: LanguageProfile | null | undefined): {
-  languageProfileId: string | null;
-  languageProfileName: string | null;
-} {
-  return {
-    languageProfileId: profile?.id ?? null,
-    languageProfileName: profile?.name || null,
-  };
 }
 
 // --- Models picked inside profiles ---
@@ -394,4 +405,25 @@ export function withoutLocalSpeechModel(
       },
     };
   });
+}
+
+/**
+ * The mode and language to show with a saved dictation. Nothing while there is only the one
+ * built-in mode, which nobody chose; a deleted mode shows the name it was saved with.
+ */
+export function dictationModeDetails(
+  row: {
+    language_profile_id?: string | null;
+    language_profile_name?: string | null;
+    language?: string | null;
+  },
+  profiles: readonly LanguageProfile[],
+  nameOf: (profile: LanguageProfile) => string
+): string[] {
+  const id = row.language_profile_id;
+  if (!id) return [];
+  const profile = profiles.find((candidate) => candidate.id === id);
+  if (profile && profiles.length === 1) return [];
+  const name = profile ? nameOf(profile) : row.language_profile_name;
+  return [name, getLanguageLabel(row.language)].filter((part): part is string => !!part);
 }

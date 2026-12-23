@@ -632,7 +632,16 @@ function userTextOf(content) {
   return content.split("\n\nContext from the app for this message")[0];
 }
 
+// The mode exports of a mocked settings store that defines `getSettings`: no modes, so
+// every dictation follows the settings.
+const LANGUAGE_PROFILE_STORE_SOURCE = `
+export const getLanguageProfile = () => null;
+export const getLanguageProfileSettings = () => getSettings();
+export const useSettingsStore = { getState: () => ({}), subscribe: () => () => {} };
+`;
+
 module.exports = {
+  LANGUAGE_PROFILE_STORE_SOURCE,
   CLOUD_MEETING_STORAGE,
   SIGNED_OUT_AUTH_MOCK,
   addTeardown,

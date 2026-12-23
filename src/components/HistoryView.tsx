@@ -15,7 +15,8 @@ import type { TranscriptionItem as TranscriptionItemType } from "../types/electr
 import { formatDateGroup } from "../utils/dateFormatting";
 import { useUpcomingEvents } from "../hooks/useUpcomingEvents";
 import UpcomingMeetings from "./UpcomingMeetings";
-import { useSettingsStore } from "../stores/settingsStore";
+import { languageProfileName, useSettingsStore } from "../stores/settingsStore";
+import { dictationModeDetails } from "../utils/languageProfiles";
 import { effectiveLocalHistoryEnabled } from "../stores/policyRules";
 import { usePolicyStore } from "../stores/policyStore";
 import { useToneStylePrompt } from "../hooks/useToneStylePrompt";
@@ -63,6 +64,7 @@ function HistoryView({
   userName,
 }: HistoryViewProps) {
   const { t } = useTranslation();
+  const languageProfiles = useSettingsStore((s) => s.languageProfiles);
   const locale = useUiLocale();
   const personalDataRetentionEnabled = useSettingsStore((s) => s.dataRetentionEnabled);
   const dataRetentionEnabled = usePolicyStore((policyState) =>
@@ -234,6 +236,11 @@ function HistoryView({
                       <TranscriptionItem
                         key={item.id}
                         item={item}
+                        modeDetails={dictationModeDetails(
+                          item,
+                          languageProfiles,
+                          languageProfileName
+                        )}
                         onCopy={copyToClipboard}
                         onDelete={deleteTranscription}
                         onShowAudioInFolder={onShowAudioInFolder}

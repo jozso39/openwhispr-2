@@ -77,9 +77,12 @@ import { isStaleDeviceError } from "./staleMicDevice";
 import { describeMicStartError } from "./micStartError";
 import { shouldSaveDiscardedRecording } from "./discardedRecording";
 import { countSpokenWords, localDateKey, resolveAnalyticsMode } from "./analytics";
+import { fixedLanguageOf, languageProfileCleanupRequest } from "../utils/languageProfiles";
 import * as settingsStoreModule from "../stores/settingsStore";
 import {
+  getLanguageProfileSettings,
   getSettings,
+  languageProfileName,
   useSettingsStore,
   getEffectiveCleanupModel,
   isCloudCleanupMode,
@@ -447,7 +450,8 @@ function resolveReasoningRoute(
   translationRequested,
   screenContext,
   _detectedLanguage,
-  transcriptLanguage
+  transcriptLanguage,
+  languageProfile
 ) {
   const cleanup = selectResolvedLLMConfig(settings, "dictationCleanup");
   // Pin cleanup to 0 where supported; bridges otherwise default to 0.7 (local)
@@ -456,7 +460,7 @@ function resolveReasoningRoute(
   const cleanupTemperature =
     cleanup.mode === "providers" && cleanup.provider === "gemini" ? undefined : 0;
   const cleanupReachable =
-    !!settings.useCleanupModel && (!!cleanup.model?.trim() || isCloudCleanupMode());
+    !!settings.useCleanupModel && (!!cleanup.model?.trim() || isCloudCleanupMode(settings));
   const agent = resolveDictationAgentInference(settings, {
     isCloudAgent: isCloudDictationAgentMode(),
   });
@@ -506,6 +510,7 @@ function resolveReasoningRoute(
     reasoningEffort: settings.cleanupReasoningEffort,
     temperature: cleanupTemperature,
     requireCompleteOutput: true,
+    ...languageProfileCleanupRequest(settings, languageProfile),
   };
   if (kind === "translation") {
     return {
@@ -1030,6 +1035,7 @@ class AudioManager {
     this.voiceAgentRequested = false;
     this.translationRequested = false;
     this.translationApplied = false;
+    this.languageProfile = null;
     this.pendingSelectionEdit = null;
     this.pendingAssistantConversation = null;
     this.pendingCleanupFailure = null;
@@ -1098,7 +1104,10 @@ class AudioManager {
   _startRecordingSpool() {
     const { dataRetentionEnabled, audioRetentionDays } = getEffectiveRetentionPreferences();
     if (!dataRetentionEnabled || audioRetentionDays <= 0) return null;
-    return startRecordingSpool(this.translationRequested ? "translation" : null);
+    return startRecordingSpool({
+      routeKind: this.translationRequested ? "translation" : null,
+      ...this.historyFields(""),
+    });
   }
 
   _takeRecordingSpool() {
@@ -1122,7 +1131,7 @@ class AudioManager {
   // and Gemini routes keep the HEAD of an over-long prompt, which opens with
   // shared words.
   getCustomDictionaryPromptTiers(maxChars, sharedLimits) {
-    const settings = getSettings();
+    const settings = this.dictationSettings();
     const tiers = getDictionaryHintTiers(settings);
     if (maxChars !== undefined) return selectDictionaryPromptTiers(tiers, maxChars, sharedLimits);
     const scriptBias = this.getWhisperPrompt(settings, null);
@@ -1143,7 +1152,7 @@ class AudioManager {
 
   // The personal part of getCustomDictionaryPrompt(), which sends it whole, for
   // echo checks.
-  getPersonalDictionaryPrompt(settings = getSettings()) {
+  getPersonalDictionaryPrompt(settings = this.dictationSettings()) {
     return getDictionaryHintTiers(settings)[0].join(", ") || null;
   }
 
@@ -1165,7 +1174,10 @@ class AudioManager {
 
   // Whisper only accepts language "zh"; script (简体/繁體) is applied here. See #975.
   // No transcript exists yet, so only an explicit zh-CN/zh-TW may bias the prompt.
-  getWhisperPrompt(settings = getSettings(), dictionaryPrompt = this.getCustomDictionaryPrompt()) {
+  getWhisperPrompt(
+    settings = this.dictationSettings(),
+    dictionaryPrompt = this.getCustomDictionaryPrompt()
+  ) {
     return mergeWhisperPrompt(
       dictionaryPrompt,
       resolveChineseScriptTarget(
@@ -1185,7 +1197,7 @@ class AudioManager {
 
   finalizeChineseScript(
     text,
-    settings = getSettings(),
+    settings = this.dictationSettings(),
     { afterCleanup = false, transcriptLanguage } = {}
   ) {
     // A selection edit has already applied its explicit language instruction.
@@ -1213,7 +1225,7 @@ class AudioManager {
       dictionaryPrompt = this.getCustomDictionaryPrompt();
       personalPrompt = this.getPersonalDictionaryPrompt();
     }
-    const settings = getSettings();
+    const settings = this.dictationSettings();
     const prompts = [dictionaryPrompt];
     if (personalPrompt && personalPrompt !== dictionaryPrompt) prompts.push(personalPrompt);
     return prompts.some(
@@ -1279,7 +1291,7 @@ class AudioManager {
     // call; never arm recovery for a recording that already ended.
     if (!this.isRecording) return;
     await this.micRecovery.start(stream, {
-      followDefault: followsSystemDefaultMic(getSettings()),
+      followDefault: followsSystemDefaultMic(this.dictationSettings()),
     });
   }
 
@@ -1330,6 +1342,58 @@ class AudioManager {
     // Same for a prefetched selection: bounded to one recording, so a read taken
     // in an earlier app can never be edited in place by this command.
     this.selectionCapturePromise = null;
+  }
+
+  /**
+   * The mode the next recording runs in. Taken when it starts, so switching or editing a
+   * mode meanwhile leaves it alone. null (the assistant, translation) follows Settings.
+   */
+  captureLanguageProfile(profile) {
+    if (profile === this.languageProfile) return;
+    const previousRoute = this._speechRouteKey();
+    this.languageProfile = profile;
+    this.reasoningAvailabilityCache = { value: false, expiresAt: 0 };
+    // A microphone opened ahead buffers audio for the speech model it was opened for.
+    if (this.preparedMicCapture.active && previousRoute !== this._speechRouteKey()) {
+      this.cancelPreparedMicCapture();
+    }
+  }
+
+  _speechRouteKey() {
+    const settings = this.dictationSettings();
+    return JSON.stringify([
+      settings.useLocalWhisper,
+      settings.localTranscriptionProvider,
+      settings.parakeetModel,
+      settings.cloudTranscriptionMode,
+      settings.cloudTranscriptionProvider,
+      settings.cloudTranscriptionModel,
+    ]);
+  }
+
+  /** What this dictation runs on: Settings, with its mode laid over them. */
+  dictationSettings() {
+    return this.languageProfile ? getLanguageProfileSettings(this.languageProfile) : getSettings();
+  }
+
+  /** The language its mode names, which beats the one its text seems to be in. */
+  fixedLanguage() {
+    return fixedLanguageOf(this.languageProfile);
+  }
+
+  /** What History keeps about how a dictation was made, so a retry can repeat it. */
+  historyFields(text, languageProfile = this.languageProfile) {
+    const setting = this.getEffectiveSttLanguage(
+      languageProfile ? getLanguageProfileSettings(languageProfile) : getSettings()
+    );
+    return {
+      languageProfileId: languageProfile?.id ?? null,
+      languageProfileName: languageProfile ? languageProfileName(languageProfile) : null,
+      language:
+        fixedLanguageOf(languageProfile) ??
+        decideDictationLanguage(text) ??
+        (setting === "auto" ? null : setting || null),
+    };
   }
 
   setTranslationRequested(requested) {
@@ -1402,7 +1466,7 @@ class AudioManager {
   async consumeToneStyle() {
     const pending = this.toneStylePromise;
     this.toneStylePromise = null;
-    const settings = getSettings();
+    const settings = this.dictationSettings();
     if (!pending || !settings.toneStyleEnabled) return null;
     // Classification lands while the user speaks (a Wayland AT-SPI target takes
     // about a second); the race only guards the paste path if the IPC ever
@@ -1442,7 +1506,7 @@ class AudioManager {
       (isManagedTranscriptionActive() ||
         isTranscriptionContextAllowed(
           policyState,
-          getSettings(),
+          this.dictationSettings(),
           "dictation",
           allowsPersonalDictationCleanup
         )) &&
@@ -1530,7 +1594,7 @@ class AudioManager {
   getStreamingProviderName() {
     // Every AudioManager instance records dictation; notes and meetings have
     // their own routing, so the context is a literal here.
-    const settings = getSettings();
+    const settings = this.dictationSettings();
     const name = resolveStreamingProviderName({
       settings,
       context: "dictation",
@@ -1549,7 +1613,7 @@ class AudioManager {
     refreshSystemDefault = false,
     waitForSystemDefault = false
   ) {
-    const settings = getSettings();
+    const settings = this.dictationSettings();
     const noProcessing = TRANSCRIPTION_AUDIO_CONSTRAINTS;
 
     if (
@@ -1608,7 +1672,7 @@ class AudioManager {
     if (this.cachedMicDeviceId) return; // Already cached
 
     try {
-      const resolution = await resolvePreferredMicrophone({ settings: getSettings() });
+      const resolution = await resolvePreferredMicrophone({ settings: this.dictationSettings() });
       if (isCacheableMicrophoneResolution(resolution)) {
         this.cachedMicDeviceId = resolution.device.deviceId;
         logger.debug(
@@ -1721,7 +1785,9 @@ class AudioManager {
   // Managed enterprise STT outranks the local lane, so the local engine never
   // sees this recording, and its refusal must not stop the enterprise route.
   _runsLocalPreview() {
-    return Boolean(getSettings().useLocalWhisper) && !getManagedTranscriptionResolution();
+    return (
+      Boolean(this.dictationSettings().useLocalWhisper) && !getManagedTranscriptionResolution()
+    );
   }
 
   // Every batch recording gets a 16 kHz PCM shadow (PcmTap): the dictation
@@ -1729,7 +1795,7 @@ class AudioManager {
   // decode it as-is (decodesLocally); online models commit their own stream and
   // every cloud lane wants the smaller WebM, so for those it only feeds the gate.
   _startPcmTap() {
-    const { useLocalWhisper, localTranscriptionProvider, parakeetModel } = getSettings();
+    const { useLocalWhisper, localTranscriptionProvider, parakeetModel } = this.dictationSettings();
     const offlineLocal =
       useLocalWhisper &&
       !getManagedTranscriptionResolution() &&
@@ -2000,7 +2066,7 @@ class AudioManager {
         "audio"
       );
 
-      const { localTranscriptionProvider, parakeetModel } = getSettings();
+      const { localTranscriptionProvider, parakeetModel } = this.dictationSettings();
       this._streamingCommitActive = false;
       // Online models transcribe while the user speaks; their final text comes
       // back when the preview session stops.
@@ -2441,7 +2507,11 @@ class AudioManager {
     // whether to retain the discarded audio from the snapshot rather than live
     // manager state (which may already belong to a new recording).
     const shouldSave =
-      shouldSaveDiscardedRecording(getSettings(), durationSeconds, usePolicyStore.getState()) &&
+      shouldSaveDiscardedRecording(
+        this.dictationSettings(),
+        durationSeconds,
+        usePolicyStore.getState()
+      ) &&
       (chunks.length > 0 || segments.length > 0);
     if (shouldSave) {
       // Assemble and save in the background — the merge crosses IPC into FFmpeg
@@ -2615,7 +2685,7 @@ class AudioManager {
   // recording's PCM copy (localSpeechGate.js, CUE_WINDOW_*).
   markStartCue() {
     this._startCueMs = null;
-    if (!getSettings().audioCuesEnabled) return;
+    if (!this.dictationSettings().audioCuesEnabled) return;
     const samples = this._batchPcmTap?.capturedSamples ?? this._streamingGatePcm?.samples;
     if (Number.isFinite(samples)) {
       this._startCueMs = Math.round((samples / DICTATION_GATE.SAMPLE_RATE) * 1000);
@@ -2714,7 +2784,7 @@ class AudioManager {
       return;
     }
     const pipelineStart = performance.now();
-    let settings = getSettings();
+    let settings = this.dictationSettings();
     let noAudioDetected = false;
     const speechGateDecision = getLocalSpeechGateDecision(this._localSpeechGateState);
     this._localSpeechGateState = null;
@@ -2777,7 +2847,7 @@ class AudioManager {
           );
           return;
         }
-        settings = getSettings();
+        settings = this.dictationSettings();
       }
       const useLocalWhisper = settings.useLocalWhisper;
       const localProvider = settings.localTranscriptionProvider;
@@ -2994,7 +3064,7 @@ class AudioManager {
       // fallback and is what history and any cloud retry receive.
       const source = metadata.rawWav ?? audioBlob;
       const arrayBuffer = await source.arrayBuffer();
-      const language = getBaseLanguageCode(this.getEffectiveSttLanguage(getSettings()));
+      const language = getBaseLanguageCode(this.getEffectiveSttLanguage(this.dictationSettings()));
       const options = { model };
       if (language) {
         options.language = language;
@@ -3161,7 +3231,7 @@ class AudioManager {
         allowOpenAIFallback,
         useLocalWhisper: isLocalMode,
         cloudTranscriptionProvider,
-      } = getSettings();
+      } = this.dictationSettings();
       // A policy-blocked fallback surfaces the local failure, not a policy error.
       const fallbackAllowedByPolicy = isTranscriptionSelectionAllowed(usePolicyStore.getState(), {
         mode: "providers",
@@ -3230,7 +3300,7 @@ class AudioManager {
         const transcriptionStart = performance.now();
         result = await window.electronAPI.transcribeLocalParakeet(arrayBuffer, {
           model,
-          language: getBaseLanguageCode(this.getEffectiveSttLanguage(getSettings())),
+          language: getBaseLanguageCode(this.getEffectiveSttLanguage(this.dictationSettings())),
         });
         if (isTranscriptionPolicyRefusal(result)) throw errorFromIpcResult(result);
         timings.transcriptionProcessingDurationMs = Math.round(
@@ -3284,7 +3354,7 @@ class AudioManager {
         allowOpenAIFallback,
         useLocalWhisper: isLocalMode,
         cloudTranscriptionProvider,
-      } = getSettings();
+      } = this.dictationSettings();
       // A policy-blocked fallback surfaces the local failure, not a policy error.
       const fallbackAllowedByPolicy = isTranscriptionSelectionAllowed(usePolicyStore.getState(), {
         mode: "providers",
@@ -3320,7 +3390,7 @@ class AudioManager {
   }
 
   async getAPIKey() {
-    const s = getSettings();
+    const s = this.dictationSettings();
     if (shouldSkipTranscriptionApiKey(s)) {
       return null;
     }
@@ -3617,7 +3687,8 @@ class AudioManager {
         const result = await ReasoningService.processText(text, model, agentName, {
           ...textOnlyConfig,
           busyWaitMs: DICTATION_MODEL_BUSY_WAIT_MS,
-          systemPrompt: textOnlySystemPrompt ?? dictationAgentPrompt(getSettings(), agentName),
+          systemPrompt:
+            textOnlySystemPrompt ?? dictationAgentPrompt(this.dictationSettings(), agentName),
         });
         this._notifyScreenContextSkipped();
         return result;
@@ -3648,6 +3719,8 @@ class AudioManager {
   // transcription result — batch or streaming — carries them.
   _takePendingResultExtras() {
     const extras = {
+      // The next recording may start in another mode before this one is saved.
+      ...(this.languageProfile ? { languageProfile: this.languageProfile } : {}),
       ...(this.pendingAssistantConversation
         ? { assistantConversation: this.pendingAssistantConversation }
         : {}),
@@ -3760,7 +3833,7 @@ class AudioManager {
     let userPrompt;
     let completionMarker;
     if (usesJsonResponse) {
-      const settings = getSettings();
+      const settings = this.dictationSettings();
       selectionConfig.systemPrompt = buildLocalSelectionEditSystemPrompt({
         customPrompt: isLocalSelection
           ? (settings.customPrompts.dictationAgent || "").replace(
@@ -3845,7 +3918,7 @@ class AudioManager {
       return false;
     }
 
-    const s = getSettings();
+    const s = this.dictationSettings();
     const useReasoning =
       !!s.useCleanupModel || dictationAgentReachable(s) || translationChainReachable(s);
     const now = Date.now();
@@ -3878,7 +3951,7 @@ class AudioManager {
       return false;
     }
 
-    if (s.useCleanupModel && isCloudCleanupMode()) {
+    if (s.useCleanupModel && isCloudCleanupMode(this.dictationSettings())) {
       this.reasoningAvailabilityCache = {
         value: true,
         expiresAt: now + REASONING_CACHE_TTL,
@@ -3888,7 +3961,7 @@ class AudioManager {
     }
 
     try {
-      const isAvailable = await ReasoningService.isAvailable();
+      const isAvailable = await ReasoningService.isAvailable(this.dictationSettings());
 
       logger.logReasoning("REASONING_AVAILABILITY", {
         isAvailable,
@@ -4077,6 +4150,8 @@ class AudioManager {
   }
 
   async processTranscription(text, source, wasCancelled = neverCancelled, options = {}) {
+    const fixedLanguage = this.fixedLanguage();
+    if (fixedLanguage) options = { ...options, transcriptLanguage: fixedLanguage };
     try {
       let scriptHandled = false;
       const result = await this.processTranscriptionCore(text, source, wasCancelled, {
@@ -4086,7 +4161,7 @@ class AudioManager {
         },
       });
       if (wasCancelled()) return result;
-      return this.finalizeChineseScript(result, getSettings(), {
+      return this.finalizeChineseScript(result, this.dictationSettings(), {
         afterCleanup: scriptHandled,
         transcriptLanguage: options.transcriptLanguage,
       });
@@ -4126,9 +4201,9 @@ class AudioManager {
       timestamp: new Date().toISOString(),
     });
 
-    const cleanupModel = getEffectiveCleanupModel();
-    const isCloud = isCloudCleanupMode();
-    const settings = getSettings();
+    const cleanupModel = getEffectiveCleanupModel(this.dictationSettings());
+    const isCloud = isCloudCleanupMode(this.dictationSettings());
+    const settings = this.dictationSettings();
     const cleanupProvider = settings.cleanupProvider || "auto";
     const cleanupReachable = !!settings.useCleanupModel && (!!cleanupModel || isCloud);
     const agentName =
@@ -4201,7 +4276,8 @@ class AudioManager {
           this.translationRequested,
           screenContext,
           undefined,
-          transcriptLanguage
+          transcriptLanguage,
+          this.languageProfile
         );
         if (this.translationRequested && route.kind !== "translation") {
           this.notifyTranslationFallback("unreachable");
@@ -4465,8 +4541,8 @@ class AudioManager {
     }
 
     const timings = {};
-    const settings = getSettings();
-    const isCloudCleanup = isCloudCleanupMode();
+    const settings = this.dictationSettings();
+    const isCloudCleanup = isCloudCleanupMode(this.dictationSettings());
     const language = getCloudTranscriptionLanguageHint(this.getEffectiveSttLanguage(settings));
 
     const arrayBuffer = await audioBlob.arrayBuffer();
@@ -4543,7 +4619,9 @@ class AudioManager {
         this.voiceAgentRequested,
         this.translationRequested,
         screenContext,
-        result.sttLanguage
+        result.sttLanguage,
+        this.fixedLanguage(),
+        this.languageProfile
       );
       if (this.translationRequested && route.kind !== "translation") {
         this.notifyTranslationFallback("unreachable");
@@ -4609,7 +4687,7 @@ class AudioManager {
             scriptHandled = !!context.cleanupScript && reasonResult.cleanupApplied === true;
           }
         } else if (route.kind === "cleanup") {
-          const effectiveModel = getEffectiveCleanupModel();
+          const effectiveModel = getEffectiveCleanupModel(this.dictationSettings());
           if (effectiveModel) {
             const reasoned = await this.processWithReasoningModel(
               processedText,
@@ -4653,7 +4731,7 @@ class AudioManager {
                 }
               : {
                   mode: "model",
-                  model: getEffectiveCleanupModel(),
+                  model: getEffectiveCleanupModel(this.dictationSettings()),
                   log: { level: "error", channel: "transcription" },
                 },
           });
@@ -4702,11 +4780,11 @@ class AudioManager {
   // Personal words first, then the active workspace's shared words; no snippet
   // triggers, which are phrases rather than terms.
   getCustomDictionaryArray() {
-    return getEffectiveDictionaryWords(getSettings());
+    return getEffectiveDictionaryWords(this.dictationSettings());
   }
 
   getCustomPrompt() {
-    return getSettings().customPrompts.cleanup || undefined;
+    return this.dictationSettings().customPrompts.cleanup || undefined;
   }
 
   // A custom cleanup prompt takes no tone, as on the server, so only the
@@ -4716,7 +4794,7 @@ class AudioManager {
   }
 
   getKeyterms() {
-    return getKeytermDictionaryWords(getSettings());
+    return getKeytermDictionaryWords(this.dictationSettings());
   }
 
   async processWithOpenAIAPI(audioBlob, metadata = {}, wasCancelled = neverCancelled) {
@@ -4724,7 +4802,7 @@ class AudioManager {
     const timings = {};
     let requestController = null;
     let unsubscribePolicy;
-    const apiSettings = getSettings();
+    const apiSettings = this.dictationSettings();
     const inputLanguage = metadata.sarvamInputLanguage ?? this.getEffectiveSttLanguage(apiSettings);
     const language = getBaseLanguageCode(inputLanguage);
     const allowLocalFallback = apiSettings.allowLocalFallback;
@@ -5100,7 +5178,7 @@ class AudioManager {
 
       const request =
         route.provider === "self-hosted"
-          ? selfHostedSttRequest(getSettings().selfHostedSttHeaders?.dictation, headers)
+          ? selfHostedSttRequest(this.dictationSettings().selfHostedSttHeaders?.dictation, headers)
           : { headers, redirect: "follow" };
       let response;
       try {
@@ -5297,7 +5375,7 @@ class AudioManager {
         throw error;
       }
 
-      const isOpenAIMode = !getSettings().useLocalWhisper;
+      const isOpenAIMode = !this.dictationSettings().useLocalWhisper;
       // A policy-blocked fallback surfaces the cloud failure, not a policy error.
       const fallbackAllowedByPolicy = isTranscriptionSelectionAllowed(usePolicyStore.getState(), {
         mode: "local",
@@ -5411,7 +5489,7 @@ class AudioManager {
 
   getTranscriptionModel() {
     try {
-      const s = getSettings();
+      const s = this.dictationSettings();
       const selfHostedModel = resolveSelfHostedTranscriptionModel(s);
       if (selfHostedModel) return selfHostedModel;
       const provider = s.cloudTranscriptionProvider || "openai";
@@ -5512,7 +5590,7 @@ class AudioManager {
   async saveTranscription(
     text,
     rawText = null,
-    { clientTranscriptionId, analyticsOccurredAt } = {}
+    { clientTranscriptionId, analyticsOccurredAt, languageProfile } = {}
   ) {
     const { dataRetentionEnabled, audioRetentionDays } = getEffectiveRetentionPreferences();
     if (!dataRetentionEnabled) {
@@ -5532,7 +5610,7 @@ class AudioManager {
         occurredAt: occurredAt.toISOString(),
         localDate: localDateKey(occurredAt),
         spokenDurationMs: metadata.durationMs || null,
-        mode: resolveAnalyticsMode(getSettings(), metadata.provider),
+        mode: resolveAnalyticsMode(this.dictationSettings(), metadata.provider),
         provider: metadata.provider || null,
         model: metadata.model || null,
       });
@@ -5548,6 +5626,7 @@ class AudioManager {
       const result = await window.electronAPI.saveTranscription(text, rawText, {
         clientTranscriptionId: eventId,
         routeKind: this.translationRequested ? "translation" : null,
+        ...this.historyFields(rawText || text, languageProfile),
         analyticsOccurredAt: occurredAt.toISOString(),
       });
       if (result?.id) syncService.debouncedPush("transcription", result.id);
@@ -5607,6 +5686,7 @@ class AudioManager {
           errorMessage,
           errorCode,
           routeKind: this.translationRequested ? "translation" : null,
+          ...this.historyFields(keptTranscript),
           ...(clientTranscriptionId ? { clientTranscriptionId } : {}),
           ...(metadata?.analyticsOccurredAt
             ? { analyticsOccurredAt: metadata.analyticsOccurredAt }
@@ -5680,6 +5760,7 @@ class AudioManager {
       const result = await window.electronAPI.saveTranscription("", null, {
         status: "discarded",
         routeKind: this.translationRequested ? "translation" : null,
+        ...this.historyFields(""),
         ...(analyticsOccurredAt ? { analyticsOccurredAt } : {}),
         ...(errorCode ? { errorCode, errorMessage } : {}),
       });
@@ -5739,7 +5820,7 @@ class AudioManager {
     }
   }
 
-  async _saveInterruptedRecording({ segments, startedAt, durationMs, routeKind }, errorMessage) {
+  async _saveInterruptedRecording({ segments, startedAt, durationMs, history }, errorMessage) {
     let audio;
     try {
       audio = await this.mergeRecordedSegments(segments);
@@ -5756,7 +5837,7 @@ class AudioManager {
         status: "failed",
         errorMessage,
         errorCode: "CRASH_RECOVERY",
-        routeKind,
+        ...history,
         analyticsOccurredAt: new Date(startedAt).toISOString(),
       });
       savedId = result?.id ?? null;
@@ -5793,7 +5874,7 @@ class AudioManager {
   }
 
   shouldUseStreaming(isSignedInOverride) {
-    const s = getSettings();
+    const s = this.dictationSettings();
     if (s.useLocalWhisper) return false;
 
     // Managed enterprise STT is batch-only and outranks personal streaming
@@ -5914,7 +5995,7 @@ class AudioManager {
       settings.useLocalWhisper ||
       settings.cloudTranscriptionMode !== "openwhispr" ||
       !settings.useCleanupModel ||
-      !isCloudCleanupMode() ||
+      !isCloudCleanupMode(this.dictationSettings()) ||
       !isLlmSelectionAllowed(usePolicyStore.getState(), { mode: "openwhispr" }) ||
       voiceAgentRequested ||
       translationRequested
@@ -5949,7 +6030,7 @@ class AudioManager {
       const [, wsResult] = await Promise.all([
         this.cacheMicrophoneDeviceId(),
         withSessionRefresh(async () => {
-          const settings = getSettings();
+          const settings = this.dictationSettings();
           warmupSessionOptions = buildStreamingSessionOptions({
             providerName,
             settings,
@@ -6180,7 +6261,7 @@ class AudioManager {
     const activeProvider = this.getActiveStreamingProviderName();
     const fallbackReason = resolveStreamingStartFallback({
       providerName: activeProvider,
-      cloudTranscriptionMode: getSettings().cloudTranscriptionMode,
+      cloudTranscriptionMode: this.dictationSettings().cloudTranscriptionMode,
       result: res,
     });
     if (fallbackReason) {
@@ -6267,7 +6348,7 @@ class AudioManager {
       const ownsSession = () => this._activeStreamingSessionId === sessionId && sameOwner();
       const cancellationGeneration = this._streamingCancellationGeneration;
       startWasCancelled = () => cancellationGeneration !== this._streamingCancellationGeneration;
-      const captureSettings = getSettings();
+      const captureSettings = this.dictationSettings();
       const isLiveCapture = isByokLiveCaptureStream({
         providerName,
         cloudTranscriptionMode: captureSettings.cloudTranscriptionMode,
@@ -6282,7 +6363,7 @@ class AudioManager {
       }
       if (providerName === "sarvam") {
         const captureId = crypto.randomUUID();
-        const settings = getSettings();
+        const settings = this.dictationSettings();
         this._activeStreamingConfig.sarvamModel = settings.cloudTranscriptionModel;
         this._activeStreamingConfig.sarvamInputLanguage = resolveSarvamInputLanguage(
           this.getEffectiveSttLanguage(settings)
@@ -6312,7 +6393,7 @@ class AudioManager {
       const provider = this.getStreamingProvider(providerName);
       const assemblyAiAudioQueue = isByokAssemblyAiStream({
         providerName,
-        cloudTranscriptionMode: getSettings().cloudTranscriptionMode,
+        cloudTranscriptionMode: this.dictationSettings().cloudTranscriptionMode,
       })
         ? createAssemblyAiAudioQueue((frame) => provider.send(frame))
         : null;
@@ -6538,7 +6619,7 @@ class AudioManager {
       // and a warm one minted for another app is replaced. An app not known by
       // then (a Wayland AT-SPI target takes about a second) gets no combined
       // cleanup: /api/reason cleans up in its tone at stop.
-      const pipelineSettings = getSettings();
+      const pipelineSettings = this.dictationSettings();
       if (
         (providerName === HOSTED_STT_PROVIDER || providerName === "gemini") &&
         this.cleanupTakesTone(pipelineSettings) &&
@@ -6571,7 +6652,7 @@ class AudioManager {
         const streamingSettings =
           providerName === "openai-realtime" || providerName === "elevenlabs-realtime"
             ? captureSettings
-            : getSettings();
+            : this.dictationSettings();
         const { useLocalWhisper } = streamingSettings;
         const sessionOptions = buildStreamingSessionOptions({
           providerName,
@@ -6998,7 +7079,7 @@ class AudioManager {
       // Esc is live during a per-recording cold connect, which can take seconds.
       // Stopping aborts the mint and socket, so the start settles now and the pill
       // doesn't sit busy until the connect times out.
-      const cancelSettings = getSettings();
+      const cancelSettings = this.dictationSettings();
       if (
         !liveAbort &&
         this.streamingStartInProgress &&
@@ -7386,7 +7467,7 @@ class AudioManager {
       "streaming"
     );
 
-    const stSettings = getSettings();
+    const stSettings = this.dictationSettings();
     const meteredByCloud = this._streamingMeteredByCloud;
     const streamingSttProcessingMs = Number.isFinite(pipelineFinal?.asrFinalMs)
       ? Math.round(pipelineFinal.asrFinalMs)
@@ -7398,11 +7479,13 @@ class AudioManager {
     const streamingInputLanguage =
       providerName === "sarvam" ? resolveSarvamInputLanguage(requestedLanguage) : requestedLanguage;
     const streamingSttLanguage = getBaseLanguageCode(streamingInputLanguage);
-    const transcriptLanguage = sarvamTranscriptLanguage(
-      providerName,
-      this._activeStreamingConfig?.sarvamMode,
-      streamingInputLanguage
-    );
+    const transcriptLanguage =
+      this.fixedLanguage() ??
+      sarvamTranscriptLanguage(
+        providerName,
+        this._activeStreamingConfig?.sarvamMode,
+        streamingInputLanguage
+      );
     const streamingSttWordCount = countSpokenWords(finalText);
     // Reasoning below reassigns `finalText` to the cleaned-up/agent output, so
     // snapshot the pre-reasoning transcript now to report as `rawText` — matching
@@ -7547,13 +7630,14 @@ class AudioManager {
         this.translationRequested,
         screenContext,
         streamingSttLanguage,
-        transcriptLanguage
+        transcriptLanguage,
+        this.languageProfile
       );
       if (this.translationRequested && route.kind !== "translation") {
         this.notifyTranslationFallback("unreachable");
       }
       this._noteCleanupRoute(stSettings, route);
-      const isCloudCleanup = isCloudCleanupMode();
+      const isCloudCleanup = isCloudCleanupMode(this.dictationSettings());
       const toneStyle = route.kind === "cleanup" ? await this.consumeToneStyle() : null;
 
       try {
@@ -7644,7 +7728,7 @@ class AudioManager {
             "streaming"
           );
         } else if (route.kind === "cleanup") {
-          const effectiveModel = getEffectiveCleanupModel();
+          const effectiveModel = getEffectiveCleanupModel(this.dictationSettings());
           if (effectiveModel) {
             const reasoned = await this.processWithReasoningModel(
               finalText,
@@ -7693,7 +7777,7 @@ class AudioManager {
                 }
               : {
                   mode: "model",
-                  model: getEffectiveCleanupModel(),
+                  model: getEffectiveCleanupModel(this.dictationSettings()),
                   log: { level: "error", channel: "streaming" },
                 },
           });
@@ -7777,7 +7861,7 @@ class AudioManager {
       (failoverReason ? !failoverSilent : !finalAcknowledged && durationSeconds > 2) &&
       fallbackBlob?.size > 0
     ) {
-      const current = getSettings();
+      const current = this.dictationSettings();
       const target = resolveStreamingFallbackTarget(current);
       const captureRoute = liveCapture
         ? { provider: liveCapture.provider, model: liveCapture.model }

@@ -308,6 +308,7 @@ const diarizationHost = (endpoint) => {
   return null;
 };
 const { createLocalCleanupPrewarm } = require("./localCleanupPrewarm");
+const { createDeferredServerStop } = require("./deferredServerStop");
 const { createLocalSpeechPrewarm } = require("./localSpeechPrewarm");
 const { resolveLocalServerNeeds, shouldStopLocalServer } = require("./localServerPolicy");
 const autoStart = require("./autoStart");
@@ -8567,6 +8568,22 @@ class IPCHandlers {
       return this.environmentManager.saveAllKeysToEnvFile();
     });
 
+    const idleSpeechServerStop = (family, getManager) =>
+      createDeferredServerStop({
+        isBusy: () => isMeetingSpeechModelInUse(family) || getManager().isTranscribing(),
+        stop: () =>
+          getManager()
+            .stopServer()
+            .catch((err) => {
+              debugLogger.error(`Failed to stop ${family}-server on dictation switch`, {
+                error: err.message,
+              });
+            }),
+      });
+    const idleSpeechServerStops = {
+      whisper: idleSpeechServerStop("whisper", () => this.whisperManager),
+      parakeet: idleSpeechServerStop("parakeet", () => this.parakeetManager),
+    };
     let lastDictationSpeechEngine;
     ipcMain.handle("sync-startup-preferences", async (event, prefs) => {
       const setVars = {};
@@ -8594,19 +8611,9 @@ class IPCHandlers {
       // can be decoding on either speech server while the dictation route stays put.
       if (speechEngine !== lastDictationSpeechEngine) {
         lastDictationSpeechEngine = speechEngine;
-        if (speechEngine === "cloud" || speechEngine === "parakeet") {
-          this.whisperManager.stopServer().catch((err) => {
-            debugLogger.error("Failed to stop whisper-server on dictation switch", {
-              error: err.message,
-            });
-          });
-        }
-        if (speechEngine === "cloud" || speechEngine === "whisper") {
-          this.parakeetManager.stopServer().catch((err) => {
-            debugLogger.error("Failed to stop parakeet-server on dictation switch", {
-              error: err.message,
-            });
-          });
+        for (const [family, serverStop] of Object.entries(idleSpeechServerStops)) {
+          if (speechEngine && speechEngine !== family) serverStop.request();
+          else serverStop.cancel();
         }
       }
 

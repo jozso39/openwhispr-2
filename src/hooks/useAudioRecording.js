@@ -12,7 +12,12 @@ import { useTranslation } from "react-i18next";
 import AudioManager from "../helpers/audioManager";
 import logger from "../utils/logger";
 import { playStartCue, playStopCue } from "../utils/dictationCues";
-import { getSettings } from "../stores/settingsStore";
+import {
+  getLanguageProfile,
+  getLanguageProfileSettings,
+  getSettings,
+  useSettingsStore,
+} from "../stores/settingsStore";
 import { expandSnippetsWithRuntimeContext } from "../utils/snippetRuntimeContext";
 import { getRecordingErrorTitle, getRecordingErrorDescription } from "../utils/recordingErrors";
 import { providerErrorActions, providerErrorToastProps } from "../utils/describeProviderError";
@@ -63,16 +68,24 @@ const EXCLUSIVE_MODE_STEPS_DURATION_MS = 15000;
 // only place to read it outside history, and hovering it pauses the countdown.
 const UNPASTED_TRANSCRIPT_CARD_MS = 20000;
 
-function isDictationRecordingAllowed(policyState = usePolicyStore.getState()) {
+function isDictationRecordingAllowed(settings, policyState = usePolicyStore.getState()) {
   return (
     isManagedTranscriptionActive() ||
     isTranscriptionContextAllowed(
       policyState,
-      getSettings(),
+      settings,
       "dictation",
       allowsPersonalDictationCleanup
     )
   );
+}
+
+// Fixes the mode the next recording runs in, and has main keep that mode's models warm.
+function captureLanguageProfile(manager, languageProfile) {
+  manager.captureLanguageProfile(languageProfile);
+  if (languageProfile) {
+    useSettingsStore.getState().setWarmLanguageProfile(languageProfile.id);
+  }
 }
 
 // Fetches the STT config for whoever is signed in now. An answer that arrives
@@ -131,6 +144,7 @@ export const useAudioRecording = (toast, options = {}) => {
   const lastStartOptionsRef = useRef({
     voiceAgentRequested: false,
     translationRequested: false,
+    languageProfileId: undefined,
   });
   const { onToggle, dismissDictationError, onDictationError, onShowTranscript } = options;
 
@@ -234,9 +248,20 @@ export const useAudioRecording = (toast, options = {}) => {
   );
 
   const performStartRecording = useCallback(
-    async ({ voiceAgentRequested = false, translationRequested = false } = {}) => {
+    async ({
+      voiceAgentRequested = false,
+      translationRequested = false,
+      languageProfileId,
+    } = {}) => {
       if (startLockRef.current) return false;
-      lastStartOptionsRef.current = { voiceAgentRequested, translationRequested };
+      // The assistant and translation have settings of their own, so no mode applies.
+      const languageProfile =
+        voiceAgentRequested || translationRequested ? null : getLanguageProfile(languageProfileId);
+      lastStartOptionsRef.current = {
+        voiceAgentRequested,
+        translationRequested,
+        languageProfileId: languageProfile?.id,
+      };
       startLockRef.current = true;
       stopRequestedDuringStartRef.current = false;
       pushForceStoppedRef.current = false;
@@ -246,8 +271,9 @@ export const useAudioRecording = (toast, options = {}) => {
       try {
         if (!manager || agentRecordingRef.current) return false;
         let policyState = usePolicyStore.getState();
-        if (!isDictationRecordingAllowed(policyState)) {
-          const refusal = transcriptionChoiceRefusal(policyState, getSettings(), "dictation");
+        const modeSettings = () => getLanguageProfileSettings(languageProfile);
+        if (!isDictationRecordingAllowed(modeSettings(), policyState)) {
+          const refusal = transcriptionChoiceRefusal(policyState, modeSettings(), "dictation");
           toast({
             title: t(refusal?.messageKey ?? "common.managedByOrg"),
             variant: "default",
@@ -262,6 +288,7 @@ export const useAudioRecording = (toast, options = {}) => {
 
         if (!canStartDictation(manager.getState())) return false;
 
+        captureLanguageProfile(manager, languageProfile);
         const preparationGeneration = ++preparationGenerationRef.current;
         attempt = reserveRecording();
         const current = () =>
@@ -287,7 +314,7 @@ export const useAudioRecording = (toast, options = {}) => {
           policyState = usePolicyStore.getState();
           if (
             !current() ||
-            !isDictationRecordingAllowed(policyState) ||
+            !isDictationRecordingAllowed(modeSettings(), policyState) ||
             (voiceAgentRequested && !isAgentAllowed(policyState))
           )
             return false;
@@ -354,7 +381,7 @@ export const useAudioRecording = (toast, options = {}) => {
         if (audioManagerRef.current.isSttConfigStale()) {
           const hadConfig = Boolean(audioManagerRef.current.sttConfig);
           const configFetch = loadSttConfig(audioManagerRef.current);
-          if (!hadConfig && needsSttConfigBeforeStart(getSettings())) {
+          if (!hadConfig && needsSttConfigBeforeStart(modeSettings())) {
             await configFetch;
           }
         }
@@ -368,7 +395,7 @@ export const useAudioRecording = (toast, options = {}) => {
         ) {
           return false;
         }
-        const settings = getSettings();
+        const settings = modeSettings();
         const streamRoute = {
           providerName,
           cloudTranscriptionMode: settings.cloudTranscriptionMode,
@@ -883,6 +910,7 @@ export const useAudioRecording = (toast, options = {}) => {
             const persisted = await audioManagerRef.current
               .saveTranscription(result.text, result.rawText ?? result.text, {
                 clientTranscriptionId: result.clientTranscriptionId,
+                languageProfile: result.languageProfile ?? null,
                 ...(result.analyticsOccurredAt
                   ? { analyticsOccurredAt: result.analyticsOccurredAt }
                   : {}),
@@ -979,6 +1007,7 @@ export const useAudioRecording = (toast, options = {}) => {
           const persistencePromise = audioManagerRef.current
             .saveTranscription(result.text, result.rawText ?? result.text, {
               clientTranscriptionId: result.clientTranscriptionId,
+              languageProfile: result.languageProfile ?? null,
               // Spread rather than set: a result with no analytics timestamp
               // must not gain the key as undefined, matching how audioManager
               // carries this field and keeping the options object exactly what
@@ -1355,9 +1384,28 @@ export const useAudioRecording = (toast, options = {}) => {
     };
     window.addEventListener("storage", onFourierPreferenceChange);
 
+    // An idle switch or edit warms the new mode's models. During a dictation it waits:
+    // the models at work must not be swapped out, and the next start takes the mode anyway.
+    const warmActiveLanguageProfile = () => {
+      const manager = audioManagerRef.current;
+      const state = manager.getState();
+      if (!canStartDictation(state) || startLockRef.current || state.isPreparing) return;
+      captureLanguageProfile(manager, getLanguageProfile());
+    };
+    warmActiveLanguageProfile();
+    const unsubscribeLanguageProfiles = useSettingsStore.subscribe((state, previous) => {
+      if (
+        state.activeLanguageProfileId !== previous.activeLanguageProfileId ||
+        state.languageProfiles !== previous.languageProfiles
+      ) {
+        warmActiveLanguageProfile();
+      }
+    });
+
     const handleToggle = async ({
       voiceAgentRequested = false,
       translationRequested = false,
+      languageProfileId,
     } = {}) => {
       if (!audioManagerRef.current) return;
       const currentState = audioManagerRef.current.getState();
@@ -1367,20 +1415,24 @@ export const useAudioRecording = (toast, options = {}) => {
       if (startLockRef.current || currentState.isRecording) {
         await performStopRecording();
       } else if (canStartDictation(currentState)) {
-        await performStartRecording({ voiceAgentRequested, translationRequested });
+        await performStartRecording({
+          voiceAgentRequested,
+          translationRequested,
+          languageProfileId,
+        });
       }
     };
 
-    const handleStart = async () => {
-      await performStartRecording();
+    const handleStart = async (start) => {
+      await performStartRecording(start);
     };
 
     const handleStop = async () => {
       await performStopRecording();
     };
 
-    const disposeToggle = window.electronAPI.onToggleDictation(() => {
-      handleToggle();
+    const disposeToggle = window.electronAPI.onToggleDictation((start) => {
+      handleToggle(start);
       onToggle?.();
     });
 
@@ -1394,15 +1446,17 @@ export const useAudioRecording = (toast, options = {}) => {
       onToggle?.();
     });
 
-    const disposeStart = window.electronAPI.onStartDictation?.(() => {
-      handleStart();
+    const disposeStart = window.electronAPI.onStartDictation?.((start) => {
+      handleStart(start);
       onToggle?.();
     });
 
-    const disposePrepare = window.electronAPI.onPrepareDictation?.(async () => {
+    const disposePrepare = window.electronAPI.onPrepareDictation?.(async (start) => {
       if (!audioManagerRef.current || startLockRef.current) return;
       if (!canStartDictation(audioManagerRef.current.getState())) return;
       const manager = audioManagerRef.current;
+      const languageProfile = getLanguageProfile(start?.languageProfileId);
+      captureLanguageProfile(manager, languageProfile);
       const generation = ++preparationGenerationRef.current;
       const attempt = reserveRecording();
       setIsAssistantVoice(false);
@@ -1419,7 +1473,7 @@ export const useAudioRecording = (toast, options = {}) => {
       )
         return;
       try {
-        if (!isDictationRecordingAllowed()) return;
+        if (!isDictationRecordingAllowed(getLanguageProfileSettings(languageProfile))) return;
         await manager.prepareMicCapture?.();
       } catch (error) {
         logger.warn("Mic preparation failed", { error: error?.message });
@@ -1463,6 +1517,7 @@ export const useAudioRecording = (toast, options = {}) => {
       unsubscribeAuthBoundary();
       window.removeEventListener("storage", onFourierPreferenceChange);
       unsubscribeRecordingOwner();
+      unsubscribeLanguageProfiles();
       disposeToggle?.();
       disposeVoiceAgentToggle?.();
       disposeTranslationToggle?.();

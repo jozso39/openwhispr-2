@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const {
+  LANGUAGE_PROFILE_STORE_SOURCE,
   createRendererServer,
   installBrowserGlobals,
   installHookDom,
@@ -19,6 +20,7 @@ export default class FakeAudioManager {
     this.sttConfig = {};
     globalThis.__micInUseManager = this;
   }
+  captureLanguageProfile() {}
   getState() { return {}; }
   setCallbacks(callbacks) { this.callbacks = callbacks; }
   shouldUseStreaming() { return false; }
@@ -76,8 +78,7 @@ async function micInUsePill(
     mockModules: {
       "/helpers/audioManager": FAKE_AUDIO_MANAGER_SOURCE,
       "/utils/platform": "export const getCachedPlatform = () => globalThis.__micInUsePlatform;",
-      "/stores/settingsStore":
-        "export const getSettings = () => ({ pauseMediaOnDictation: false });",
+      "/stores/settingsStore": `export const getSettings = () => ({ pauseMediaOnDictation: false });${LANGUAGE_PROFILE_STORE_SOURCE}`,
       "/utils/logger":
         "const noop = () => {}; export default { debug: noop, info: noop, warn: noop, error: noop, logReasoning: noop };",
       "react-i18next": "export const useTranslation = () => ({ t: (key) => key });",

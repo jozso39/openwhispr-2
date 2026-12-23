@@ -57,6 +57,7 @@ export default class FakeAudioManager {
       onActiveChange: () => this.emit(),
     });
   }
+  captureLanguageProfile() {}
   getState() { return { ...this.state, isPreparing: this.preparedMicCapture.active }; }
   emit() { this.callbacks?.onStateChange(this.getState()); }
   setCallbacks(callbacks) { this.callbacks = callbacks; }
