@@ -128,6 +128,11 @@ class WindowManager {
     this.winPushState = null;
     this._nativeKeyListenersReady = false;
     this._cachedActivationMode = "tap";
+    // Settled once the main process has registered its own hotkeys. The modes' hotkeys are
+    // sent by the pill, which can be up before that.
+    this.hotkeySlotsReady = new Promise((resolve) => {
+      this.markHotkeySlotsReady = resolve;
+    });
     this._floatingIconAutoHide = false;
     this._panelStartPosition = "bottom-right";
     this._activeHorizontalDirection = null;
@@ -734,7 +739,8 @@ class WindowManager {
     await this.loadWindowContent(this.mainWindow, false);
   }
 
-  createHotkeyCallback() {
+  // `start` names the mode a mode's own hotkey records in; the main hotkey passes none.
+  createHotkeyCallback(start) {
     const isPress = createHotkeyRepeatGate();
 
     // globalShortcut registrations pass the hotkey that fired; native shortcuts
@@ -764,7 +770,7 @@ class WindowManager {
 
       if (process.platform === "linux" && activationMode === "push") {
         if (phase === "down") {
-          this.startWindowsPushToTalk(currentHotkey);
+          this.startWindowsPushToTalk(currentHotkey, start);
         } else if (phase === "up") {
           this.handleWindowsPushKeyUp(currentHotkey);
         }
@@ -779,7 +785,7 @@ class WindowManager {
         !isGlobeLikeHotkey(currentHotkey) &&
         currentHotkey.includes("+")
       ) {
-        this.startMacCompoundPushToTalk(currentHotkey);
+        this.startMacCompoundPushToTalk(currentHotkey, start);
         return;
       }
 
@@ -792,11 +798,11 @@ class WindowManager {
       }
 
       if (!isPress()) return;
-      this.sendToggleDictation();
+      this.sendToggleDictation(start);
     };
   }
 
-  startMacCompoundPushToTalk(hotkey) {
+  startMacCompoundPushToTalk(hotkey, start) {
     if (this._onboardingActive) return;
     if (this.macCompoundPushState?.active || this.isDictationProcessing()) {
       return;
@@ -813,7 +819,7 @@ class WindowManager {
 
     const targetPidPromise = this.textEditMonitor?.captureTargetPid?.();
     this.showDictationPanel({ reposition: true, targetPidPromise });
-    this.sendPrepareDictation();
+    this.sendPrepareDictation(start);
 
     const safetyTimeoutId = setTimeout(() => {
       if (this.macCompoundPushState?.active) {
@@ -838,7 +844,7 @@ class WindowManager {
 
       if (!this.macCompoundPushState.isRecording) {
         this.macCompoundPushState.isRecording = true;
-        this.sendStartDictation();
+        this.sendStartDictation(start);
       }
     }, MIN_HOLD_DURATION_MS);
   }
@@ -944,7 +950,7 @@ class WindowManager {
     return required;
   }
 
-  startWindowsPushToTalk(key) {
+  startWindowsPushToTalk(key, start) {
     if (this._onboardingActive) return;
     if (this.winPushState?.active || this.isDictationProcessing()) {
       return;
@@ -955,7 +961,7 @@ class WindowManager {
     const downTime = Date.now();
 
     this.showDictationPanel({ reposition: true });
-    this.sendPrepareDictation();
+    this.sendPrepareDictation(start);
 
     const safetyTimeoutId = setTimeout(() => {
       if (!this.winPushState || this.winPushState.downTime !== downTime) return;
@@ -978,7 +984,7 @@ class WindowManager {
 
       if (!this.winPushState.isRecording) {
         this.winPushState.isRecording = true;
-        this.sendStartDictation();
+        this.sendStartDictation(start);
       }
     }, MIN_HOLD_DURATION_MS);
   }
@@ -1041,7 +1047,7 @@ class WindowManager {
     return Boolean(this.agentWindow?.isRecording());
   }
 
-  _sendDictationToggle(channel) {
+  _sendDictationToggle(channel, start) {
     if (this._onboardingActive) return;
     if (this._shouldBlockDictationInput()) {
       return;
@@ -1078,9 +1084,9 @@ class WindowManager {
       // A wrong guess (renderer declines) is bounded by the prepared capture's
       // max-age expiry, and the renderer dedups its own prepare call.
       if (isStarting) {
-        this.sendPrepareDictation();
+        this.sendPrepareDictation(start);
       }
-      this.mainWindow.webContents.send(channel);
+      this._sendDictationStart(channel, start);
     }
   }
 
@@ -1140,8 +1146,21 @@ class WindowManager {
     return shouldIgnoreDictationHotkey(this._dictationLifecycleState);
   }
 
-  sendToggleDictation() {
-    this._sendDictationToggle("toggle-dictation");
+  sendToggleDictation(start) {
+    this._sendDictationToggle("toggle-dictation", start);
+  }
+
+  _sendDictationStart(channel, start) {
+    if (start?.languageProfileId) this.mainWindow.webContents.send(channel, start);
+    else this.mainWindow.webContents.send(channel);
+  }
+
+  // Only changes which mode the next dictation records in, so it also works while one is
+  // being recorded or transcribed.
+  sendCycleLanguageProfile() {
+    if (this._onboardingActive || this.hotkeyManager.isInListeningMode()) return;
+    if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
+    this.mainWindow.webContents.send("cycle-language-profile");
   }
 
   // The assistant lives in its own window; its hotkey does nothing during onboarding.
@@ -1174,7 +1193,7 @@ class WindowManager {
     this.agentWindow?.open({ layout: "typing" });
   }
 
-  sendStartDictation() {
+  sendStartDictation(start) {
     if (this._onboardingActive) return;
     if (this._shouldBlockDictationInput()) {
       return;
@@ -1189,7 +1208,7 @@ class WindowManager {
       const targetPidPromise = this.textEditMonitor?.captureTargetPid?.();
       void this.selectionManager?.captureTarget?.();
       this.showDictationPanel({ reposition: true, targetPidPromise });
-      this.mainWindow.webContents.send("start-dictation");
+      this._sendDictationStart("start-dictation", start);
     }
   }
 
@@ -1202,7 +1221,7 @@ class WindowManager {
     }
   }
 
-  sendPrepareDictation() {
+  sendPrepareDictation(start) {
     if (this._onboardingActive) return;
     if (this._shouldBlockDictationInput()) {
       return;
@@ -1214,7 +1233,7 @@ class WindowManager {
       return;
     }
     if (this.mainWindow && !this.mainWindow.isDestroyed()) {
-      this.mainWindow.webContents.send("prepare-dictation");
+      this._sendDictationStart("prepare-dictation", start);
     }
   }
 

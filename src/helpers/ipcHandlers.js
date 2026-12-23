@@ -333,6 +333,7 @@ const {
 const { getCortiToken } = require("./cortiAuth");
 const { focusWindowsHotkeyCaptureWindow } = require("./hotkeyCaptureFocus");
 const { parseHotkeyList } = require("./hotkeyList");
+const LanguageProfileHotkeys = require("./languageProfileHotkeys");
 const { createTinfoilRealtimeSocket } = require("./tinfoilSecureClient");
 const { TINFOIL_REALTIME_MODEL } = require("./tinfoilRealtimeStreaming");
 const { getTinfoilChatModels } = require("./tinfoilCatalog");
@@ -19682,6 +19683,38 @@ class IPCHandlers {
 
     ipcMain.handle("get-translation-key", async () => {
       return this.environmentManager.getTranslationKey?.() || "";
+    });
+
+    const languageProfileHotkeys = new LanguageProfileHotkeys(this.windowManager);
+    const changeLanguageProfileHotkeys = (change) =>
+      runHotkeyExclusive(this.windowManager.hotkeyManager, async () => {
+        const result = await change();
+        this.windowManager.reconcileNativeKeyListeners();
+        return result;
+      });
+    const updateLanguageProfileHotkey = (hotkey, change) =>
+      changeLanguageProfileHotkeys(async () => {
+        const result = await change();
+        if (result.success) this._notifyHotkeyChanged(hotkey);
+        return result;
+      });
+
+    ipcMain.handle("update-language-profile-hotkey", (_event, profile) =>
+      updateLanguageProfileHotkey(profile.hotkey, () =>
+        languageProfileHotkeys.updateProfile(profile)
+      )
+    );
+
+    ipcMain.handle("update-language-profile-cycle-hotkey", (_event, hotkey) =>
+      updateLanguageProfileHotkey(hotkey, () => languageProfileHotkeys.updateCycle(hotkey))
+    );
+
+    ipcMain.handle("sync-language-profile-hotkeys", async (_event, hotkeys) => {
+      await this.windowManager.hotkeySlotsReady;
+      return changeLanguageProfileHotkeys(async () => {
+        if (await languageProfileHotkeys.sync(hotkeys)) this._notifyHotkeyChanged("");
+        return { success: true };
+      });
     });
 
     // Provider-neutral availability over the shared calendar cache.

@@ -1781,6 +1781,9 @@ async function startApp() {
     });
   });
 
+  // The modes' hotkeys come from the renderer and wait for the slots above.
+  windowManager.markHotkeySlotsReady();
+
   // Phase 2: Initialize remaining managers after windows are visible
   initializeDeferredManagers();
   if (process.platform === "darwin") {
@@ -1909,9 +1912,9 @@ async function startApp() {
         windowManager.controlPanelWindow.webContents.send("globe-key-pressed");
       }
 
-      // Handle dictation if Globe/Fn is one of the dictation hotkeys
-      const dictationUsesGlobe = hotkeyManager.getSlotHotkeys("dictation").some(isGlobeLikeHotkey);
-      if (dictationUsesGlobe) {
+      // Handle dictation if Globe/Fn is a dictation hotkey: the main one or a mode's
+      const start = hotkeyManager.getDictationStart("GLOBE");
+      if (start) {
         if (mainWindowLive && windowManager.isDictationProcessing()) {
           debugLogger?.debug("[Globe] Ignored — dictation processing");
         } else if (mainWindowLive) {
@@ -1925,7 +1928,7 @@ async function startApp() {
               return;
             }
             windowManager.showDictationPanel({ reposition: true, targetPidPromise });
-            windowManager.sendPrepareDictation();
+            windowManager.sendPrepareDictation(start);
             const pressTime = now;
             globeKeyDownTime = pressTime;
             globeKeyIsRecording = false;
@@ -1933,11 +1936,11 @@ async function startApp() {
               if (globeKeyDownTime === pressTime && !globeKeyIsRecording) {
                 globeKeyIsRecording = true;
                 debugLogger?.debug("[Globe] Starting dictation (push hold)");
-                windowManager.sendStartDictation();
+                windowManager.sendStartDictation(start);
               }
             }, MIN_HOLD_DURATION_MS);
           } else {
-            windowManager.sendToggleDictation();
+            windowManager.sendToggleDictation(start);
           }
         } else {
           debugLogger?.debug("[Globe] Ignored — mainWindow not live");
@@ -1957,7 +1960,11 @@ async function startApp() {
       if (translationUsesGlobe) {
         windowManager.sendToggleTranslation();
       }
-      if (!voiceAgentUsesGlobe && !translationUsesGlobe && !dictationUsesGlobe) {
+      const cycleUsesGlobe = hotkeyManager.isLanguageProfileCycleKey("GLOBE");
+      if (cycleUsesGlobe) {
+        windowManager.sendCycleLanguageProfile();
+      }
+      if (!voiceAgentUsesGlobe && !translationUsesGlobe && !start && !cycleUsesGlobe) {
         debugLogger?.debug("[Globe] Ignored — hotkey is not GLOBE", { currentHotkey });
       }
     });
@@ -1970,7 +1977,7 @@ async function startApp() {
         windowManager.controlPanelWindow.webContents.send("globe-key-released");
       }
 
-      if (hotkeyManager.getSlotHotkeys("dictation").some(isGlobeLikeHotkey)) {
+      if (hotkeyManager.getDictationStart("GLOBE")) {
         const activationMode = windowManager.getActivationMode();
         if (activationMode === "push") {
           if (globeKeyDownTime === 0 && !globeKeyIsRecording) {
@@ -2039,8 +2046,12 @@ async function startApp() {
       if (hotkeyManager.slotHasHotkey("translation", modifier)) {
         windowManager.sendToggleTranslation();
       }
+      if (hotkeyManager.isLanguageProfileCycleKey(modifier)) {
+        windowManager.sendCycleLanguageProfile();
+      }
 
-      if (!hotkeyManager.slotHasHotkey("dictation", modifier)) return;
+      const start = hotkeyManager.getDictationStart(modifier);
+      if (!start) return;
       if (!isLiveWindow(windowManager.mainWindow)) return;
       if (windowManager.isDictationProcessing()) return;
 
@@ -2051,7 +2062,7 @@ async function startApp() {
         const now = Date.now();
         if (now - rightModLastStopTime < POST_STOP_COOLDOWN_MS) return;
         windowManager.showDictationPanel({ reposition: true, targetPidPromise });
-        windowManager.sendPrepareDictation();
+        windowManager.sendPrepareDictation(start);
         const pressTime = now;
         rightModActiveKey = modifier;
         rightModDownTime = pressTime;
@@ -2059,17 +2070,17 @@ async function startApp() {
         setTimeout(() => {
           if (rightModDownTime === pressTime && !rightModIsRecording) {
             rightModIsRecording = true;
-            windowManager.sendStartDictation();
+            windowManager.sendStartDictation(start);
           }
         }, MIN_HOLD_DURATION_MS);
       } else {
-        windowManager.sendToggleDictation();
+        windowManager.sendToggleDictation(start);
       }
     });
 
     globeKeyManager.on("right-modifier-up", async (modifier) => {
       hotkeyManager.logHotkeyEvent("macos-native", "up", modifier);
-      if (hotkeyManager.slotHasHotkey("dictation", modifier)) {
+      if (hotkeyManager.getDictationStart(modifier)) {
         if (!isLiveWindow(windowManager.mainWindow)) return;
 
         const activationMode = windowManager.getActivationMode();
@@ -2105,10 +2116,9 @@ async function startApp() {
       }
     });
 
-    const MAC_NATIVE_HOTKEY_SLOTS = ["dictation", "voiceAgent", "translation"];
     const syncMacNativeHotkeyConfiguration = () => {
       globeKeyManager.setConfiguration(
-        hotkeyManager.getMacNativeListenerConfig(MAC_NATIVE_HOTKEY_SLOTS)
+        hotkeyManager.getMacNativeListenerConfig(hotkeyManager.getMacNativeHotkeySlots())
       );
     };
 
@@ -2129,8 +2139,12 @@ async function startApp() {
       if (hotkeyManager.slotHasHotkey("translation", button)) {
         windowManager.sendToggleTranslation();
       }
+      if (hotkeyManager.isLanguageProfileCycleKey(button)) {
+        windowManager.sendCycleLanguageProfile();
+      }
 
-      if (!hotkeyManager.slotHasHotkey("dictation", button)) return;
+      const start = hotkeyManager.getDictationStart(button);
+      if (!start) return;
       if (!isLiveWindow(windowManager.mainWindow)) return;
       if (windowManager.isDictationProcessing()) return;
 
@@ -2142,7 +2156,7 @@ async function startApp() {
         const now = Date.now();
         if (now - mouseButtonLastStopTime < POST_STOP_COOLDOWN_MS) return;
         windowManager.showDictationPanel({ reposition: true, targetPidPromise });
-        windowManager.sendPrepareDictation();
+        windowManager.sendPrepareDictation(start);
         const pressTime = now;
         mouseButtonActiveButton = button;
         mouseButtonDownTime = pressTime;
@@ -2150,11 +2164,11 @@ async function startApp() {
         setTimeout(() => {
           if (mouseButtonDownTime === pressTime && !mouseButtonIsRecording) {
             mouseButtonIsRecording = true;
-            windowManager.sendStartDictation();
+            windowManager.sendStartDictation(start);
           }
         }, MIN_HOLD_DURATION_MS);
       } else {
-        windowManager.sendToggleDictation();
+        windowManager.sendToggleDictation(start);
       }
     });
 
@@ -2163,7 +2177,7 @@ async function startApp() {
       if (!isMouseButtonHotkey(button)) return;
       hotkeyManager.logHotkeyEvent("macos-native", "up", button);
 
-      if (!hotkeyManager.slotHasHotkey("dictation", button)) return;
+      if (!hotkeyManager.getDictationStart(button)) return;
       if (!isLiveWindow(windowManager.mainWindow)) return;
 
       const activationMode = windowManager.getActivationMode();
@@ -2263,16 +2277,17 @@ async function startApp() {
     const nativeKeyManager = isWindows ? windowsKeyManager : linuxKeyManager;
     debugLogger.debug("[Push-to-Talk] Native key listener setup starting");
 
-    // Dictation supports push-to-talk and needs the overlay window; meeting
+    // Dictation, in any mode, supports push-to-talk and needs the overlay window; meeting
     // drives other windows (matching their globalShortcut callbacks and macOS).
     const dispatchNativeKeyDown = (key) => {
       hotkeyManager.logHotkeyEvent("native-listener", "down", key);
-      if (hotkeyManager.slotHasHotkey("dictation", key)) {
+      const start = hotkeyManager.getDictationStart(key);
+      if (start) {
         if (!isLiveWindow(windowManager.mainWindow)) return;
         if (windowManager.getActivationMode() === "push") {
-          windowManager.startWindowsPushToTalk(key);
+          windowManager.startWindowsPushToTalk(key, start);
         } else {
-          windowManager.sendToggleDictation();
+          windowManager.sendToggleDictation(start);
         }
         return;
       }
@@ -2280,6 +2295,8 @@ async function startApp() {
         windowManager.sendToggleVoiceAgent();
       } else if (hotkeyManager.slotHasHotkey("translation", key)) {
         windowManager.sendToggleTranslation();
+      } else if (hotkeyManager.isLanguageProfileCycleKey(key)) {
+        windowManager.sendCycleLanguageProfile();
       } else if (hotkeyManager.slotHasHotkey("meeting", key)) {
         windowManager.startManualMeeting({ activate: false, startSource: "hotkey" });
       } else if (hotkeyManager.slotHasHotkey("cancel", key)) {
@@ -2290,7 +2307,7 @@ async function startApp() {
     // Only dictation drives push-to-talk, so only its key-up matters.
     const dispatchNativeKeyUp = (key) => {
       hotkeyManager.logHotkeyEvent("native-listener", "up", key);
-      if (!hotkeyManager.slotHasHotkey("dictation", key)) return;
+      if (!hotkeyManager.getDictationStart(key)) return;
       if (windowManager.winPushState?.active) {
         windowManager.handleWindowsPushKeyUp(key);
       } else if (
@@ -2379,7 +2396,7 @@ async function startApp() {
       nativeKeyManager.on("unrecognized-key", (key) => {
         if (!hotkeyManager.reliesOnLinuxKeyListener() && !hotkeyManager.isUsingCosmic()) return;
         if (windowManager.getActivationMode() !== "push") return;
-        if (!hotkeyManager.slotHasHotkey("dictation", key)) return;
+        if (!hotkeyManager.getDictationStart(key)) return;
         reportLinuxHotkeyRefusal(key, hotkeyManager.getPushToTalkUnavailableReason(key));
         dropUnsupportedStartupHold().catch((err) => {
           debugLogger.warn("[Push-to-Talk] Leaving Hold for an unrecognized key failed", {

@@ -8,6 +8,12 @@ const CosmicShortcutManager = require("./cosmicShortcut");
 const LinuxDbusService = require("./linuxDbusService");
 const { getLinuxSessionInfo } = require("./linuxSession");
 const { i18nMain } = require("./i18nMain");
+const {
+  isDictationSlot,
+  isLanguageProfileSlot,
+  languageProfileIdOf,
+  LANGUAGE_PROFILE_CYCLE_SLOT,
+} = require("./languageProfileSlots");
 const { parseHotkeyList } = require("./hotkeyList");
 const { createHotkeyRepeatGate } = require("./hotkeyRepeatGate");
 
@@ -29,6 +35,7 @@ const SLOT_LABEL_KEYS = {
   voiceAgent: "settingsPage.general.voiceAgentHotkey.title",
   translation: "settingsPage.general.translationHotkey.title",
   meeting: "settingsPage.general.meetingHotkey.title",
+  [LANGUAGE_PROFILE_CYCLE_SLOT]: "languageProfiles.cycleHotkey.title",
 };
 
 // KDE registration failure reasons — reuse existing i18n keys
@@ -552,9 +559,9 @@ class HotkeyManager extends EventEmitter {
       if ((slot.hotkeys ?? []).includes(key)) slots.push(slotName);
     }
     if (slots.length === 0) return;
-    // Only dictation can hold; every other slot toggles.
+    // Only dictation, in any mode, can hold; every other slot toggles.
     const activationMode =
-      slots.includes("dictation") && this.activationMode === "push" ? "push" : "tap";
+      slots.some(isDictationSlot) && this.activationMode === "push" ? "push" : "tap";
     debugLogger.debug("Hotkey event", { source, action, key, slots, activationMode }, "hotkey");
   }
 
@@ -592,10 +599,45 @@ class HotkeyManager extends EventEmitter {
   }
 
   /**
+   * What a press of `key` starts: `{}` for the main dictation hotkey, `{ languageProfileId }`
+   * for a mode's own, null when the key records no dictation. GLOBE also finds Fn.
+   */
+  getDictationStart(key) {
+    if (!key) return null;
+    for (const slotName of this.slots.keys()) {
+      if (!isDictationSlot(slotName) || !this._slotAnswersTo(slotName, key)) continue;
+      const languageProfileId = languageProfileIdOf(slotName);
+      return languageProfileId === null ? {} : { languageProfileId };
+    }
+    return null;
+  }
+
+  /** True if `key` only switches to the next mode. */
+  isLanguageProfileCycleKey(key) {
+    return this._slotAnswersTo(LANGUAGE_PROFILE_CYCLE_SLOT, key);
+  }
+
+  _slotAnswersTo(slotName, key) {
+    return isGlobeLikeHotkey(key)
+      ? this.getSlotHotkeys(slotName).some(isGlobeLikeHotkey)
+      : this.slotHasHotkey(slotName, key);
+  }
+
+  /** Slots whose keys the macOS listener serves; meeting only takes globalShortcut keys. */
+  getMacNativeHotkeySlots() {
+    return [
+      "dictation",
+      "voiceAgent",
+      "translation",
+      ...[...this.slots.keys()].filter(isLanguageProfileSlot),
+    ];
+  }
+
+  /**
    * Hotkeys that must be watched by a native low-level listener (Windows/Linux)
    * instead of globalShortcut. Modifier-only and right-side-modifier combos never
    * register through globalShortcut, and in push-to-talk mode dictation also needs
-   * raw key-down/key-up events. Only the dictation slot supports push-to-talk;
+   * raw key-down/key-up events. Only dictation and the modes support push-to-talk;
    * every other slot is tap-to-toggle. Globe/mouse hotkeys are macOS-only.
    * Each slot may bind several hotkeys, so we evaluate every one.
    */
@@ -607,7 +649,7 @@ class HotkeyManager extends EventEmitter {
       for (let i = 0; i < hotkeys.length; i++) {
         const hotkey = hotkeys[i];
         if (!hotkey || isGlobeLikeHotkey(hotkey) || isMouseButtonHotkey(hotkey)) continue;
-        const pushToTalk = slotName === "dictation" && activationMode === "push";
+        const pushToTalk = isDictationSlot(slotName) && activationMode === "push";
         const usesLinuxListenerOnly =
           process.platform === "linux" && accelerators.length > i && accelerators[i] === null;
         if (
@@ -734,6 +776,17 @@ class HotkeyManager extends EventEmitter {
     return null;
   }
 
+  // The modes' hotkeys follow the same Tap or Hold setting, so all of them must hold.
+  _getLanguageProfileHoldFailure() {
+    for (const slotName of this.slots.keys()) {
+      if (languageProfileIdOf(slotName) === null) continue;
+      const hotkeys = this.getSlotHotkeys(slotName);
+      const failure = hotkeys.length > 0 && this.getHoldFailure(hotkeys);
+      if (failure) return failure;
+    }
+    return null;
+  }
+
   supportsPushToTalk(hotkey = this.currentHotkey) {
     return !this._getHotkeyHoldFailure(hotkey);
   }
@@ -775,7 +828,8 @@ class HotkeyManager extends EventEmitter {
 
     const hotkey = this.currentHotkey;
     const callback = this.hotkeyCallback;
-    const holdFailure = nextMode === "push" && this.getHoldFailure();
+    const holdFailure =
+      nextMode === "push" && (this.getHoldFailure() ?? this._getLanguageProfileHoldFailure());
     if (holdFailure) {
       if (holdFailure.hotkey) this.notifyHotkeyFailure(holdFailure.hotkey, holdFailure);
       return false;
@@ -1156,7 +1210,7 @@ class HotkeyManager extends EventEmitter {
           error: i18nMain.t("hotkey.errors.slotConflict", {
             slot: SLOT_LABEL_KEYS[otherSlotName]
               ? i18nMain.t(SLOT_LABEL_KEYS[otherSlotName])
-              : otherSlotName,
+              : (otherSlot.label ?? otherSlotName),
             defaultValue: `This hotkey is already used for ${otherSlotName}`,
           }),
           reason: "slot_conflict",
