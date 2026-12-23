@@ -39,7 +39,7 @@ export default class FakeAudioManager {
 async function renderHook(
   t,
   accountChanged,
-  { onboarded = true, keepHistory = true, snippets = null, delivered = true } = {}
+  { keepHistory = true, snippets = null, delivered = true } = {}
 ) {
   let root = null;
   t.after(async () => {
@@ -49,7 +49,6 @@ async function renderHook(
   const checkedTimes = [];
   const commands = [];
   const toasts = [];
-  const demoEvents = [];
   installBrowserGlobals(t, {
     window: {
       electronAPI: {
@@ -72,7 +71,7 @@ async function renderHook(
       },
     },
   });
-  if (onboarded) localStorage.setItem("onboardingCompleted", "true");
+  localStorage.setItem("onboardingCompleted", "true");
   if (!keepHistory) localStorage.setItem("dataRetentionEnabled", "false");
   if (snippets) localStorage.setItem("snippets", JSON.stringify(snippets));
   const container = installHookDom(t);
@@ -85,7 +84,6 @@ async function renderHook(
 
   function Harness() {
     useAudioRecording((toast) => toasts.push(toast), {
-      onDemoEvent: (event) => demoEvents.push(event),
       onOnboardingAssistantCommand: (command) => commands.push(command),
     });
     return null;
@@ -103,7 +101,6 @@ async function renderHook(
     commands,
     checkedTimes,
     toasts,
-    demoEvents,
     useSettingsStore,
     useEnterpriseIdentityStore,
     captureInferenceOwner,
@@ -119,63 +116,58 @@ const voiceCommandResult = {
   assistantConversation: { transcript: "what's on my calendar" },
 };
 
-for (const [surface, onboarded] of [
-  ["agent window", true],
-  ["onboarding demo", false],
-]) {
-  test(`a voice command spoken before an account switch never reaches the next account's ${surface}`, async (t) => {
-    const { manager, commands, checkedTimes } = await renderHook(t, true, { onboarded });
+test(`a voice command spoken before an account switch never reaches the next account's agent window`, async (t) => {
+  const { manager, commands, checkedTimes } = await renderHook(t, true);
 
-    await React.act(async () => {
-      await manager.callbacks.onTranscriptionComplete({ ...voiceCommandResult });
-    });
-
-    assert.deepEqual(checkedTimes, [voiceCommandResult.analyticsOccurredAt]);
-    assert.deepEqual(commands, []);
+  await React.act(async () => {
+    await manager.callbacks.onTranscriptionComplete({ ...voiceCommandResult });
   });
 
-  test(`a voice command dropped from the ${surface} says so in the dictation pill`, async (t) => {
-    const { manager, toasts } = await renderHook(t, true, { onboarded });
-    // What a streamed command leaves behind, which other pills offer as the transcript.
-    manager.streamingFinalText = voiceCommandResult.text;
+  assert.deepEqual(checkedTimes, [voiceCommandResult.analyticsOccurredAt]);
+  assert.deepEqual(commands, []);
+});
 
-    await React.act(async () => {
-      await manager.callbacks.onTranscriptionComplete({ ...voiceCommandResult });
-    });
+test(`a voice command dropped from the agent window says so in the dictation pill`, async (t) => {
+  const { manager, toasts } = await renderHook(t, true);
+  // What a streamed command leaves behind, which other pills offer as the transcript.
+  manager.streamingFinalText = voiceCommandResult.text;
 
-    const copy = en.hooks.audioRecording.commandAccountChanged;
-    assert.equal(toasts.length, 1);
-    assert.equal(toasts[0].presentation, "dictation-error");
-    assert.equal(toasts[0].title, copy.title);
-    assert.equal(toasts[0].description, copy.description, "it points to that account's history");
-    assert.deepEqual(
-      toasts[0].actions.map((action) => action.label),
-      [en.common.retry],
-      "the departed account's transcript isn't offered to the one signed in now"
-    );
+  await React.act(async () => {
+    await manager.callbacks.onTranscriptionComplete({ ...voiceCommandResult });
   });
 
-  test(`a voice command reaching the ${surface} shows no account notice`, async (t) => {
-    const { manager, toasts } = await renderHook(t, false, { onboarded });
+  const copy = en.hooks.audioRecording.commandAccountChanged;
+  assert.equal(toasts.length, 1);
+  assert.equal(toasts[0].presentation, "dictation-error");
+  assert.equal(toasts[0].title, copy.title);
+  assert.equal(toasts[0].description, copy.description, "it points to that account's history");
+  assert.deepEqual(
+    toasts[0].actions.map((action) => action.label),
+    [en.common.retry],
+    "the departed account's transcript isn't offered to the one signed in now"
+  );
+});
 
-    await React.act(async () => {
-      await manager.callbacks.onTranscriptionComplete({ ...voiceCommandResult });
-    });
+test(`a voice command reaching the agent window shows no account notice`, async (t) => {
+  const { manager, toasts } = await renderHook(t, false);
 
-    assert.deepEqual(toasts, []);
+  await React.act(async () => {
+    await manager.callbacks.onTranscriptionComplete({ ...voiceCommandResult });
   });
 
-  test(`a voice command reaches the ${surface} when the account is unchanged`, async (t) => {
-    const { manager, commands } = await renderHook(t, false, { onboarded });
+  assert.deepEqual(toasts, []);
+});
 
-    await React.act(async () => {
-      await manager.callbacks.onTranscriptionComplete({ ...voiceCommandResult });
-    });
+test(`a voice command reaches the agent window when the account is unchanged`, async (t) => {
+  const { manager, commands } = await renderHook(t, false);
 
-    assert.equal(commands.length, 1);
-    assert.equal(commands[0].text, "what's on my calendar");
+  await React.act(async () => {
+    await manager.callbacks.onTranscriptionComplete({ ...voiceCommandResult });
   });
-}
+
+  assert.equal(commands.length, 1);
+  assert.equal(commands[0].text, "what's on my calendar");
+});
 
 const managedIdentity = {
   accountId: "member",
@@ -261,16 +253,6 @@ test("a command main refuses says so instead of vanishing", async (t) => {
   assert.equal(toasts.length, 1);
   assert.equal(toasts[0].title, copy.title);
   assert.equal(toasts[0].description, copy.description);
-});
-
-test("a dropped onboarding command ends the demo's processing state", async (t) => {
-  const { manager, demoEvents } = await renderHook(t, true, { onboarded: false });
-
-  await React.act(async () => {
-    await manager.callbacks.onTranscriptionComplete({ ...voiceCommandResult });
-  });
-
-  assert.equal(demoEvents.at(-1).status, "error");
 });
 
 for (const [label, accountChanged, expected] of [

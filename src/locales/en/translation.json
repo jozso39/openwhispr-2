@@ -545,7 +545,7 @@
       "clearAll": "Clear all",
       "clearAllTitle": "Clear All Transcriptions",
       "clearAllDescription": "All transcriptions in your history, their audio files, and Insights counters will be permanently removed from this device and your account.",
-      "clearAllDescriptionDevice": "All transcriptions in this history, their audio files, and Insights counters will be permanently removed from this device. Any of these transcriptions already synced to an account are also deleted from that account the next time it signs in here.",
+      "clearAllDescriptionDevice": "All transcriptions in this history, their audio files, and Insights counters will be permanently removed from this device.",
       "clearAllSuccess": "History cleared",
       "clearAllErrorTitle": "Couldn't clear history",
       "clearAllErrorDescription": "Something went wrong. Please try again.",

@@ -705,7 +705,7 @@ function createSelfHostedMeetingHarness({ fetchImpl, localOnly = false, storedHe
       },
     };
 
-    ${sliceBetween("this._stopMeetingForPolicy =", "const ownsCapture =")}
+    ${sliceBetween("this._stopMeetingForPolicy =", "const meetingTranscriptionLifecycle =")}
 
     this._isRemoteMeetingStartInProgress = () => meetingRemoteConnectInProgress;
     this._isSelfHostedMeetingActive = () =>

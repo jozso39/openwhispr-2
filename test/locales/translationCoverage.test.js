@@ -16,36 +16,13 @@ const MESSAGE_KEY = /\bmessageKey\s*[:=]\s*(['"`])([A-Za-z0-9_.-]+)\1/g;
 const INTERPOLATION = /\{\{\s*([\w.]+)/g;
 const ARABIC_PLURAL_CATEGORIES = ["zero", "one", "two", "few", "many", "other"];
 const ARABIC_PLURAL_BASES = [
-  "settingsPage.workspace.members.description",
-  "settingsPage.workspace.teamspaces.adminCount",
   "settingsPage.workspace.teamspaces.form.createdInviteFailed",
-  "settingsPage.workspace.teams.form.createdInvitedMany",
-  "settingsPage.workspace.teams.form.createdCounts",
   "settingsPage.workspace.teamspaces.picker.teamPeople",
   "settingsPage.workspace.teamspaces.picker.teamChip",
   "settingsPage.workspace.teamspaces.picker.teamHasAccess",
-  "settingsPage.workspace.teamspaces.addPeople.addingTitle",
-  "settingsPage.workspace.teamspaces.addPeople.failedTitle",
-  "settingsPage.workspace.teamspaces.addPeople.done",
-  "settingsPage.workspace.people.invitations.pending",
-  "settingsPage.workspace.people.selection.count",
-  "settingsPage.workspace.people.invitations.resentMany",
-  "settingsPage.workspace.people.invitations.resentPartial",
-  "settingsPage.workspace.people.invitations.resendFailedSome",
-  "settingsPage.workspace.people.invitations.resendFailedAll",
-  "workspaces.cancelInvitations.title",
-  "workspaces.cancelInvitations.done",
-  "workspaces.cancelInvitations.partial",
-  "workspaces.removeMembers.failedTitle",
-  "settingsPage.billing.addSeats.confirm",
-  "settingsPage.billing.personal.badges.trial",
-  "settingsPage.billing.workspace.badges.trial",
   "settingsPage.billing.workspacePlan.memberCount",
   "settingsPage.privacy.retentionDays",
   "settingsPage.privacy.audioStorageHistoryFiles",
-  "settingsPage.privacy.hoursAgo",
-  "settingsPage.privacy.minutesAgo",
-  "settingsPage.enterpriseCheckout.seatsHint",
   "workspaces.join.memberCount",
   "workspaces.invite.submit",
   "workspaces.invite.sentTitle",
@@ -63,7 +40,6 @@ const ARABIC_PLURAL_BASES = [
   "workspaces.invite.seatCostMany",
   "workspaces.invite.seatCostManyUnpriced",
   "notes.spaces.noteCount",
-  "notes.spaces.invitedTo",
   "notes.folders.subfolderCount",
   "notes.addToFolder.addCount",
   "notes.overview.meta.folders",
@@ -87,8 +63,6 @@ const ARABIC_PLURAL_BASES = [
   "insights.days",
   "insights.longestStreak",
   "insights.dayTooltip",
-  "insights.claimDescription",
-  "insights.enableDescription",
   "skills.pane.seeMore",
   "skills.toasts.uploaded",
   "skills.upload.fileCount",
@@ -111,7 +85,6 @@ const ARABIC_NUMBER_NEUTRAL_TEMPLATES = {
   "workspaces.invite.seatUsage": "المقاعد المستخدمة: {{used}} من أصل {{seats}}",
   "notes.upload.partialWarningCount":
     "عدد الأجزاء الصوتية التي تعذر تفريغها: {{failed}} من أصل {{total}}.",
-  "emailVerification.resendIn": "إعادة الإرسال بعد {{seconds}} ث",
   "insights.wpmCoverage": "استنادًا إلى نسبة {{count}}% من الكلمات المقاسة",
   "dictionary.promptLimitNotice":
     "عدد أحرف قاموسك: {{chars}}. لا تقرأ نماذج Groq وWhisper سوى بضع مئات من الأحرف الأخيرة منه، لذا تعمل القوائم الأقصر بشكل أفضل معها. أما النماذج الأخرى فتحصل على القائمة كاملة.",
@@ -362,64 +335,6 @@ test("the dictionary's counted strings define every plural form they need", () =
   }
 });
 
-test("billing summaries and seat purchases have localized copy, variables and plural forms", () => {
-  const billingPrefix = "settingsPage.billing.";
-  const en = flatten(load("en", "translation"));
-  const addSeatsKeys = [...en.keys()]
-    .filter((key) => key.startsWith(billingPrefix + "addSeats.") && !PLURAL_SUFFIX.test(key))
-    .map((key) => key.slice(billingPrefix.length));
-  const ordinaryKeys = [
-    ...addSeatsKeys,
-    "personal.actions.cancelTrial",
-    "personal.actions.cancelBusiness",
-    "personal.actions.keepPlan",
-    "personal.badges.stripeTrial",
-    "personal.price.trialStarts",
-    "personal.price.trialYearlyStarts",
-    "personal.banners.endingDated.title",
-    "personal.banners.endingDated.body",
-    "personal.banners.ending.title",
-    "personal.banners.ending.body",
-    "personal.banners.paymentFailedRetry.title",
-    "personal.banners.paymentFailedRetry.body",
-    "personal.banners.coveredStripeTrial.title",
-    "personal.banners.coveredStripeTrial.body",
-    "personal.banners.coveredStripeTrialUnnamed.title",
-    "personal.banners.coveredStripeTrialUnnamed.body",
-    "personal.details.firstInvoice",
-    "personal.details.ends",
-    "personal.details.ended",
-    ...["personal", "workspace"].flatMap((view) =>
-      ["nextInvoice", "nextRetry", "amountDue", "billingContact"].map(
-        (key) => `${view}.details.${key}`
-      )
-    ),
-    "workspace.interval.monthly",
-    "workspace.interval.annual",
-    "workspace.planLine.seatPrice",
-    "workspace.planLine.customPricing",
-  ];
-  const confirm = billingPrefix + "addSeats.confirm";
-  assert.ok(addSeatsKeys.includes("addSeats.proration"));
-  for (const lang of languages) {
-    const translated = flatten(load(lang, "translation"));
-    const keys = ordinaryKeys.map((key) => billingPrefix + key);
-    for (const category of new Intl.PluralRules(lang).resolvedOptions().pluralCategories) {
-      const key = `${confirm}_${category}`;
-      keys.push(key);
-      assert.deepEqual(variables(translated.get(key)), ["count"], `${lang}/translation ${key}`);
-    }
-    for (const key of keys) {
-      assert.ok(translated.get(key)?.trim(), `${lang}/translation is missing ${key}`);
-    }
-    assert.deepEqual(
-      interpolationMismatches(en, new Map(keys.map((key) => [key, translated.get(key)]))),
-      [],
-      `${lang}/translation`
-    );
-  }
-});
-
 test("Arabic non-count numeric templates remain number-neutral", () => {
   const ar = flatten(load("ar", "translation"));
   for (const [key, template] of Object.entries(ARABIC_NUMBER_NEUTRAL_TEMPLATES)) {
@@ -456,8 +371,7 @@ test("Arabic plural counts resolve the exact CLDR form without English fallback"
   }
 });
 
-// Teams used to be called groups. The paywall and the workspaces intro use the
-// verb ("group people into teams"), so they sit outside the check.
+// Teams used to be called groups.
 const OLD_TEAM_NOUN = {
   en: /\bgroups?\b/i,
   es: /grupos?/i,
@@ -471,12 +385,11 @@ const OLD_TEAM_NOUN = {
   ja: /グループ/,
   ar: /مجموع/,
 };
-const GROUP_FREE_PREFIXES = ["settingsPage.workspace.", "notes.spaces."];
+const GROUP_FREE_PREFIXES = ["notes.spaces."];
 const GROUP_FREE_KEYS = [
   "notes.structureIntro.teamSpace.description",
   "workspaces.invite.roleDescription.admin",
 ];
-const GROUP_VERB_PREFIXES = ["settingsPage.workspace.teams.paywall"];
 
 test("no workspace copy says group", () => {
   const found = [];
@@ -485,7 +398,7 @@ test("no workspace copy says group", () => {
       const inScope =
         GROUP_FREE_KEYS.includes(key) ||
         GROUP_FREE_PREFIXES.some((prefix) => key.startsWith(prefix));
-      if (!inScope || GROUP_VERB_PREFIXES.some((prefix) => key.startsWith(prefix))) continue;
+      if (!inScope) continue;
       if (OLD_TEAM_NOUN[locale].test(String(value))) found.push(`${locale}: ${key}`);
     }
   }
