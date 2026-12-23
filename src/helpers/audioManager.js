@@ -5933,7 +5933,6 @@ class AudioManager {
             settings,
             language: settings.preferredLanguage,
             keyterms: this.getKeyterms(),
-            voiceAgentRequested: this.voiceAgentRequested,
             // Warmup runs while idle, so the socket is for an ordinary
             // dictation into the app the last start learned in time (Tone &
             // Style). With no app known, a start whose cleanup takes a tone
@@ -6552,7 +6551,6 @@ class AudioManager {
             this._activeStreamingConfig?.sarvamInputLanguage ??
             this.getEffectiveSttLanguage(streamingSettings),
           keyterms: this.getKeyterms(),
-          voiceAgentRequested: this.voiceAgentRequested,
           pipelineOptions: this._activePipelineOptions,
         });
         // Decided from the credentials this session opens with, so a mode

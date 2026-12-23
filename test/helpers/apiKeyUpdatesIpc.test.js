@@ -438,7 +438,7 @@ for (const restriction of ["local-only", "provider"]) {
     invoke("save-tinfoil-key", "saved-provider-key");
     const started = await handlers.get("dictation-realtime-start")(
       { sender },
-      { mode: "byok", provider: "tinfoil-realtime", preview: true }
+      { mode: "byok", provider: "tinfoil-realtime" }
     );
     assert.equal(started.success, true);
     revokeTranscription(restriction);

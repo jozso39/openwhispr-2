@@ -531,7 +531,6 @@ export function startVoiceDraftStream(
         settings: currentSettings,
         language,
         keyterms: getEffectiveDictionaryWords(currentSettings),
-        voiceAgentRequested: true,
         pipelineOptions: undefined,
       });
       meteredByCloud = isCloudMeteredStream(sessionOptions);
