@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="src/assets/logo.svg" alt="OpenWhispr" width="120" />
+  <img src="src/assets/logo.svg" alt="OpenWhispr+" width="120" />
 </p>
 
-<h1 align="center">OpenWhispr</h1>
+<h1 align="center">OpenWhispr+</h1>
 
 <p align="center">
   <a href="https://github.com/OpenWhispr/openwhispr/blob/main/LICENSE"><img src="https://img.shields.io/github/license/OpenWhispr/openwhispr?style=flat" alt="License" /></a>
@@ -27,7 +27,7 @@
 
 ---
 
-OpenWhispr turns your voice into text, notes, and actions from your desktop. Press a hotkey, speak, and your words appear at your cursor. Choose between fully private offline transcription with local speech-to-text models like OpenWhispr Ribbon 1, Whisper, NVIDIA Parakeet, Cohere Transcribe, and Orukeet — where your audio never leaves your device — or cloud processing for speed. No data collection, no telemetry, fully open source.
+OpenWhispr+ is a personal, local-only fork of [OpenWhispr](https://github.com/OpenWhispr/openwhispr). It turns your voice into text, notes, and actions from your desktop. Press a hotkey, speak, and your words appear at your cursor. Choose between fully private offline transcription with local speech-to-text models like OpenWhispr Ribbon 1, Whisper, NVIDIA Parakeet, Cohere Transcribe, and Orukeet — where your audio never leaves your device — or cloud processing for speed. No data collection, no telemetry, fully open source.
 
 ## Download
 
@@ -63,7 +63,7 @@ brew install --cask openwhispr
 
 ## Free vs. paid
 
-OpenWhispr is MIT-licensed. Everything that runs on your device is free, with no account and no word limit:
+OpenWhispr+ is MIT-licensed. Everything that runs on your device is free, with no account and no word limit:
 
 | Free from OpenWhispr (on-device or your own keys)                              | Free OpenWhispr Cloud               | Paid Cloud plans                                                |
 | ------------------------------------------------------------------------------ | ----------------------------------- | --------------------------------------------------------------- |
@@ -81,8 +81,8 @@ The free Cloud allowance is 2,000 words/week and 5 hours of meeting recordings/m
 ## Quick start
 
 ```bash
-git clone https://github.com/OpenWhispr/openwhispr.git
-cd openwhispr
+git clone https://github.com/jozso39/openwhispr-2.git
+cd openwhispr-2
 npm install
 npm run dev
 ```

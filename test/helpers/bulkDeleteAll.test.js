@@ -95,10 +95,10 @@ test("bulk audio deletion reports partial failures, ignores TOCTOU ENOENT, and p
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const manager = Object.create(AudioStorageManager.prototype);
   manager.audioDir = dir;
-  const good = path.join(dir, "OpenWhispr-10.webm");
-  const blocked = path.join(dir, "OpenWhispr-11.webm");
+  const good = path.join(dir, "OpenWhisprPlus-10.webm");
+  const blocked = path.join(dir, "OpenWhisprPlus-11.webm");
   const legacy = path.join(dir, "11.webm");
-  const raced = path.join(dir, "OpenWhispr-12.webm");
+  const raced = path.join(dir, "OpenWhisprPlus-12.webm");
   fs.writeFileSync(good, "ok");
   fs.writeFileSync(legacy, "old copy");
   fs.writeFileSync(blocked, "keep");

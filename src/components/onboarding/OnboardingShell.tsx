@@ -2,8 +2,6 @@ import type { CSSProperties, ReactNode } from "react";
 import type { OnboardingProgressState } from "./flow";
 import { ArrowLeft, Copy, Minus, Square, X } from "../icons";
 import { Button } from "../ui/button";
-import { BRAND_GLASS_SURFACE } from "../ui/gradientCircle";
-import { cn } from "../lib/utils";
 import { useTranslation } from "react-i18next";
 import { getPlatform } from "../../utils/platform";
 import { useWindowControls } from "../../hooks/useWindowControls";
@@ -11,6 +9,7 @@ import { DitheredHero } from "./DitheredHero";
 import { BrandMarkIcon } from "../dictation/BrandMarkIcon";
 // Imported (not referenced by path) so Vite fingerprints it and it resolves
 // under the packaged app's file:// origin. See .onboarding-canvas.
+import appLogo from "@/assets/logo.svg";
 import onboardingBackgroundLight from "@/assets/onboarding-bg-light.svg";
 import onboardingBackgroundDark from "@/assets/onboarding-bg-dark.svg";
 
@@ -341,15 +340,12 @@ export function CompactOnboardingFrame({ children }: CompactOnboardingFrameProps
   return (
     <section className="relative flex h-full min-h-screen w-full flex-col overflow-hidden bg-[var(--onboarding-surface)] text-[var(--onboarding-text-primary)]">
       <DitheredHero className="onboarding-compact-hero pointer-events-none absolute inset-x-0 top-0 h-33 w-full" />
-      <div
-        className={cn(
-          "pointer-events-none absolute left-1/2 top-23 z-10 flex size-19 -translate-x-1/2 items-center justify-center rounded-[20px]",
-          BRAND_GLASS_SURFACE,
-          "shadow-(--shadow-brand-tile)"
-        )}
-      >
-        <BrandMark className="size-13" />
-      </div>
+      <img
+        src={appLogo}
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-23 z-10 size-19 -translate-x-1/2"
+      />
 
       {/* The compact BrowserWindow is the authored 480x624 surface. This layer
           deliberately remains square and full-bleed: Electron owns the actual

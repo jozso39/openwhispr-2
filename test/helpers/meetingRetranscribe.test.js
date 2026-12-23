@@ -18,7 +18,7 @@ test.after(() => {
 });
 
 const RATE = 16000;
-const FILE = "OpenWhispr-Meeting-2026-12-14-09-30-00-n7-abcd1234.ogg";
+const FILE = "OpenWhisprPlus-Meeting-2026-12-14-09-30-00-n7-abcd1234.ogg";
 const START = new Date(2026, 11, 14, 9, 30, 0).getTime();
 
 // Seconds of tone where someone speaks, silence elsewhere.
@@ -91,7 +91,7 @@ test("file names give the recording's start and a key that survives a move to an
   assert.equal(startFromFileName(`/x/${FILE}`), START);
   assert.equal(
     takeKey(`/a/${FILE}`),
-    takeKey("/b/OpenWhispr-Meeting-2026-12-14-09-30-00-n9-abcd1234.ogg")
+    takeKey("/b/OpenWhisprPlus-Meeting-2026-12-14-09-30-00-n9-abcd1234.ogg")
   );
   assert.equal(startFromFileName("/x/other.ogg"), null);
 });
@@ -269,7 +269,7 @@ test("on a call a microphone voice that matches a remote voice is echo and dropp
 });
 
 test("a job after 'record more' covers only that session's file", async () => {
-  const second = "OpenWhispr-Meeting-2026-12-14-10-30-00-n7-ef567890.ogg";
+  const second = "OpenWhisprPlus-Meeting-2026-12-14-10-30-00-n7-ef567890.ogg";
   const { runner, transcribed } = setup({ files: [FILE, second], mic: [[1, 3]] });
   runner.queue(7, { files: [takeKey(second)] });
   await runner.idle();

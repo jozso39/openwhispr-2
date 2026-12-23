@@ -164,7 +164,7 @@ test("linux-launcher.js bash wrapper intercepts control flags via dbus-send with
     encoding: "utf8",
   });
   assert.equal(notRunning.status, 1);
-  assert.match(notRunning.stderr, /OpenWhispr is not running/);
+  assert.match(notRunning.stderr, /OpenWhispr\+ is not running/);
   assert.equal(fs.existsSync(electronLog), false);
 });
 

@@ -8,10 +8,10 @@ Enable verbose logging to diagnose issues like "no audio detected" or transcript
 
 ```bash
 # macOS
-/Applications/OpenWhispr.app/Contents/MacOS/OpenWhispr --log-level=debug
+/Applications/OpenWhispr+.app/Contents/MacOS/OpenWhispr+ --log-level=debug
 
 # Windows
-OpenWhispr.exe --log-level=debug
+OpenWhisprPlus.exe --log-level=debug
 ```
 
 ### Option 2: Environment File
@@ -42,7 +42,7 @@ A `--log-level` flag (Option 1) takes precedence over the `.env` file and the to
 - **Windows**: `%APPDATA%\open-whispr\logs\debug-*.log`
 - **Linux**: `~/.config/open-whispr/logs/debug-*.log` (`$XDG_CONFIG_HOME/open-whispr/logs/` when `XDG_CONFIG_HOME` is set)
 
-These folders are for release builds. Development and staging builds use `OpenWhispr-development` and `OpenWhispr-staging` in the same parent folder instead. The **Open Logs Folder** button (Option 3) always opens the folder for the build you are running.
+These folders are for release builds. Development and staging builds use `OpenWhisprPlus-development` and `OpenWhisprPlus-staging` in the same parent folder instead. The **Open Logs Folder** button (Option 3) always opens the folder for the build you are running.
 
 ## What Gets Logged
 

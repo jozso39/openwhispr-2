@@ -4,7 +4,7 @@ const { app } = require("electron");
 const debugLogger = require("./debugLogger");
 const { parseDbTimestamp } = require("./dbTimestamp");
 
-// "OpenWhispr-...-{id}.webm", or legacy "{id}.webm".
+// "OpenWhisprPlus-...-{id}.webm", or legacy "{id}.webm".
 function transcriptionIdFromFile(file) {
   const basename = path.basename(file, ".webm");
   const lastDash = basename.lastIndexOf("-");
@@ -15,7 +15,7 @@ function transcriptionIdFromFile(file) {
 // folder reads a file's last dash segment as a transcription id.
 const MEETING_AUDIO_EXTENSION = ".ogg";
 
-// "OpenWhispr-Meeting-...-n{noteId}-{session}.ogg"
+// "OpenWhisprPlus-Meeting-...-n{noteId}-{session}.ogg"
 function noteIdFromMeetingFile(file) {
   const match = /-n(\d+)-[A-Za-z0-9]+\.ogg$/.exec(file);
   return match ? Number(match[1]) : null;
@@ -53,9 +53,9 @@ class AudioStorageManager {
       // The stored instant has to be resolved before it is read -- a bare
       // SQLite timestamp is UTC, not local.
       const d = parseDbTimestamp(timestamp);
-      if (d) return `OpenWhispr-${this._localStamp(d)}-${transcriptionId}.webm`;
+      if (d) return `OpenWhisprPlus-${this._localStamp(d)}-${transcriptionId}.webm`;
     }
-    return `OpenWhispr-${transcriptionId}.webm`;
+    return `OpenWhisprPlus-${transcriptionId}.webm`;
   }
 
   // The note id is in the name from the first sample, so a recording cut short
@@ -70,7 +70,7 @@ class AudioStorageManager {
         .slice(0, 8) || "rec") + (take > 1 ? `t${take}` : "");
     return path.join(
       this.meetingAudioDir,
-      `OpenWhispr-Meeting-${this._localStamp(startedAt)}-n${noteId}-${session}${MEETING_AUDIO_EXTENSION}`
+      `OpenWhisprPlus-Meeting-${this._localStamp(startedAt)}-n${noteId}-${session}${MEETING_AUDIO_EXTENSION}`
     );
   }
 
