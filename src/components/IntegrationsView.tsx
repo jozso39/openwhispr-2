@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "
 import { useTranslation } from "react-i18next";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { useSettingsStore } from "../stores/settingsStore";
-import { useApiAccessRestriction } from "../hooks/usePolicy";
 import { IntegrationsNav } from "./integrations/IntegrationsNav";
 import { CalendarsPane } from "./integrations/CalendarsPane";
 import { SkillsPane } from "./integrations/SkillsPane";
@@ -31,7 +30,6 @@ export default function IntegrationsView({
 }: IntegrationsViewProps): ReactElement {
   const { t } = useTranslation();
   const isMac = window.electronAPI?.getPlatform?.() === "darwin";
-  const apiRestriction = useApiAccessRestriction();
   const connectedCalendars = useSettingsStore(
     (state) =>
       [
@@ -67,9 +65,7 @@ export default function IntegrationsView({
       />
     ),
     calendars: <CalendarsPane title={titleOf("calendars")} />,
-    cli: (
-      <CliPane title={titleOf("cli")} active={section === "cli"} apiRestriction={apiRestriction} />
-    ),
+    cli: <CliPane title={titleOf("cli")} active={section === "cli"} />,
   };
 
   return (

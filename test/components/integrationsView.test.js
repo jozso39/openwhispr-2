@@ -102,11 +102,10 @@ const buttonWithText = (container, text) =>
 async function renderView(
   t,
   {
-    isPaid = true,
     section = "calendars",
     statuses = {},
     gcalAccounts = [],
-    connectorAccess = { isPaid, blockedByOrg: false, connectorsAllowed: true },
+    connectorAccess = { isPaid: true, blockedByOrg: false, connectorsAllowed: true },
     skillsProps = {},
     updateMode = "user_choice",
   } = {}
@@ -149,23 +148,9 @@ async function renderView(
   );
   const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
   usePolicyStore.setState({ status: "unmanaged" });
-  const setPolicy = (state) => React.act(async () => usePolicyStore.setState(state));
-  const managedPolicy = (overrides = {}) => ({
-    features: { apiAccessEnabled: true },
-    dataRetention: { cloudBackupAllowed: false },
-    ...overrides,
-  });
-  const setApiAccess = (enabled) =>
-    setPolicy({
-      status: "managed",
-      policy: managedPolicy({ features: { apiAccessEnabled: enabled } }),
-    });
-  const upgrades = { count: 0 };
   function Harness() {
     const [current, setCurrent] = React.useState(section);
     return createElement(IntegrationsView, {
-      isPaid,
-      onUpgrade: () => upgrades.count++,
       section: current,
       onSectionChange: setCurrent,
       ...skillsProps,
@@ -173,7 +158,7 @@ async function renderView(
   }
   root = createRoot(container);
   await React.act(async () => root.render(createElement(Harness)));
-  return { container, upgrades, openedUrls, setApiAccess, setPolicy, managedPolicy };
+  return { container, openedUrls };
 }
 
 test("the Skills pane learns when its section is shown", async (t) => {

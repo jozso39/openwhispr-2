@@ -35,7 +35,6 @@ import {
 } from "../stores/policyRules";
 import {
   allowsPersonalDictationCleanup,
-  getManagedTranscriptionResolution,
   isManagedTranscriptionActive,
 } from "../services/managedTranscription";
 import { usePolicyStore } from "../stores/policyStore";

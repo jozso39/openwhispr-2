@@ -71,7 +71,7 @@ import type { ChineseScriptTarget } from "../utils/chineseScript";
 
 export type { SharedDictionarySnapshot } from "./sharedDictionary";
 
-export type AgentSkillId = "openwhispr-cli" | "openwhispr-api";
+export type AgentSkillId = "openwhispr-cli";
 
 export interface MeetingRetranscribeOptions {
   provider?: string;

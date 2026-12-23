@@ -93,7 +93,11 @@ test("note formatting that was never chosen keeps following dictation cleanup", 
     noteFormattingCloudBaseUrl: "https://old.example.com/v1",
   });
   move();
-  assert.equal(storage.getItem("noteFormattingMode"), "providers");
+  assert.equal(
+    storage.getItem("noteFormattingMode"),
+    null,
+    "saving a mode would stop the following"
+  );
   for (const key of ["Provider", "Model", "CloudBaseUrl"]) {
     assert.equal(storage.getItem(`noteFormatting${key}`), null, key);
   }
@@ -121,4 +125,72 @@ test("the settings store loads a Cloud profile as local", async (t) => {
   }
   for (const scope of LLM) assert.equal(state[`${scope}Mode`], "local", scope);
   assert.equal(state.microphoneSelectionMode, "built-in");
+});
+
+// An own-key profile from before note formatting had a mode of its own.
+const OWN_KEY_CLEANUP = {
+  onboardingCompleted: "true",
+  _providerSettingsMigrated: "1",
+  _llmScopeKeysMigrated: "1",
+  meetingFollowsTranscription: "false",
+  meetingFollowsReasoning: "false",
+  transcriptionMode: "local",
+  cleanupMode: "providers",
+  cleanupCloudMode: "byok",
+  cleanupProvider: "openai",
+  cleanupModel: "gpt-5.2",
+};
+
+async function loadStore(t, initialStorage) {
+  const { storage } = installBrowserGlobals(t, { initialStorage });
+  const vite = await createRendererServer(t, { cachePrefix: "jozinwispr-note-follow-test-" });
+  const mod = await vite.ssrLoadModule("/stores/settingsStore.ts");
+  const { buildNoteFormattingOverrides } = await vite.ssrLoadModule(
+    "/helpers/noteFormattingOverrides.js"
+  );
+  const note = () => mod.selectResolvedNoteFormatting(mod.useSettingsStore.getState());
+  return { storage, mod, note, overrides: () => buildNoteFormattingOverrides(note(), false) };
+}
+
+test("never-chosen note formatting leaves a provider together with dictation cleanup", async (t) => {
+  const { storage, mod, note, overrides } = await loadStore(t, OWN_KEY_CLEANUP);
+  assert.equal(note().mode, "providers");
+  assert.equal(overrides().provider, "openai");
+
+  // What Settings writes on "Self-Hosted": the old provider and model stay behind.
+  mod.setResolvedLLMConfig("dictationCleanup", { mode: "self-hosted" });
+  mod.setResolvedLLMConfig("dictationCleanup", { remoteUrl: "http://llm.lan:8080/v1" });
+  assert.equal(note().mode, "self-hosted");
+  assert.equal(overrides().provider, undefined, "no note text to OpenAI any more");
+  assert.equal(overrides().lanUrl, "http://llm.lan:8080/v1");
+
+  mod.setResolvedLLMConfig("dictationCleanup", { mode: "local", provider: "", model: "" });
+  assert.equal(note().mode, "local");
+
+  // Another window's switch reaches this one as a plain state update.
+  mod.useSettingsStore.setState({ cleanupMode: "enterprise" });
+  assert.equal(note().mode, "enterprise");
+  assert.equal(storage.getItem("noteFormattingMode"), null);
+});
+
+test("note formatting stops following cleanup once the user picks something for it", async (t) => {
+  for (const patch of [
+    { mode: "providers" },
+    { provider: "anthropic", model: "claude-sonnet-5-6" },
+    { model: "gpt-5-mini" },
+  ]) {
+    const { storage, mod, note } = await loadStore(t, OWN_KEY_CLEANUP);
+    mod.setResolvedLLMConfig("noteFormatting", patch);
+    assert.equal(storage.getItem("noteFormattingMode"), "providers", JSON.stringify(patch));
+    mod.setResolvedLLMConfig("dictationCleanup", { mode: "self-hosted" });
+    assert.equal(note().mode, "providers", JSON.stringify(patch));
+  }
+});
+
+test("a thinking or effort setting alone doesn't stop note formatting following", async (t) => {
+  const { storage, mod, note } = await loadStore(t, OWN_KEY_CLEANUP);
+  mod.setResolvedLLMConfig("noteFormatting", { reasoningEffort: "low", disableThinking: true });
+  assert.equal(storage.getItem("noteFormattingMode"), null);
+  mod.setResolvedLLMConfig("dictationCleanup", { mode: "self-hosted" });
+  assert.equal(note().mode, "self-hosted");
 });

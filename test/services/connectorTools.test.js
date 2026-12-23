@@ -29,7 +29,6 @@ async function until(ready, what = "the condition", ms = 5000) {
     await new Promise((resolve) => setImmediate(resolve));
   }
 }
-const loadEligibility = () => import("../../src/utils/connectorEligibility.ts");
 const loadRegistry = () => import("../../src/services/tools/index.ts");
 // Tool-step text is localized; the UI language otherwise follows the machine's locale.
 // (tsx loads its ESM default export through CommonJS interop.)

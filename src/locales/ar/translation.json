@@ -788,7 +788,6 @@
     }
   },
   "integrations": {
-    "apiAccessDisabled": "أوقفت مؤسستك الوصول إلى واجهة API وMCP.",
     "title": "التكاملات (Integrations)",
     "googleCalendar": {
       "title": "تقويم Google",
@@ -852,13 +851,7 @@
       "nodeRequirement": "يتطلب Node.js 20 أو أحدث. إذا لم يتم العثور على openwhispr بعد التثبيت، فأضف مجلد bin العام لـ npm إلى PATH.",
       "agentSkill": {
         "label": "مهارة الوكيل",
-        "skillToggleLabel": "اختر المهارة للتثبيت",
-        "skills": {
-          "cli": "مهارة CLI",
-          "api": "مهارة API"
-        },
-        "cliDescription": "ثبّت مهارة JožinWispr CLI حتى يعرف وكيل البرمجة كيفية قراءة ملاحظاتك وإدارتها محليًا أو في السحابة.",
-        "apiDescription": "ثبّت مهارة JožinWispr API للوكلاء الذين يستدعون واجهة HTTP REST API أو خادم MCP البعيد مباشرةً.",
+        "cliDescription": "ثبّت مهارة JožinWispr CLI حتى يعرف وكيل البرمجة كيفية قراءة ملاحظاتك وإدارتها.",
         "status": {
           "installed": "مثبّتة",
           "updateAvailable": "يتوفر تحديث",

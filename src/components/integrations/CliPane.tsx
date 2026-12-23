@@ -4,7 +4,6 @@ import { Check, RefreshCw } from "../icons";
 import { Badge } from "../ui/badge";
 import { CopyableCommand } from "../ui/CopyableCommand";
 import { SectionLabel, SettingsPanel, SettingsPanelRow } from "../ui/SettingsSection";
-import type { ApiAccessRestriction } from "../../stores/policyRules";
 import type { AgentSkillsStatusResult } from "../../types/electron";
 import { AgentSkillsSection } from "./AgentSkillsSection";
 import { IntegrationsPane } from "./IntegrationsPane";
@@ -16,11 +15,9 @@ const LOCAL_EXAMPLE = "openwhispr --local notes list";
 interface CliPaneProps {
   title: string;
   active?: boolean;
-  /** The agent skills sign in with a personal API key, which the organization may refuse. */
-  apiRestriction: ApiAccessRestriction | null;
 }
 
-export function CliPane({ title, active = true, apiRestriction }: CliPaneProps): ReactElement {
+export function CliPane({ title, active = true }: CliPaneProps): ReactElement {
   const { t } = useTranslation();
   const hasSkillsApi = Boolean(window.electronAPI?.agentSkillsStatus);
   const [status, setStatus] = useState<AgentSkillsStatusResult | null>(null);
@@ -129,7 +126,6 @@ export function CliPane({ title, active = true, apiRestriction }: CliPaneProps):
           status={status}
           loading={loading}
           loadFailed={loadFailed}
-          apiRestriction={apiRestriction}
           onRefresh={() => loadStatus(true)}
         />
       )}

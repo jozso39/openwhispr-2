@@ -4150,7 +4150,6 @@
     "waitingForAnswer": "等待回答"
   },
   "integrations": {
-    "apiAccessDisabled": "您的组织已关闭 API 和 MCP 访问权限。",
     "title": "集成",
     "googleCalendar": {
       "title": "Google 日历",
@@ -4214,13 +4213,7 @@
       "nodeRequirement": "需要 Node.js 20 或更高版本。如果安装后找不到 openwhispr，请将 npm 全局 bin 目录添加到 PATH。",
       "agentSkill": {
         "label": "Agent 技能",
-        "skillToggleLabel": "选择要安装的技能",
-        "skills": {
-          "cli": "CLI 技能",
-          "api": "API 技能"
-        },
-        "cliDescription": "安装 JožinWispr CLI 技能，让编程代理了解如何在本地或云端读取和管理你的笔记。",
-        "apiDescription": "为直接调用 HTTP REST API 或远程 MCP 服务器的代理安装 JožinWispr API 技能。",
+        "cliDescription": "安装 JožinWispr CLI 技能，让编程代理了解如何读取和管理你的笔记。",
         "status": {
           "installed": "已安装",
           "updateAvailable": "可更新",

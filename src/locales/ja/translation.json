@@ -4150,7 +4150,6 @@
     "waitingForAnswer": "回答を待っています"
   },
   "integrations": {
-    "apiAccessDisabled": "組織により API と MCP へのアクセスが無効になっています。",
     "title": "連携",
     "googleCalendar": {
       "title": "Google カレンダー",
@@ -4214,13 +4213,7 @@
       "nodeRequirement": "Node.js 20 以降が必要です。インストール後に openwhispr が見つからない場合は、npm のグローバル bin フォルダを PATH に追加してください。",
       "agentSkill": {
         "label": "エージェントスキル",
-        "skillToggleLabel": "インストールするスキルを選択",
-        "skills": {
-          "cli": "CLI スキル",
-          "api": "API スキル"
-        },
-        "cliDescription": "JožinWispr CLI スキルをインストールすると、コーディングエージェントがローカルやクラウドのノートを読み書きできるようになります。",
-        "apiDescription": "HTTP REST API やリモート MCP サーバーを直接呼び出すエージェント向けに JožinWispr API スキルをインストールします。",
+        "cliDescription": "JožinWispr CLI スキルをインストールすると、コーディングエージェントがノートを読み書きできるようになります。",
         "status": {
           "installed": "インストール済み",
           "updateAvailable": "更新あり",

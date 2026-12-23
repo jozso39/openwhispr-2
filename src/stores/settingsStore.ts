@@ -1093,13 +1093,9 @@ seedDictationAgentScopeFromChat();
 // OpenWhispr Cloud, so every mode is reconstructed from the snapshot the copy
 // did write — with the same functions migrateProviderSettings() uses, not from
 // today's dictation keys, which the user may have changed since.
-// `noteFormattingMode` does have one: an absent mode reads "openwhispr", but
-// selectIsCloudNoteFormattingMode also requires cloudMode "openwhispr", and the
-// copied cloudMode is "byok", so buildNoteFormattingOverrides emits no provider
-// and processText dispatches from the dictation-cleanup scope. Note formatting
-// therefore follows cleanup rather than leaking, and the only cohort at risk is
-// one whose reasoning snapshot was local and whose cleanup has since moved
-// cloud-ward. So that mode is healed local-ward only: pinning a cloud snapshot
+// `noteFormattingMode` does have one: while absent it runs on dictation cleanup's
+// mode (see followsCleanupMode), so the only cohort at risk is one whose reasoning
+// snapshot was local and whose cleanup has since moved cloud-ward. So that mode is healed local-ward only: pinning a cloud snapshot
 // would override a since-local cleanup and send note text to a third party.
 //
 // Runs after migrateLLMScopeKeys() so a pre-1.7.0 profile's reasoning snapshot
@@ -2207,7 +2203,8 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   uploadRemoteTranscriptionModel: readString("uploadRemoteTranscriptionModel", ""),
 
   noteFormattingMode: (() => {
-    const v = readString("noteFormattingMode", "local");
+    // Never chosen: runs on dictation cleanup's mode. See followsCleanupMode.
+    const v = readString("noteFormattingMode", "") || readString("cleanupMode", "local");
     if (v === "providers" || v === "local" || v === "self-hosted" || v === "enterprise") return v;
     return "local" as InferenceMode;
   })(),
@@ -3232,6 +3229,18 @@ bindInferenceRouteSetupMode(
     })
 );
 
+// Note formatting runs on dictation cleanup's mode until the user chooses one for it.
+// Storage holds no mode of its own till then, so a cleanup switch has to carry it along,
+// or note text would keep going to the provider cleanup has left.
+const followsCleanupMode = (): boolean =>
+  isBrowser && !localStorage.getItem(INFERENCE_SCOPES.noteFormatting.storeKeys.mode);
+
+useSettingsStore.subscribe((state) => {
+  if (state.noteFormattingMode !== state.cleanupMode && followsCleanupMode()) {
+    useSettingsStore.setState({ noteFormattingMode: state.cleanupMode });
+  }
+});
+
 // Which shared words reach the prompt also depends on the personal words and
 // snippet triggers ahead of them and on the script bias beside them, so main's
 // copy is re-derived on any of these.
@@ -3511,12 +3520,20 @@ const SECRET_SCOPE_KEY_SETTERS = {
   chatAgentCustomApiKey: "setChatAgentCustomApiKey",
 } as const;
 
+const ROUTE_FIELDS = ["provider", "model", "cloudBaseUrl", "remoteUrl", "customApiKey"] as const;
+
 export function setResolvedLLMConfig(
   scope: InferenceScope,
   patch: Partial<Omit<ResolvedLLMConfig, "scope">>
 ): void {
   const def: InferenceScopeDefinition = INFERENCE_SCOPES[scope];
   const updates: Partial<SettingsState> = {};
+  // A provider, model or endpoint picked for note formatting is a choice of its own:
+  // keep the mode it was picked under, or the next cleanup switch would drag it along.
+  const choosesRoute = ROUTE_FIELDS.some((field) => patch[field] !== undefined);
+  if (scope === "noteFormatting" && !patch.mode && choosesRoute && followsCleanupMode()) {
+    patch = { mode: useSettingsStore.getState().noteFormattingMode, ...patch };
+  }
   for (const [field, value] of Object.entries(patch)) {
     if (value === undefined) continue;
     const storeKey = def.storeKeys[field as keyof InferenceScopeStoreKeys];

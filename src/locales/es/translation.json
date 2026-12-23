@@ -4180,7 +4180,6 @@
     "waitingForAnswer": "Esperando respuesta"
   },
   "integrations": {
-    "apiAccessDisabled": "Tu organización ha desactivado el acceso a la API y a MCP.",
     "title": "Integraciones",
     "googleCalendar": {
       "title": "Google Calendar",
@@ -4244,13 +4243,7 @@
       "nodeRequirement": "Requiere Node.js 20 o superior. Si no se encuentra openwhispr tras instalarlo, añade tu carpeta bin global de npm a PATH.",
       "agentSkill": {
         "label": "Skill para agentes",
-        "skillToggleLabel": "Elegir skill para instalar",
-        "skills": {
-          "cli": "Skill CLI",
-          "api": "Skill API"
-        },
-        "cliDescription": "Instala la skill CLI de JožinWispr para que tu agente de código sepa leer y gestionar tus notas en local o en la nube.",
-        "apiDescription": "Instala la skill API de JožinWispr para agentes que llaman directamente a la API REST HTTP o al servidor MCP remoto.",
+        "cliDescription": "Instala la skill CLI de JožinWispr para que tu agente de código sepa leer y gestionar tus notas.",
         "status": {
           "installed": "Instalada",
           "updateAvailable": "Actualización disponible",

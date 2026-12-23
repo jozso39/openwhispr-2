@@ -4262,7 +4262,6 @@
     "waitingForAnswer": "Ожидание ответа"
   },
   "integrations": {
-    "apiAccessDisabled": "Ваша организация отключила доступ к API и MCP.",
     "title": "Интеграции",
     "googleCalendar": {
       "title": "Google Calendar",
@@ -4326,13 +4325,7 @@
       "nodeRequirement": "Требуется Node.js 20 или новее. Если openwhispr не находится после установки, добавьте глобальную папку bin npm в PATH.",
       "agentSkill": {
         "label": "Навык для агента",
-        "skillToggleLabel": "Выберите навык для установки",
-        "skills": {
-          "cli": "Навык CLI",
-          "api": "Навык API"
-        },
-        "cliDescription": "Установите навык JožinWispr CLI, чтобы агент программирования знал, как читать и управлять заметками локально или в облаке.",
-        "apiDescription": "Установите навык JožinWispr API для агентов, которые напрямую вызывают HTTP REST API или удалённый MCP-сервер.",
+        "cliDescription": "Установите навык JožinWispr CLI, чтобы агент программирования знал, как читать и управлять заметками.",
         "status": {
           "installed": "Установлен",
           "updateAvailable": "Доступно обновление",

@@ -41,17 +41,13 @@ export function moveCloudSelectionsToLocal(
     clearCloudRouting(cloudMode);
     // An optional scope stays off until the user picks its model; it has no mode to move.
     if (scope.optional || !isCloud(mode)) continue;
-    const parent = scope.fallbackScope
-      ? (INFERENCE_SCOPES as Record<string, InferenceScopeDefinition>)[scope.fallbackScope]
-      : undefined;
-    if (parent && storage.getItem(mode) === null) {
-      // Never chosen: this scope has been running on its parent's setup, and still does.
+    if (scope.fallbackScope && !storage.getItem(mode)) {
+      // Never chosen: this scope runs on its parent's setup, and the store keeps it there
+      // for as long as no mode is saved (see followsCleanupMode in settingsStore).
       // Leftovers of its own were never used, so they mustn't start sending text elsewhere.
       for (const key of [provider, model, cloudBaseUrl, remoteUrl]) {
         if (key) storage.removeItem(key);
       }
-      storage.setItem(mode, storage.getItem(parent.storeKeys.mode) ?? "local");
-      moved.push(mode);
       continue;
     }
     moveMode(mode);

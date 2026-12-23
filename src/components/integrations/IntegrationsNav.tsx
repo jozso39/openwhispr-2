@@ -101,6 +101,9 @@ export function IntegrationsNav({
         <BookOpen size={14} className="shrink-0" />
         {t("integrations.nav.docs")}
       </button>
+      <p className="-mt-3 px-2.5 text-[11px] text-secondary/70">
+        {t("help.helpCenter.description")}
+      </p>
     </nav>
   );
 }
