@@ -182,6 +182,7 @@
     ],
     "extendInfo": {
       "LSUIElement": false,
+      "CFBundleName": "Joz\u030cinWispr",
       "CFBundleIconName": "openwhispr",
       "NSMicrophoneUsageDescription": "JožinWispr uses the microphone to capture your voice for transcription.",
       "NSAudioCaptureUsageDescription": "JožinWispr uses system audio to capture other participants' audio from calls and meetings.",
