@@ -1,4 +1,4 @@
-// JožinWispr runs on this computer: a profile that has never loaded the settings
+// OpenWhispr+ runs on this computer: a profile that has never loaded the settings
 // store starts with every transcription and AI model scope on the local engines.
 //
 // The store's load-time migrations derive OpenWhispr Cloud modes from an empty

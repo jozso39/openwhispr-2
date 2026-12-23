@@ -1,15 +1,15 @@
 {
-  "appId": "com.jozinwispr.app",
+  "appId": "com.openwhisprplus.app",
   "afterPack": "scripts/afterPack.js",
   "afterSign": "scripts/afterSign.js",
   "extraMetadata": {
     "windowsTrayIdentity": true
   },
-  "productName": "JožinWispr",
-  "artifactName": "JozinWispr-${version}-${os}-${arch}.${ext}",
+  "productName": "OpenWhispr+",
+  "artifactName": "OpenWhisprPlus-${version}-${os}-${arch}.${ext}",
   "protocols": {
-    "name": "JožinWispr Protocol",
-    "schemes": ["jozinwispr"]
+    "name": "OpenWhispr+ Protocol",
+    "schemes": ["openwhisprplus"]
   },
   "directories": {
     "output": "dist"
@@ -182,19 +182,18 @@
     ],
     "extendInfo": {
       "LSUIElement": false,
-      "CFBundleName": "Joz\u030cinWispr",
       "CFBundleIconName": "openwhispr",
-      "NSMicrophoneUsageDescription": "JožinWispr uses the microphone to capture your voice for transcription.",
-      "NSAudioCaptureUsageDescription": "JožinWispr uses system audio to capture other participants' audio from calls and meetings.",
-      "NSAccessibilityUsageDescription": "JožinWispr needs accessibility permissions to paste transcribed text into other applications.",
-      "NSCalendarsUsageDescription": "JožinWispr reads your calendar to detect upcoming meetings and link meeting notes to events.",
-      "NSCalendarsFullAccessUsageDescription": "JožinWispr reads your calendar to detect upcoming meetings and link meeting notes to events."
+      "NSMicrophoneUsageDescription": "OpenWhispr+ uses the microphone to capture your voice for transcription.",
+      "NSAudioCaptureUsageDescription": "OpenWhispr+ uses system audio to capture other participants' audio from calls and meetings.",
+      "NSAccessibilityUsageDescription": "OpenWhispr+ needs accessibility permissions to paste transcribed text into other applications.",
+      "NSCalendarsUsageDescription": "OpenWhispr+ reads your calendar to detect upcoming meetings and link meeting notes to events.",
+      "NSCalendarsFullAccessUsageDescription": "OpenWhispr+ reads your calendar to detect upcoming meetings and link meeting notes to events."
     }
   },
   "win": {
     "target": ["nsis"],
     "icon": "src/assets/icon.ico",
-    "executableName": "JozinWispr",
+    "executableName": "OpenWhisprPlus",
     "forceCodeSigning": true,
     "azureSignOptions": {
       "endpoint": "https://eus.codesigning.azure.net/",
@@ -208,7 +207,7 @@
     "target": ["AppImage", "deb", "rpm", "tar.gz"],
     "icon": "src/assets/icon.png",
     "category": "Utility",
-    "artifactName": "JozinWispr-${version}-${os}-${arch}.${ext}"
+    "artifactName": "OpenWhisprPlus-${version}-${os}-${arch}.${ext}"
   },
   "flatpak": {
     "runtime": "org.freedesktop.Platform",
@@ -281,7 +280,7 @@
     "include": "resources/nsis/installer.nsh"
   },
   "dmg": {
-    "title": "JožinWispr",
+    "title": "OpenWhispr+",
     "icon": "src/assets/icon.icns",
     "window": {
       "width": 540,

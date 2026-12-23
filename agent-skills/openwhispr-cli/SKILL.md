@@ -1,13 +1,13 @@
 ---
 name: openwhispr-cli
-description: Use this skill whenever the user wants to operate on OpenWhispr notes, folders, transcriptions, or audio from a terminal or shell. The OpenWhispr CLI (`openwhispr` binary, npm package `@openwhispr/cli`) talks to the JožinWispr desktop app on this computer and exposes every operation needed for managing notes, folders, transcriptions and audio. Trigger this skill when the user mentions "openwhispr cli", running shell commands against OpenWhispr, automating note workflows, cleaning up a transcription, building agent integrations against OpenWhispr, or scripting any OpenWhispr operation — even if they don't say "CLI" explicitly.
+description: Use this skill whenever the user wants to operate on OpenWhispr notes, folders, transcriptions, or audio from a terminal or shell. The OpenWhispr CLI (`openwhispr` binary, npm package `@openwhispr/cli`) talks to the OpenWhispr+ desktop app on this computer and exposes every operation needed for managing notes, folders, transcriptions and audio. Trigger this skill when the user mentions "openwhispr cli", running shell commands against OpenWhispr, automating note workflows, cleaning up a transcription, building agent integrations against OpenWhispr, or scripting any OpenWhispr operation — even if they don't say "CLI" explicitly.
 ---
 
 # OpenWhispr CLI
 
-Use this reference when running the `openwhispr` command-line tool. It works against the JožinWispr desktop app through a loopback HTTP bridge, so the app has to be running.
+Use this reference when running the `openwhispr` command-line tool. It works against the OpenWhispr+ desktop app through a loopback HTTP bridge, so the app has to be running.
 
-The CLI comes from OpenWhispr and can also talk to OpenWhispr's cloud. JožinWispr has no cloud and no account: always use the local backend, and never run `auth login` or pass `--remote`.
+The CLI comes from OpenWhispr and can also talk to OpenWhispr's cloud. OpenWhispr+ has no cloud and no account: always use the local backend, and never run `auth login` or pass `--remote`.
 
 ## Install
 

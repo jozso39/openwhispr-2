@@ -4,7 +4,7 @@
       "sectionTitle": "Language",
       "sectionDescription": "Set interface and transcription languages independently",
       "uiLabel": "Interface language",
-      "uiDescription": "Choose the language used throughout JožinWispr's interface",
+      "uiDescription": "Choose the language used throughout OpenWhispr+'s interface",
       "transcriptionLabel": "Transcription language",
       "transcriptionDescription": "Choose the language you speak for more accurate transcription",
       "chineseScriptLabel": "Chinese script (dictation)",
@@ -79,12 +79,12 @@
     },
     "openControlPanel": "Open Control Panel",
     "hideControlPanel": "Hide Control Panel",
-    "quit": "Quit JožinWispr",
-    "tooltip": "JožinWispr - Voice Dictation"
+    "quit": "Quit OpenWhispr+",
+    "tooltip": "OpenWhispr+ - Voice Dictation"
   },
   "menu": {
-    "appLabel": "JožinWispr",
-    "quit": "Quit JožinWispr",
+    "appLabel": "OpenWhispr+",
+    "quit": "Quit OpenWhispr+",
     "speech": "Speech",
     "settings": "Settings...",
     "help": "Help",
@@ -103,8 +103,8 @@
       "message": "Failed to open the link in your browser:\n{{url}}\n\nError: {{error}}"
     },
     "loadFailure": {
-      "title": "JožinWispr failed to load",
-      "message": "JožinWispr could not load its UI.",
+      "title": "OpenWhispr+ failed to load",
+      "message": "OpenWhispr+ could not load its UI.",
       "detail": {
         "window": "Window: {{windowName}}",
         "error": "Error {{errorCode}}: {{errorDescription}}",
@@ -115,17 +115,17 @@
   },
   "startup": {
     "error": {
-      "title": "JožinWispr Startup Error",
+      "title": "OpenWhispr+ Startup Error",
       "message": "Failed to start the application:\n\n{{error}}\n\nPlease report this issue."
     },
     "globeHotkey": {
       "title": "Globe Hotkey Unavailable",
-      "message": "JožinWispr could not activate the Globe key hotkey.",
+      "message": "OpenWhispr+ could not activate the Globe key hotkey.",
       "details": {
         "unknown": "Unknown error occurred while starting the Globe listener.",
         "fallback": "The Globe key shortcut will remain disabled; existing keyboard shortcuts continue to work.",
         "devHint": "Run `npm run compile:globe` and rebuild the app to regenerate the listener binary.",
-        "reinstallHint": "Try reinstalling JožinWispr or contact support if the issue persists."
+        "reinstallHint": "Try reinstalling OpenWhispr+ or contact support if the issue persists."
       }
     }
   },
@@ -143,13 +143,13 @@
       "holdNeedsReleaseKey": "Hold-to-talk needs a key macOS can see you release: Globe, a right-side key like Right Option, or a shortcut with a modifier. Tap works with any key.",
       "holdNeedsRegularKey": "To use Hold, add a regular key to the shortcut, such as Control+Alt+Space. Your desktop can't report holding modifier keys alone.",
       "holdNeedsGnomePortal": "To use Hold, GNOME needs its global shortcuts portal, which comes with GNOME 48 and newer. Tap works without it.",
-      "holdKeyNotRecognized": "To use Hold, choose another shortcut: JožinWispr's key listener doesn't recognize a key in \"{{hotkey}}\". Tap works with it.",
+      "holdKeyNotRecognized": "To use Hold, choose another shortcut: OpenWhispr+'s key listener doesn't recognize a key in \"{{hotkey}}\". Tap works with it.",
       "registrationFailed": "Could not register \"{{hotkey}}\". It may be in use by another application.",
       "windowsKeyListenerMissing": "\"{{hotkey}}\" needs the Windows key listener, which this install is missing. Choose a shortcut with a regular key.",
       "updateFailedCheckFormat": "Failed to update hotkey to \"{{hotkey}}\". Check the format is valid.",
       "trySuggestions": "Try: {{suggestions}}",
       "slotConflict": "This hotkey is already used for {{slot}}.",
-      "cosmicConfigReadOnly": "JožinWispr couldn't save your shortcut to COSMIC's shortcut config. Check that ~/.config/cosmic is writable."
+      "cosmicConfigReadOnly": "OpenWhispr+ couldn't save your shortcut to COSMIC's shortcut config. Check that ~/.config/cosmic is writable."
     }
   },
   "systemSettings": {
@@ -167,8 +167,8 @@
     "close": "Close"
   },
   "windows": {
-    "pttUnavailable": "JožinWispr's key listener isn't available.",
-    "listenerBlocked": "Windows blocked JožinWispr's key listener, which antivirus software can do. Until you restart JožinWispr, dictation uses \"{{hotkey}}\" in Tap mode, and Hold and modifier-only shortcuts are off."
+    "pttUnavailable": "OpenWhispr+'s key listener isn't available.",
+    "listenerBlocked": "Windows blocked OpenWhispr+'s key listener, which antivirus software can do. Until you restart OpenWhispr+, dictation uses \"{{hotkey}}\" in Tap mode, and Hold and modifier-only shortcuts are off."
   },
   "common": {
     "continue": "Continue",
@@ -221,12 +221,12 @@
     "managedDeviceAndWorkspace": "Managed device and workspace",
     "deviceLocalOnly": "This device uses local processing only. Cloud features are unavailable, including for previously signed-in accounts.",
     "deviceSignInRequired": "Your organization requires sign-in on this device.",
-    "devicePolicyInvalid": "The device policy could not be read or is invalid. Contact your administrator. JožinWispr can't be used until the policy is corrected."
+    "devicePolicyInvalid": "The device policy could not be read or is invalid. Contact your administrator. OpenWhispr+ can't be used until the policy is corrected."
   },
   "onboarding": {
     "rehaul": {
       "permissions": {
-        "title": "Set up JožinWispr in 3 minutes",
+        "title": "Set up OpenWhispr+ in 3 minutes",
         "microphoneDescription": "Listens only while you record.",
         "accessibilityDescription": "Pastes text into any app.",
         "systemAudioTitle": "System Audio",
@@ -244,7 +244,7 @@
       },
       "assistantHotkey": {
         "titleLineOne": "Set up",
-        "titleLineTwo": "JožinWispr Assistant"
+        "titleLineTwo": "OpenWhispr+ Assistant"
       },
       "hotkey": {
         "capture": "Press the key you want to use",
@@ -254,7 +254,7 @@
       },
       "assistantDemo": {
         "titleLineOne": "Meet",
-        "titleLineTwo": "JožinWispr Assistant",
+        "titleLineTwo": "OpenWhispr+ Assistant",
         "email": {
           "subject": "Coffee next week?",
           "senderName": "Maria Alvarez",
@@ -267,7 +267,7 @@
         }
       },
       "notes": {
-        "title": "Record meetings without a bot with JožinWispr Notes"
+        "title": "Record meetings without a bot with OpenWhispr+ Notes"
       },
       "setupChoice": {
         "local": {
@@ -401,14 +401,14 @@
       "accessibilityTitle": "Accessibility",
       "accessibilityDescription": "Types the finished text straight into whatever app you're in — docs, email, chat.",
       "testAndGrant": "Test & Grant",
-      "requiredForApp": "Required for JožinWispr to work",
+      "requiredForApp": "Required for OpenWhispr+ to work",
       "microphoneRequired": "Microphone access required",
       "openSystemSettings": "Open System Settings",
       "systemAudioTitle": "System Audio",
       "systemAudioDescription": "Lets the meeting recorder hear the other side of your calls — meetings, lectures, podcasts. You can turn this on later in Settings.",
       "optional": "Optional",
       "recommended": "Recommended",
-      "accessibilityTroubleshooting": "In System Settings → Accessibility, switch JožinWispr's toggle off and back on. If JožinWispr isn't in the list at all, click + and add it from your Applications folder. Still stuck? Email support@openwhispr.com."
+      "accessibilityTroubleshooting": "In System Settings → Accessibility, switch OpenWhispr+'s toggle off and back on. If OpenWhispr+ isn't in the list at all, click + and add it from your Applications folder. Still stuck? Email support@openwhispr.com."
     },
     "transcription": {
       "title": "Transcription Setup",
@@ -432,7 +432,7 @@
     "meeting": {
       "title": "Meeting notes",
       "description": "Capture and summarize your meetings",
-      "autoDetect": "JožinWispr automatically detects when you're in a meeting and offers to start notes — nothing is recorded without you.",
+      "autoDetect": "OpenWhispr+ automatically detects when you're in a meeting and offers to start notes — nothing is recorded without you.",
       "hotkeyLabel": "Meeting hotkey",
       "hotkeyHint": "Optional — press it in any meeting to start a note instantly."
     },
@@ -441,21 +441,21 @@
       "return": "Return to onboarding",
       "missingApp": "Or use + to select the app",
       "failed": "Could not check access.",
-      "microphone": "Turn on JožinWispr in Microphone.",
-      "accessibility": "Drag JožinWispr into Accessibility, then turn it on.",
-      "selectApp": "In Privacy & Security, open System & App Protection Override and select JožinWispr.",
-      "systemAudio": "Turn on JožinWispr under System Audio Recording Only.",
-      "screenContext": "Drag JožinWispr into Screen & System Audio Recording, then turn it on.",
+      "microphone": "Turn on OpenWhispr+ in Microphone.",
+      "accessibility": "Drag OpenWhispr+ into Accessibility, then turn it on.",
+      "selectApp": "In Privacy & Security, open System & App Protection Override and select OpenWhispr+.",
+      "systemAudio": "Turn on OpenWhispr+ under System Audio Recording Only.",
+      "screenContext": "Drag OpenWhispr+ into Screen & System Audio Recording, then turn it on.",
       "settings": "Open Settings",
       "check": "Check again",
-      "restart": "Restart JožinWispr",
-      "restartRequired": "Restart JožinWispr to apply screen access."
+      "restart": "Restart OpenWhispr+",
+      "restartRequired": "Restart OpenWhispr+ to apply screen access."
     }
   },
   "streaming": {
     "errors": {
       "cloudUnreachable": {
-        "title": "Can't reach JožinWispr Cloud",
+        "title": "Can't reach OpenWhispr+ Cloud",
         "generic": "Network request failed. Check your connection.",
         "dnsBlocked": "DNS isn't resolving openwhispr.com — an ad blocker or filter may be blocking it.",
         "refused": "Connection was refused — likely a firewall or VPN.",
@@ -468,14 +468,14 @@
   "controlPanel": {
     "updateRequiredByOrg": {
       "title": "Update required",
-      "description": "Your organization requires JožinWispr {{version}} or newer. Please update the app.",
-      "contactIT": "Your organization requires JožinWispr {{version}} or newer. Contact IT to install an approved version."
+      "description": "Your organization requires OpenWhispr+ {{version}} or newer. Please update the app.",
+      "contactIT": "Your organization requires OpenWhispr+ {{version}} or newer. Contact IT to install an approved version."
     },
     "update": {
       "readyTitle": "Update ready to install",
       "readyDescription": "Click 'Install Update' to restart with the latest version.",
       "installTitle": "Install Update",
-      "installDescription": "JožinWispr will restart to apply the update. Any in-progress work will be saved.",
+      "installDescription": "OpenWhispr+ will restart to apply the update. Any in-progress work will be saved.",
       "couldNotInstallTitle": "Couldn't install update",
       "couldNotInstallDescription": "Something went wrong. Please try again.",
       "couldNotDownloadTitle": "Couldn't download update",
@@ -489,7 +489,7 @@
     },
     "accessibilityMissing": {
       "title": "Accessibility permissions needed",
-      "description": "We've detected that JožinWispr needs accessibility permissions to work properly. Please enable them below."
+      "description": "We've detected that OpenWhispr+ needs accessibility permissions to work properly. Please enable them below."
     },
     "history": {
       "couldNotLoadTitle": "Couldn't load your history",
@@ -695,7 +695,7 @@
           "modelNotFound": "AWS Bedrock could not find the selected model in region {{region}}. Check the model ID and whether it is available in that region.",
           "configurationRejected": "AWS Bedrock rejected the model configuration for region {{region}}. Check the model ID, inference profile, and region.",
           "notConfigured": "AWS Bedrock is not configured correctly. Check the region and AWS credentials.",
-          "serviceUnavailable": "AWS Bedrock is temporarily unavailable due to high demand. This is an AWS service issue, not a JožinWispr outage. Please try again in a few minutes.",
+          "serviceUnavailable": "AWS Bedrock is temporarily unavailable due to high demand. This is an AWS service issue, not an OpenWhispr+ outage. Please try again in a few minutes.",
           "throttled": "AWS Bedrock is temporarily limiting requests because it is receiving too many. Please wait a moment and try again. If this continues, ask your AWS administrator to check your Bedrock usage and quotas.",
           "timeout": "AWS Bedrock did not respond in time. Please try again. If this continues, check your internet connection and AWS Bedrock service status.",
           "network": "AWS Bedrock could not be reached. Check your internet connection and try again.",
@@ -796,7 +796,7 @@
       "translit": "Transliterate into Latin script"
     },
     "elevenlabs": {
-      "keytermsNote": "JožinWispr sends eligible words from your dictionary to ElevenLabs. ElevenLabs charges 20% more when those words are included."
+      "keytermsNote": "OpenWhispr+ sends eligible words from your dictionary to ElevenLabs. ElevenLabs charges 20% more when those words are included."
     },
     "zoom": {
       "premiumNote": "English Pro requires Zoom Scribe premium model access."
@@ -863,7 +863,7 @@
         "description": "Part of the recording couldn't be transcribed."
       },
       "errorDescriptions": {
-        "sessionExpired": "Your JožinWispr Cloud session is unavailable. Please sign in again from Settings.",
+        "sessionExpired": "Your OpenWhispr+ Cloud session is unavailable. Please sign in again from Settings.",
         "offline": "You're offline. Cloud transcription requires an internet connection.",
         "dailyLimitReached": "You've reached today's transcription limit. Try again tomorrow or upgrade your plan.",
         "cloudLimitReachedSaved": "Your recording is saved in History. Upgrade to transcribe it.",
@@ -877,7 +877,7 @@
         "managedRouteInvalid": "Managed transcription couldn't start due to a configuration mismatch. Try again or contact your administrator.",
         "managedAuthRejected": "Your organization's managed transcription credentials were rejected. Contact your administrator.",
         "managedRequestRejected": "Your organization's transcription service refused this audio (HTTP {{status}}). Try again or contact your administrator.",
-        "managedResponseMalformed": "Your organization's transcription service sent a response JožinWispr couldn't read. Try again or contact your administrator.",
+        "managedResponseMalformed": "Your organization's transcription service sent a response OpenWhispr+ couldn't read. Try again or contact your administrator.",
         "managedChunkTooLarge": "This audio couldn't be split small enough for your organization's transcription service. Contact your administrator.",
         "streamingOnlyProvider": "This provider only supports live transcription. Choose another provider for file uploads and retries.",
         "providerKeyMissing": "No API key is set for your transcription provider. Add it in Settings → Speech to Text.",
@@ -908,24 +908,24 @@
       },
       "selectionEditing": {
         "notAppliedTitle": "Selection edit not applied",
-        "changed": "The selected text or target app changed while JožinWispr was processing. Nothing was replaced.",
+        "changed": "The selected text or target app changed while OpenWhispr+ was processing. Nothing was replaced.",
         "expired": "The selection edit took too long and expired. Select the text and try again.",
-        "pasteFailed": "JožinWispr generated the edit but could not replace the selected text.",
-        "modifiersHeld": "JožinWispr generated the edit, but a modifier key (like Ctrl or Shift) was still held down, so it was not applied. The edit is on the clipboard.",
-        "modifiersHeldClipboardFailed": "JožinWispr generated the edit, but a modifier key (like Ctrl or Shift) was still held down, so it was not applied, and it could not be copied to the clipboard either.",
-        "unavailable": "JožinWispr could not safely read the selected text. Check accessibility or input automation permissions and try again.",
+        "pasteFailed": "OpenWhispr+ generated the edit but could not replace the selected text.",
+        "modifiersHeld": "OpenWhispr+ generated the edit, but a modifier key (like Ctrl or Shift) was still held down, so it was not applied. The edit is on the clipboard.",
+        "modifiersHeldClipboardFailed": "OpenWhispr+ generated the edit, but a modifier key (like Ctrl or Shift) was still held down, so it was not applied, and it could not be copied to the clipboard either.",
+        "unavailable": "OpenWhispr+ could not safely read the selected text. Check accessibility or input automation permissions and try again.",
         "tooLarge": "The selection is too large to edit safely. Select 6,000 characters or fewer.",
         "reasoningFailed": "The AI could not complete the selection edit. Your original text was not changed.",
         "invalidResponse": "The AI returned an invalid edit response. Nothing was replaced. Select the text and try again.",
         "emptyResponse": "The AI returned an empty edit. Nothing was replaced. Try a more specific instruction.",
         "truncatedResponse": "The AI stopped before completing the edit. Nothing was replaced. Try selecting less text.",
-        "wlCopyMissing": "JožinWispr generated the edit, but on this desktop Wayland apps can only read pasted text through wl-copy. Install wl-clipboard to apply edits.",
-        "wlCopyFailed": "JožinWispr generated the edit, but wl-copy couldn't copy it for Wayland apps, so it wasn't applied."
+        "wlCopyMissing": "OpenWhispr+ generated the edit, but on this desktop Wayland apps can only read pasted text through wl-copy. Install wl-clipboard to apply edits.",
+        "wlCopyFailed": "OpenWhispr+ generated the edit, but wl-copy couldn't copy it for Wayland apps, so it wasn't applied."
       },
       "pastePermission": {
         "title": "Allow automatic pasting",
-        "description": "Enable JožinWispr in System Settings → Privacy & Security → Accessibility.",
-        "settingsFailed": "Couldn't open Settings. Open System Settings → Privacy & Security → Accessibility and enable JožinWispr.",
+        "description": "Enable OpenWhispr+ in System Settings → Privacy & Security → Accessibility.",
+        "settingsFailed": "Couldn't open Settings. Open System Settings → Privacy & Security → Accessibility and enable OpenWhispr+.",
         "manualPaste": "Copy your text below, then press {{shortcut}} to paste it.",
         "openSettings": "Open Settings",
         "copyToClipboard": "Copy to clipboard",
@@ -937,7 +937,7 @@
       "pasteFailed": {
         "title": "Couldn't paste automatically"
       },
-      "interruptedRecordingRecovered": "Recovered after JožinWispr closed before this dictation finished.",
+      "interruptedRecordingRecovered": "Recovered after OpenWhispr+ closed before this dictation finished.",
       "waylandClipboard": {
         "title": "Transcription not pasted",
         "wlCopyMissing": "On this desktop, Wayland apps can only read pasted text through wl-copy. Install wl-clipboard to paste your dictations.",
@@ -1015,7 +1015,7 @@
       "micErrors": {
         "accessFailed": "Microphone access failed. Please try again.",
         "noMicrophones": "No microphones were detected. Connect or select a microphone in {{settingsPath}}.",
-        "permissionDenied": "Permission was denied. Open {{privacyPath}} and allow JožinWispr.",
+        "permissionDenied": "Permission was denied. Open {{privacyPath}} and allow OpenWhispr+.",
         "couldNotStart": "Could not start the selected microphone. Choose an input device in {{settingsPath}}, then rerun the test.",
         "noActiveInput": "No active audio input was found. Pick a microphone in {{settingsPath}}.",
         "unknown": "Microphone access failed: {{error}}. Select a different input device and try again.",
@@ -1044,8 +1044,8 @@
         "accessibilityNeeded": "Please grant accessibility permissions in System Settings to enable automatic text pasting.",
         "windowsReady": "Windows does not require special permissions for automatic pasting. You're all set!",
         "linuxReadyWithMethod": "Automatic pasting is available using {{method}}. You are all set!",
-        "waylandClipboardMode": "Automatic pasting is not available on this Wayland session. JožinWispr will copy text to your clipboard and you can paste with Ctrl+V.",
-        "optionalPasteTool": "For automatic pasting, install {{tool}}:\n\n{{installCmd}}{{waylandNote}}\n\nWithout this, you can still use JožinWispr - text will be copied to your clipboard and you can paste with Ctrl+V."
+        "waylandClipboardMode": "Automatic pasting is not available on this Wayland session. OpenWhispr+ will copy text to your clipboard and you can paste with Ctrl+V.",
+        "optionalPasteTool": "For automatic pasting, install {{tool}}:\n\n{{installCmd}}{{waylandNote}}\n\nWithout this, you can still use OpenWhispr+ - text will be copied to your clipboard and you can paste with Ctrl+V."
       },
       "alerts": {
         "accessibilityNeeded": "Accessibility permissions needed! Please grant them in System Settings."
@@ -1058,7 +1058,7 @@
         "defaultPasteTool": "xdotool",
         "xdotoolXwayland": "xdotool (XWayland apps)"
       },
-      "accessibilityTestText": "JožinWispr accessibility test",
+      "accessibilityTestText": "OpenWhispr+ accessibility test",
       "warning": {
         "messages": {
           "macos": "Check Sound settings to select your input device",
@@ -1092,7 +1092,7 @@
       "continueWithGoogle": "Continue with Google",
       "continueWithMicrosoft": "Continue with Microsoft"
     },
-    "unconfirmedSession": "We couldn't confirm your sign-in, so nothing was changed. Try again once JožinWispr can reach its servers."
+    "unconfirmedSession": "We couldn't confirm your sign-in, so nothing was changed. Try again once OpenWhispr+ can reach its servers."
   },
   "calendar": {
     "title": "Google Calendar",
@@ -1133,7 +1133,7 @@
     "systemAudioRequired": "System Audio permission is needed to capture other participants' audio.",
     "openSettings": "Open System Settings",
     "connectCalendar": "Connect your calendar",
-    "connectCalendarDescription": "See your meetings and join them without leaving JožinWispr.",
+    "connectCalendarDescription": "See your meetings and join them without leaving OpenWhispr+.",
     "finishInBrowser": "Finish connecting in your browser…"
   },
   "cleanupPrompt": "Cleanup",
@@ -1337,14 +1337,14 @@
     "recheckChecking": "Checking...",
     "title": "Automatic Pasting",
     "usingMethodPrefix": "Using",
-    "waylandClipboardDescription": "Automatic pasting isn't available on this Wayland session. JožinWispr will copy text to your clipboard so you can paste manually with Ctrl+V.",
+    "waylandClipboardDescription": "Automatic pasting isn't available on this Wayland session. OpenWhispr+ will copy text to your clipboard so you can paste manually with Ctrl+V.",
     "waylandClipboardTitle": "Clipboard Mode on Wayland",
     "windowsReady": "Windows supports automatic pasting out of the box. No setup required!",
-    "withoutToolPrefix": "Without this tool, JožinWispr will copy text to your clipboard. You can then paste manually with Ctrl+V.",
+    "withoutToolPrefix": "Without this tool, OpenWhispr+ will copy text to your clipboard. You can then paste manually with Ctrl+V.",
     "wtypeFallbackDescription": "wtype is the preferred auto-paste method for this wlroots compositor. A fallback is available, but may be less reliable.",
     "xwaylandAppsOnly": "automatic pasting works for XWayland apps only",
     "wlClipboardTitle": "Install wl-clipboard to paste into Wayland apps",
-    "wlClipboardDescription": "On this desktop, Wayland apps can only read text that JožinWispr copies through wl-copy. To paste dictation into them, install wl-clipboard:"
+    "wlClipboardDescription": "On this desktop, Wayland apps can only read text that OpenWhispr+ copies through wl-copy. To paste dictation into them, install wl-clipboard:"
   },
   "promptStudio": {
     "common": {
@@ -1390,7 +1390,7 @@
       "none": "None",
       "outputLabel": "Output",
       "processing": "Processing...",
-      "openwhisprCloud": "JožinWispr Cloud",
+      "openwhisprCloud": "OpenWhispr+ Cloud",
       "providerLabel": "Provider",
       "run": "Run Test",
       "customEndpoint": "Custom endpoint",
@@ -1476,7 +1476,7 @@
         "description": "Check your connection and try again.",
         "retry": "Retry"
       },
-      "staleList": "Couldn't reach JožinWispr. Showing your workspaces from the last time you were connected.",
+      "staleList": "Couldn't reach OpenWhispr+. Showing your workspaces from the last time you were connected.",
       "tab": {
         "general": "General",
         "members": "Members"
@@ -1652,13 +1652,13 @@
       "description": "Clean up transcriptions, handle commands, and fix errors while preserving your tone.",
       "assemblyAiCleanup": {
         "pickerOn": "Standard cleanup is included with AssemblyAI Dictation.",
-        "pickerOff": "Text cleanup is off. JožinWispr will paste your original wording.",
+        "pickerOff": "Text cleanup is off. OpenWhispr+ will paste your original wording.",
         "description": "AssemblyAI returns both polished text and your original wording. Leave cleanup on to paste polished text, or turn it off to paste your original wording.",
         "standard": "Standard dictation cleanup",
         "included": "Included with your dictation model. No separate cleanup model is needed.",
         "advanced": "Advanced cleanup",
         "summary": "Saved provider for custom prompts and Tone & Style",
-        "advancedHelp": "AssemblyAI handles standard dictation cleanup. Choose which provider JožinWispr uses when a custom prompt or Tone & Style needs a separate cleanup pass.",
+        "advancedHelp": "AssemblyAI handles standard dictation cleanup. Choose which provider OpenWhispr+ uses when a custom prompt or Tone & Style needs a separate cleanup pass.",
         "saved": "Saved",
         "modelNeeded": "Local cleanup model needed",
         "modelHelp": "Choose and download a local cleanup model to apply your tone or custom prompt. AssemblyAI provides standard cleanup."
@@ -1771,7 +1771,7 @@
       "appearance": {
         "auto": "Auto",
         "dark": "Dark",
-        "description": "Control how JožinWispr looks",
+        "description": "Control how OpenWhispr+ looks",
         "light": "Light",
         "theme": "Theme",
         "themeDescription": "Choose light, dark, or match your system",
@@ -1802,11 +1802,11 @@
         "linuxPttSetupDescription": "Your user needs access to keyboard input devices.",
         "linuxPttSetupNote": "After running the command, log out of your Linux user account, then log back in.",
         "hyprlandConfigWriteWarningTitle": "Hyprland keybinds will not persist",
-        "hyprlandConfigWriteWarningDescription": "JožinWispr cannot write to {{path}}, so keybinds will not survive a Hyprland config reload. Make sure the file exists and is writable.",
-        "hyprlandUnbindDescription": "On Hyprland, JožinWispr claims the selected shortcut. Any existing Hyprland bind that uses the same key combination will be unbound when JožinWispr registers its shortcut.",
+        "hyprlandConfigWriteWarningDescription": "OpenWhispr+ cannot write to {{path}}, so keybinds will not survive a Hyprland config reload. Make sure the file exists and is writable.",
+        "hyprlandUnbindDescription": "On Hyprland, OpenWhispr+ claims the selected shortcut. Any existing Hyprland bind that uses the same key combination will be unbound when OpenWhispr+ registers its shortcut.",
         "waylandXWaylandOnlyTitle": "Wayland apps need a compositor shortcut or input access",
-        "waylandXWaylandOnlyDescription": "On this Wayland desktop, JožinWispr only hears shortcuts while an XWayland window has focus. Bind this command in your compositor config to dictate anywhere:",
-        "waylandInputGroupOption": "Or grant keyboard input access so JožinWispr's own Tap and Hold shortcuts work directly (log out and back in after):"
+        "waylandXWaylandOnlyDescription": "On this Wayland desktop, OpenWhispr+ only hears shortcuts while an XWayland window has focus. Bind this command in your compositor config to dictate anywhere:",
+        "waylandInputGroupOption": "Or grant keyboard input access so OpenWhispr+'s own Tap and Hold shortcuts work directly (log out and back in after):"
       },
       "meetingHotkey": {
         "title": "Meeting Mode Hotkey",
@@ -1832,7 +1832,7 @@
       },
       "notifications": {
         "title": "Notifications",
-        "description": "Control which notifications JožinWispr can show",
+        "description": "Control which notifications OpenWhispr+ can show",
         "disableAll": "Disable all notifications",
         "disableAllDescription": "Silence everything except error messages",
         "meetingDetection": "Meeting detection",
@@ -1854,14 +1854,14 @@
       },
       "startup": {
         "launchAtLogin": "Launch at login",
-        "launchAtLoginDescription": "Start JožinWispr in the background when you log in",
+        "launchAtLoginDescription": "Start OpenWhispr+ in the background when you log in",
         "title": "Startup",
-        "description": "Control how JožinWispr behaves when it launches",
+        "description": "Control how OpenWhispr+ behaves when it launches",
         "startMinimized": "Start minimized",
         "startMinimizedDescription": "Launch without showing the control panel window",
         "needsApproval": {
           "title": "Approval needed in System Settings",
-          "description": "macOS registered JožinWispr as a login item but is waiting for you to allow it under Login Items.",
+          "description": "macOS registered OpenWhispr+ as a login item but is waiting for you to allow it under Login Items.",
           "action": "Open Login Items"
         }
       },
@@ -1913,7 +1913,7 @@
           "group": {
             "step1Title": "Add your user to the input group",
             "step2Title": "Log out and back in",
-            "step2Desc": "Group changes only take effect after a new login session. Log out of your desktop and log back in, then reopen JožinWispr."
+            "step2Desc": "Group changes only take effect after a new login session. Log out of your desktop and log back in, then reopen OpenWhispr+."
           },
           "service": {
             "step1Title": "Create the service directory",
@@ -1937,7 +1937,7 @@
           "manualTitle": "Add this to your configuration",
           "manualDesc": "Configure it yourself, then rebuild.",
           "flakeTitle": "Installing via our flake?",
-          "flakeDesc": "If you install JožinWispr from the flake, programs.openwhispr.enable turns on ydotool, the uinput module and the group memberships for you.",
+          "flakeDesc": "If you install OpenWhispr+ from the flake, programs.openwhispr.enable turns on ydotool, the uinput module and the group memberships for you.",
           "rebuildNote": "Run sudo nixos-rebuild switch, then log out and back in so the group change and the /dev/uinput rule take effect. Replace <you> with your username."
         },
         "wlCopyDesc": "Clipboard tool that Wayland apps read pasted text from on this desktop"
@@ -1973,7 +1973,7 @@
           },
           "installUpdate": {
             "confirmText": "Install & Restart",
-            "description": "JožinWispr will restart to apply the update.",
+            "description": "OpenWhispr+ will restart to apply the update.",
             "title": "Install Update"
           },
           "noUpdates": {
@@ -2012,13 +2012,13 @@
     "permissions": {
       "accessibilityDescription": "Required for auto-paste to work after transcription",
       "accessibilityTitle": "Accessibility",
-      "description": "Test and manage system permissions required for JožinWispr to function correctly",
+      "description": "Test and manage system permissions required for OpenWhispr+ to function correctly",
       "microphoneDescription": "Captures your voice for dictation and transcription",
       "microphoneTitle": "Microphone",
       "resetAccessibility": {
-        "description": "This will remove JožinWispr from accessibility permissions. You'll need to re-grant access in System Settings > Privacy & Security > Accessibility.",
+        "description": "This will remove OpenWhispr+ from accessibility permissions. You'll need to re-grant access in System Settings > Privacy & Security > Accessibility.",
         "label": "Reset accessibility permissions",
-        "rowDescription": "Fix issues after reinstalling or rebuilding the app by removing and re-adding JožinWispr in System Settings",
+        "rowDescription": "Fix issues after reinstalling or rebuilding the app by removing and re-adding OpenWhispr+ in System Settings",
         "title": "Reset Accessibility Permissions"
       },
       "optional": "Optional",
@@ -2091,7 +2091,7 @@
     "transcription": {
       "customSetup": "Custom Setup",
       "customSetupDescription": "Use your own provider and API key.",
-      "description": "Choose how JožinWispr transcribes your voice",
+      "description": "Choose how OpenWhispr+ transcribes your voice",
       "modes": {
         "providers": "Cloud Providers",
         "local": "Local",
@@ -2210,7 +2210,7 @@
       "headerErrors": {
         "missingName": "Enter a header name.",
         "invalidName": "Header names can't contain spaces, colons or other separators.",
-        "reserved": "JožinWispr sets this header itself.",
+        "reserved": "OpenWhispr+ sets this header itself.",
         "invalidValue": "This value has a character a header can't carry, such as a curly quote."
       }
     },
@@ -2239,7 +2239,7 @@
         "nemotron_3_5_asr_streaming_0_6b": "Multilingual streaming ASR from NVIDIA Nemotron with auto language detection (15 languages)",
         "orukeet": "Parakeet fine-tune for multilingual speech recognition",
         "parakeet_tdt_110m_en": "Lightweight English ASR with punctuation for low-end machines",
-        "ribbon_1": "JožinWispr's fast 25-language speech model, trained for dictation and spoken code"
+        "ribbon_1": "OpenWhispr+'s fast 25-language speech model, trained for dictation and spoken code"
       },
       "diarization": {
         "segmentation": "Speech boundary detection for speaker diarization",
@@ -2435,9 +2435,9 @@
         "mistral_ministral_3_8b_instruct_2512_q4_k_m": "Fast non-thinking model for cleanup and tools",
         "mistral_ministral_3_3b_instruct_2512_q4_k_m": "Small and fast for dictation cleanup",
         "gemma_gemma_4_12b_it_qat_q4_0": "Google's official QAT build, best fit for 16 GB machines",
-        "openwhispr_text_edit_0_8b_v1_q8_0": "JožinWispr's fastest cleanup model, trained for dictation",
-        "openwhispr_text_edit_2b_v1_q4_k_m": "JožinWispr's balanced cleanup model, trained for dictation",
-        "openwhispr_text_edit_4b_v1_q4_k_m": "JožinWispr's most accurate cleanup model, trained for dictation"
+        "openwhispr_text_edit_0_8b_v1_q8_0": "OpenWhispr+'s fastest cleanup model, trained for dictation",
+        "openwhispr_text_edit_2b_v1_q4_k_m": "OpenWhispr+'s balanced cleanup model, trained for dictation",
+        "openwhispr_text_edit_4b_v1_q4_k_m": "OpenWhispr+'s most accurate cleanup model, trained for dictation"
       }
     },
     "errors": {
@@ -2449,12 +2449,12 @@
     "policy": {
       "guidance": "Your organization approved these models. Pick one that suits your computer.",
       "notApproved": "Not approved by your organization",
-      "noneSupported": "Your organization hasn't approved any on-device models this app version supports. Update JožinWispr or contact your administrator.",
+      "noneSupported": "Your organization hasn't approved any on-device models this app version supports. Update OpenWhispr+ or contact your administrator.",
       "emptyIntersection": "Your workspaces have no approved local model in common. Contact your administrator.",
       "modelBlocked": "Choose a local model your organization has approved.",
       "modeBlocked": "Your organization has disabled local processing.",
       "unresolved": "Workspace policy could not be resolved. Connect and try again.",
-      "versionBlocked": "Update JožinWispr to use your organization’s approved models.",
+      "versionBlocked": "Update OpenWhispr+ to use your organization’s approved models.",
       "updateRequired": "Update required",
       "unavailable": "Unavailable right now",
       "installedTitle": "Installed local models",
@@ -2471,10 +2471,10 @@
     "settings": "Settings",
     "getHelp": "Get help",
     "githubStar": {
-      "title": "JožinWispr is open source",
+      "title": "OpenWhispr+ is open source",
       "body": "If it saves you time, a star on GitHub helps more people find it.",
       "localTitle": "Your voice stays on this device",
-      "localBody": "JožinWispr is open source. A star on GitHub helps more people find it.",
+      "localBody": "OpenWhispr+ is open source. A star on GitHub helps more people find it.",
       "action": "Star on GitHub"
     },
     "integrations": "Integrations",
@@ -2827,7 +2827,7 @@
     },
     "structureIntro": {
       "title": "Where your notes live",
-      "description": "JožinWispr separates private thoughts from shared work so the right people see the right notes.",
+      "description": "OpenWhispr+ separates private thoughts from shared work so the right people see the right notes.",
       "personal": {
         "title": "Private",
         "description": "Only you can see the folders and notes here."
@@ -3190,7 +3190,7 @@
       "systemAudioSilent": {
         "title": "No meeting audio detected yet",
         "description": "Only your microphone has picked up sound so far. On a video call? Check that the meeting audio is playing on this computer and isn't muted. Recording in person? You can ignore this — your microphone captures the room.",
-        "descriptionMac": "Only your microphone has picked up sound so far. On a video call? Check that the meeting audio is playing on this computer and that JožinWispr is turned on in System Settings → Privacy & Security → Screen & System Audio Recording. Recording in person? You can ignore this.",
+        "descriptionMac": "Only your microphone has picked up sound so far. On a video call? Check that the meeting audio is playing on this computer and that OpenWhispr+ is turned on in System Settings → Privacy & Security → Screen & System Audio Recording. Recording in person? You can ignore this.",
         "openSettings": "Open System Settings"
       },
       "audioRestarted": {
@@ -3201,7 +3201,7 @@
         "title": "Meeting audio is no longer being saved",
         "description": "The audio recorder keeps stopping, so the rest of this meeting won't have a recording. The audio saved so far is kept, and the live transcript carries on."
       },
-      "recordingCopyFailed": "This recording's note was deleted, and a new note couldn't be made for it, so the transcript won't be saved. The audio recorded so far stays on this device until JožinWispr restarts.",
+      "recordingCopyFailed": "This recording's note was deleted, and a new note couldn't be made for it, so the transcript won't be saved. The audio recorded so far stays on this device until OpenWhispr+ restarts.",
       "micInput2": {
         "title": "Your microphone may be on Input 2",
         "description": "Input 1 is silent while Input 2 picks up speech. Switch Note Recording to Input 2?",
@@ -3214,18 +3214,18 @@
       },
       "systemAudioStopped": {
         "title": "Meeting audio stopped",
-        "description": "JožinWispr is no longer capturing the other participants. Stop and start the recording again, or check your sound output device."
+        "description": "OpenWhispr+ is no longer capturing the other participants. Stop and start the recording again, or check your sound output device."
       },
       "systemAudioQuiet": {
         "title": "Meeting audio has gone quiet",
         "description": "No one has been heard for a few minutes. If the call is still going, check your sound output device."
       },
       "externalAttendeesBlocked": "This meeting includes people outside your organization. Your organization doesn't allow transcribing it.",
-      "externalAttendeesUnverifiable": "JožinWispr couldn’t verify everyone on this invite. Your organization only allows transcription of internal meetings.",
+      "externalAttendeesUnverifiable": "OpenWhispr+ couldn’t verify everyone on this invite. Your organization only allows transcription of internal meetings.",
       "externalAttendeesStopped": "Recording stopped because the invite includes someone outside your organization. You can keep taking notes.",
       "participantNoticeRequired": "Tell everyone before recording",
       "participantNoticeRefused": "Your organization requires telling everyone before recording. Start recording again to confirm.",
-      "participantNotice": "I’m using JožinWispr to transcribe this meeting.",
+      "participantNotice": "I’m using OpenWhispr+ to transcribe this meeting.",
       "participantNoticeInstructions": "Read this notice aloud or send it in the meeting chat. Recording starts once you’ve told everyone.",
       "copyParticipantNotice": "Copy notice",
       "confirmParticipantNotice": "I’ve told everyone",
@@ -3237,17 +3237,17 @@
       "participantNoticePosted": "Participant notice posted in meeting chat",
       "participantNoticePostedInClient": "Participant notice posted in {{client}} chat",
       "participantNoticeReasons": {
-        "permissionDenied": "JožinWispr couldn’t post automatically because Accessibility access isn’t granted. Grant Accessibility access in System Settings, or tell everyone yourself.",
+        "permissionDenied": "OpenWhispr+ couldn’t post automatically because Accessibility access isn’t granted. Grant Accessibility access in System Settings, or tell everyone yourself.",
         "unsupportedPlatform": "Automatic chat notices aren’t available on this device yet. Tell everyone before recording.",
         "unsupportedClient": "Automatic chat notices aren’t available for this meeting app yet. Tell everyone before recording.",
         "noActiveMeeting": "No active Zoom or Microsoft Teams meeting was found. If you’re meeting in person or in another app, tell everyone before recording.",
         "lobbyWaiting": "You still appear to be in the meeting lobby. Join the meeting first, or tell everyone once you’re in.",
-        "ambiguousMeeting": "More than one active meeting window is open, so JožinWispr didn’t post automatically.",
-        "chatDisabled": "Meeting chat appears to be disabled, so JožinWispr couldn’t post the notice.",
-        "privateChatOnly": "Meeting chat isn’t set to Everyone, so JožinWispr didn’t post the notice.",
-        "draftPresent": "You have an unsent message in the meeting chat, so JožinWispr didn’t overwrite it.",
-        "deliveryUncertain": "JožinWispr couldn’t confirm whether the notice was sent in chat. Check the meeting chat before sending it again.",
-        "chatUnavailable": "JožinWispr couldn’t post the notice in the meeting chat automatically."
+        "ambiguousMeeting": "More than one active meeting window is open, so OpenWhispr+ didn’t post automatically.",
+        "chatDisabled": "Meeting chat appears to be disabled, so OpenWhispr+ couldn’t post the notice.",
+        "privateChatOnly": "Meeting chat isn’t set to Everyone, so OpenWhispr+ didn’t post the notice.",
+        "draftPresent": "You have an unsent message in the meeting chat, so OpenWhispr+ didn’t overwrite it.",
+        "deliveryUncertain": "OpenWhispr+ couldn’t confirm whether the notice was sent in chat. Check the meeting chat before sending it again.",
+        "chatUnavailable": "OpenWhispr+ couldn’t post the notice in the meeting chat automatically."
       },
       "internalAttendeesQuestion": "Is everyone in this meeting from your organization?",
       "internalAttendeesConfirm": "Yes, start",
@@ -3639,7 +3639,7 @@
       "duplicate": "A snippet with this trigger already exists",
       "emptyTitle": "Stuff you shouldn't have to say",
       "emptyTitleAccent": "twice",
-      "emptyDescription": "Speak a trigger word and JožinWispr replaces it with whatever you saved — URLs, intros, sign-offs, prompts.",
+      "emptyDescription": "Speak a trigger word and OpenWhispr+ replaces it with whatever you saved — URLs, intros, sign-offs, prompts.",
       "new": "New snippet",
       "examples": {
         "linkedinTrigger": "My LinkedIn",
@@ -3869,7 +3869,7 @@
     "open": "Open",
     "helpCenter": {
       "title": "Help Center",
-      "description": "These docs are for OpenWhispr, not JožinWispr."
+      "description": "These docs are for OpenWhispr, not OpenWhispr+."
     },
     "feedback": {
       "title": "Send feedback",
@@ -3885,7 +3885,7 @@
     }
   },
   "postMigration": {
-    "title": "Welcome back to JožinWispr",
+    "title": "Welcome back to OpenWhispr+",
     "description": "Your notes and settings carried over from the previous version. macOS treats this as a new app though, so a few permissions need to be granted again.",
     "done": "Done",
     "remindLater": "Remind Me Later"
@@ -3914,14 +3914,14 @@
     "cudaDescription": "CUDA acceleration for supported NVIDIA GPUs. Requires a current compatible NVIDIA driver.",
     "vulkanDescription": "Vulkan acceleration for compatible AMD, Intel, and NVIDIA GPUs.",
     "activationFailed": "GPU acceleration unavailable",
-    "activationFailedDescription": "JožinWispr switched to CPU transcription.",
-    "reasoningActivationFailedDescription": "JožinWispr switched to CPU processing.",
+    "activationFailedDescription": "OpenWhispr+ switched to CPU transcription.",
+    "reasoningActivationFailedDescription": "OpenWhispr+ switched to CPU processing.",
     "retryActivation": "Retry GPU acceleration",
     "redownloadNeeded": "GPU pack needs re-downloading",
-    "redownloadNeededDescription": "This version of JožinWispr can't use your installed GPU pack. Download it again to turn GPU acceleration back on.",
+    "redownloadNeededDescription": "This version of OpenWhispr+ can't use your installed GPU pack. Download it again to turn GPU acceleration back on.",
     "redownloadButton": "Re-download GPU pack",
     "downloadFailed": "Couldn't download the GPU pack.",
-    "removeFailed": "Couldn't remove all {{backend}} files, so {{backend}} acceleration is now off. To free the space, quit JožinWispr and delete this folder:",
+    "removeFailed": "Couldn't remove all {{backend}} files, so {{backend}} acceleration is now off. To free the space, quit OpenWhispr+ and delete this folder:",
     "blockedByWindows": "Windows blocked this file. Smart App Control, an application control policy or antivirus software can block downloaded GPU packs.",
     "remove": "Remove",
     "dismiss": "Not now",
@@ -3944,11 +3944,11 @@
       "undo": "Undo",
       "accessibilityMissing": {
         "title": "Accessibility permissions required",
-        "description": "JožinWispr needs accessibility permissions to detect your hotkey and paste text. Please enable them in the Control Panel."
+        "description": "OpenWhispr+ needs accessibility permissions to detect your hotkey and paste text. Please enable them in the Control Panel."
       },
       "gpuFallback": {
         "title": "GPU acceleration unavailable",
-        "description": "JožinWispr switched to CPU transcription.",
+        "description": "OpenWhispr+ switched to CPU transcription.",
         "retry": "Retry GPU"
       },
       "gpuPackMigration": {
@@ -3991,7 +3991,7 @@
       "visionModelDescription": "Route commands that include a screenshot to a different, vision-capable model.",
       "permissionTitle": "Screen Recording",
       "permissionDescription": "macOS requires Screen Recording permission to capture your screen.",
-      "relaunchHint": "Screen Recording was granted while JožinWispr was running. Quit and reopen JožinWispr to start capturing screenshots."
+      "relaunchHint": "Screen Recording was granted while OpenWhispr+ was running. Quit and reopen OpenWhispr+ to start capturing screenshots."
     },
     "prompt": {
       "title": "Assistant prompt",
@@ -4069,15 +4069,15 @@
       "openNote": "Open note",
       "unknownTool": "Unknown tool: {{name}}",
       "invalidArgs": "Invalid tool arguments for {{name}}",
-      "search_openwhispr_helpName": "Search JožinWispr help",
-      "read_openwhispr_helpName": "Read JožinWispr help",
-      "get_openwhispr_contextName": "Read JožinWispr settings",
+      "search_openwhispr_helpName": "Search OpenWhispr+ help",
+      "read_openwhispr_helpName": "Read OpenWhispr+ help",
+      "get_openwhispr_contextName": "Read OpenWhispr+ settings",
       "load_skillName": "Load skill",
       "propose_skillName": "Propose skill",
       "update_skillName": "Update skill",
-      "search_openwhispr_helpStatus": "Searching JožinWispr help...",
-      "read_openwhispr_helpStatus": "Reading JožinWispr help...",
-      "get_openwhispr_contextStatus": "Reading JožinWispr settings...",
+      "search_openwhispr_helpStatus": "Searching OpenWhispr+ help...",
+      "read_openwhispr_helpStatus": "Reading OpenWhispr+ help...",
+      "get_openwhispr_contextStatus": "Reading OpenWhispr+ settings...",
       "ask_userName": "Question",
       "ask_userStatus": "Asking you...",
       "request_connectionName": "Connection",
@@ -4360,7 +4360,7 @@
       "disconnectConfirm": "Disconnect {{email}}?",
       "disconnectDescription": "Meeting notes will no longer be recorded from this calendar.",
       "systemAudioRequired": "System Audio Permission Required",
-      "systemAudioDescription": "To transcribe meetings, JožinWispr needs the System Audio permission to capture other participants' audio. We never record your screen. You'll be taken to System Settings to enable it.",
+      "systemAudioDescription": "To transcribe meetings, OpenWhispr+ needs the System Audio permission to capture other participants' audio. We never record your screen. You'll be taken to System Settings to enable it.",
       "openSettings": "Open System Settings",
       "connectFailed": "Connection Failed",
       "connectFailedDescription": "Something went wrong while connecting Google Calendar. Please try again."
@@ -4377,7 +4377,7 @@
       "disconnectConfirm": "Disconnect {{email}}?",
       "disconnectDescription": "Meeting notes will no longer be recorded from this calendar.",
       "connectFailed": "Connection Failed",
-      "identityConflict": "This address is already connected on this device. Choose the original Microsoft account or disconnect its calendar in JožinWispr first.",
+      "identityConflict": "This address is already connected on this device. Choose the original Microsoft account or disconnect its calendar in OpenWhispr+ first.",
       "connectFailedDescription": "Something went wrong while connecting Microsoft Calendar. Please try again."
     },
     "appleCalendar": {
@@ -4389,17 +4389,17 @@
       "disconnectConfirm": "Disconnect Apple Calendar?",
       "disconnectDescription": "Meeting notes will no longer be recorded from your Apple Calendar.",
       "permissionDenied": "Calendar Access Required",
-      "permissionDeniedDescription": "JožinWispr needs calendar access to detect meetings. Enable JožinWispr in System Settings under Privacy & Security → Calendars.",
+      "permissionDeniedDescription": "OpenWhispr+ needs calendar access to detect meetings. Enable OpenWhispr+ in System Settings under Privacy & Security → Calendars.",
       "openSettings": "Open System Settings",
       "connectFailed": "Connection Failed",
-      "connectFailedDescription": "Something went wrong while connecting to Calendar.app. Please restart JožinWispr and try again."
+      "connectFailedDescription": "Something went wrong while connecting to Calendar.app. Please restart OpenWhispr+ and try again."
     },
     "cli": {
       "description": "Give your assistant access to your notes from the terminal.",
       "installLabel": "Install",
       "local": {
         "label": "Local",
-        "description": "Read your local notes directly. No login or API key — works while JožinWispr is running."
+        "description": "Read your local notes directly. No login or API key — works while OpenWhispr+ is running."
       },
       "pathStatus": {
         "found": "On PATH",
@@ -4409,7 +4409,7 @@
       "nodeRequirement": "Requires Node.js 20 or later. If openwhispr is not found after installing, add your npm global bin folder to PATH.",
       "agentSkill": {
         "label": "Agent skill",
-        "cliDescription": "Install the JožinWispr CLI skill so your coding agent knows how to read and manage your notes.",
+        "cliDescription": "Install the OpenWhispr+ CLI skill so your coding agent knows how to read and manage your notes.",
         "status": {
           "installed": "Installed",
           "updateAvailable": "Update available",
@@ -4452,7 +4452,7 @@
       "upgrade": "Upgrade"
     },
     "notABot": {
-      "description": "JožinWispr captures audio directly from your system — it never joins your meetings as a participant. Just connect your calendar and take notes as normal."
+      "description": "OpenWhispr+ captures audio directly from your system — it never joins your meetings as a participant. Just connect your calendar and take notes as normal."
     },
     "nav": {
       "label": "Integration sections",
@@ -4504,7 +4504,7 @@
         "reconnect_needed": "Slack needs to be reconnected in Settings.",
         "connection_changed": "The Slack connection changed before sending, so nothing was sent.",
         "rate_limited": "Slack is busy. Try again shortly.",
-        "missing_scope": "JožinWispr doesn't have permission to post there. Reconnect Slack in Settings.",
+        "missing_scope": "OpenWhispr+ doesn't have permission to post there. Reconnect Slack in Settings.",
         "msg_too_long": "The message is too long for Slack (12,000 characters at most, once formatted).",
         "no_text": "The message is empty.",
         "network": "Slack couldn't be reached. Nothing was sent.",
@@ -4570,7 +4570,7 @@
           "wrong_workspace": "That issue is in another Linear workspace. Nothing was sent.",
           "invalid_reference": "That isn't a Linear issue. Nothing was sent.",
           "refused": "Linear refused the request. Nothing was sent.",
-          "unknown_action": "JožinWispr can't do that in Linear. Nothing was sent.",
+          "unknown_action": "OpenWhispr+ can't do that in Linear. Nothing was sent.",
           "generic": "Something went wrong. Nothing was sent to Linear."
         },
         "salesforce": {
@@ -4583,7 +4583,7 @@
           "invalid_input": "Salesforce couldn't accept this as written. Nothing was sent.",
           "too_long": "Too long for Salesforce. Nothing was sent.",
           "refused": "Salesforce refused the request. Nothing was sent.",
-          "unknown_action": "JožinWispr can't do that in Salesforce. Nothing was sent.",
+          "unknown_action": "OpenWhispr+ can't do that in Salesforce. Nothing was sent.",
           "generic": "Something went wrong. Nothing was sent to Salesforce.",
           "stale_record": "Salesforce changed since this review. Refresh and review again.",
           "source_unavailable": "The source note is missing or inaccessible.",
@@ -4706,19 +4706,19 @@
         "oauth_denied": "Slack wasn't connected because access wasn't allowed.",
         "oauth_timeout": "Connecting took too long. Try again.",
         "oauth_state_mismatch": "That sign-in link was out of date. Try again.",
-        "ports_busy": "Another app is using the ports JožinWispr needs to connect. Close it and try again.",
+        "ports_busy": "Another app is using the ports OpenWhispr+ needs to connect. Close it and try again.",
         "token_exchange_failed": "Slack didn't finish connecting. Try again.",
         "not_configured": "Slack isn't available in this build.",
         "connection_changed": "Your account or Slack connection changed while connecting. Try again.",
-        "signed_out": "Sign in to JožinWispr to connect Slack.",
+        "signed_out": "Sign in to OpenWhispr+ to connect Slack.",
         "policy_blocked": "Connectors are turned off by your organization.",
         "policy_unavailable": "Couldn't check your organization's settings. Try again."
       },
       "browser": {
         "connectedTitle": "Slack is connected",
-        "connectedBody": "You can close this tab and return to JožinWispr.",
+        "connectedBody": "You can close this tab and return to OpenWhispr+.",
         "failedTitle": "Slack wasn't connected",
-        "failedBody": "Return to JožinWispr to try again."
+        "failedBody": "Return to OpenWhispr+ to try again."
       },
       "pickDestination": "Which “{{destination}}” did you mean?"
     },
@@ -4730,7 +4730,7 @@
         "token_exchange_failed": "GitHub didn't finish connecting. Try again.",
         "not_configured": "GitHub isn't available in this build.",
         "connection_changed": "Your account or GitHub connection changed while connecting. Try again.",
-        "signed_out": "Sign in to JožinWispr to connect GitHub.",
+        "signed_out": "Sign in to OpenWhispr+ to connect GitHub.",
         "policy_blocked": "Connectors are turned off by your organization.",
         "policy_unavailable": "Couldn't check your organization's settings. Try again.",
         "code_expired": "The code expired. Try again.",
@@ -4751,24 +4751,24 @@
         "connect_failed": "Couldn't connect Gmail. Try again.",
         "disconnect_failed": "Couldn't disconnect Gmail. Try again.",
         "oauth_denied": "Gmail wasn't connected because access wasn't allowed.",
-        "oauth_timeout": "Connecting took too long. If Google said access is blocked, ask your organization's Google admin to allow JožinWispr. Otherwise, try again.",
+        "oauth_timeout": "Connecting took too long. If Google said access is blocked, ask your organization's Google admin to allow OpenWhispr+. Otherwise, try again.",
         "oauth_state_mismatch": "That sign-in link was out of date. Try again.",
-        "ports_busy": "Another app is using the ports JožinWispr needs to connect. Close it and try again.",
+        "ports_busy": "Another app is using the ports OpenWhispr+ needs to connect. Close it and try again.",
         "token_exchange_failed": "Google didn't finish connecting. Try again.",
         "not_configured": "Gmail isn't available in this build.",
         "connection_changed": "Your account or Gmail connection changed while connecting. Try again.",
-        "signed_out": "Sign in to JožinWispr to connect Gmail.",
+        "signed_out": "Sign in to OpenWhispr+ to connect Gmail.",
         "policy_blocked": "Connectors are turned off by your organization.",
         "policy_unavailable": "Couldn't check your organization's settings. Try again.",
         "permission_not_granted": "Gmail wasn't connected because permission to send email wasn't granted. Connect again and leave that permission ticked.",
         "email_not_verified": "Google hasn't verified this account's email address, so Gmail wasn't connected.",
-        "domain_policy": "Your organization's Google admin blocked this app. Ask them to allow JožinWispr."
+        "domain_policy": "Your organization's Google admin blocked this app. Ask them to allow OpenWhispr+."
       },
       "browser": {
         "connectedTitle": "Gmail is connected",
-        "connectedBody": "You can close this tab and return to JožinWispr.",
+        "connectedBody": "You can close this tab and return to OpenWhispr+.",
         "failedTitle": "Gmail wasn't connected",
-        "failedBody": "Return to JožinWispr to try again."
+        "failedBody": "Return to OpenWhispr+ to try again."
       }
     },
     "linear": {
@@ -4778,20 +4778,20 @@
         "oauth_denied": "Linear wasn't connected because access wasn't allowed.",
         "oauth_timeout": "Connecting took too long. Try again.",
         "oauth_state_mismatch": "That sign-in link was out of date. Try again.",
-        "ports_busy": "Another app is using the ports JožinWispr needs to connect. Close it and try again.",
+        "ports_busy": "Another app is using the ports OpenWhispr+ needs to connect. Close it and try again.",
         "token_exchange_failed": "Linear didn't finish connecting. Try again.",
         "not_configured": "Linear isn't available in this build.",
         "connection_changed": "Your account or Linear connection changed while connecting. Try again.",
-        "signed_out": "Sign in to JožinWispr to connect Linear.",
+        "signed_out": "Sign in to OpenWhispr+ to connect Linear.",
         "policy_blocked": "Connectors are turned off by your organization.",
         "policy_unavailable": "Couldn't check your organization's settings. Try again.",
         "permission_not_granted": "Linear wasn't connected because not every permission was granted. Connect again and allow all of them."
       },
       "browser": {
         "connectedTitle": "Linear is connected",
-        "connectedBody": "You can close this tab and return to JožinWispr.",
+        "connectedBody": "You can close this tab and return to OpenWhispr+.",
         "failedTitle": "Linear wasn't connected",
-        "failedBody": "Return to JožinWispr to try again."
+        "failedBody": "Return to OpenWhispr+ to try again."
       },
       "notes": {
         "priority": {
@@ -4936,11 +4936,11 @@
         "oauth_denied": "Salesforce wasn't connected because access wasn't allowed.",
         "oauth_timeout": "Connecting took too long. Try again.",
         "oauth_state_mismatch": "That sign-in link was out of date. Try again.",
-        "ports_busy": "Another app is using the ports JožinWispr needs to connect. Close it and try again.",
+        "ports_busy": "Another app is using the ports OpenWhispr+ needs to connect. Close it and try again.",
         "token_exchange_failed": "Salesforce didn't finish connecting. Try again.",
         "not_configured": "Salesforce isn't available in this build.",
         "connection_changed": "Your account or Salesforce connection changed while connecting. Try again.",
-        "signed_out": "Sign in to JožinWispr to connect Salesforce.",
+        "signed_out": "Sign in to OpenWhispr+ to connect Salesforce.",
         "policy_blocked": "Connectors are turned off by your organization.",
         "policy_unavailable": "Couldn't check your organization's settings. Try again.",
         "permission_not_granted": "Salesforce wasn't connected because not every permission was granted. Connect again and allow all of them.",
@@ -4948,19 +4948,19 @@
       },
       "browser": {
         "connectedTitle": "Salesforce is connected",
-        "connectedBody": "You can close this tab and return to JožinWispr.",
+        "connectedBody": "You can close this tab and return to OpenWhispr+.",
         "failedTitle": "Salesforce wasn't connected",
-        "failedBody": "Return to JožinWispr to try again."
+        "failedBody": "Return to OpenWhispr+ to try again."
       },
       "notes": {
         "updateExisting": "Update the previously saved activity; this will not create another Task.",
         "earlierAttemptUncertain": "An earlier attempt may already have saved this to Salesforce. Check the record there before sending again.",
         "replacesMissing": "The activity saved earlier is no longer on this record in Salesforce, or you can no longer see it, so a new one will be created.",
-        "editedInSalesforce": "This activity was edited in Salesforce after JožinWispr saved it. Sending replaces those edits.",
+        "editedInSalesforce": "This activity was edited in Salesforce after OpenWhispr+ saved it. Sending replaces those edits.",
         "sourceNote": "From the note “{{title}}”.",
         "sourceNoteUntitled": "From an untitled note."
       },
-      "provenance": "Source: JožinWispr — {{title}}{{date}}",
+      "provenance": "Source: OpenWhispr+ — {{title}}{{date}}",
       "briefing": {
         "untitledRecord": "Selected Salesforce record",
         "retrieved": "Retrieved: {{time}}",
@@ -5070,7 +5070,7 @@
       "more": "More for {{name}}",
       "files": "Files",
       "copyFile": "Copy {{path}}",
-      "neverRun": "JožinWispr never runs scripts",
+      "neverRun": "OpenWhispr+ never runs scripts",
       "uninstall": "Uninstall",
       "uninstallConfirm": "Uninstall {{name}}? It's removed from this computer.",
       "uninstallConfirmSynced": "Uninstall {{name}}? It's removed from this computer and your other devices.",
@@ -5093,7 +5093,7 @@
       "revealFailed": "Couldn't find the skill's folder",
       "writeFailed": "Couldn't save the skill",
       "writeFailedNoSpace": "Your disk is full.",
-      "writeFailedPermission": "JožinWispr can't write to its skills folder.",
+      "writeFailedPermission": "OpenWhispr+ can't write to its skills folder.",
       "loadFailed": "Couldn't read your skills"
     },
     "manage": {
@@ -5180,7 +5180,7 @@
       "reservedWord": "Names with \"claude\" or \"anthropic\" can't be uploaded to Claude",
       "longBody": "The instructions are over 500 lines, which can slow the assistant down",
       "longDescription": "The description is over 300 characters; shorter ones are picked more reliably",
-      "unknownKeys": "It has extra details at the top that JožinWispr keeps but doesn't use"
+      "unknownKeys": "It has extra details at the top that OpenWhispr+ keeps but doesn't use"
     },
     "recommended": {
       "action-items-to-linear": {
@@ -5307,7 +5307,7 @@
         "invitationActions": "Invitation actions",
         "resendSent": "Invitation sent",
         "resendThrottled": "Invitation sent recently. Try again in a minute.",
-        "syncPrompt": "Sharing keeps a copy of this note in your JožinWispr cloud. Only you can see it until you choose who to share it with.",
+        "syncPrompt": "Sharing keeps a copy of this note in your OpenWhispr+ cloud. Only you can see it until you choose who to share it with.",
         "syncAndShare": "Sync note",
         "visibility": {
           "label": "Visibility",
@@ -5369,7 +5369,7 @@
   },
   "permissionsGate": {
     "title": "Permissions Required",
-    "description": "JožinWispr needs a few permissions to work on this computer.",
+    "description": "OpenWhispr+ needs a few permissions to work on this computer.",
     "continue": "Continue"
   },
   "embeddedChat": {
@@ -5573,20 +5573,20 @@
       }
     },
     "setup": {
-      "introTitle": "Make JožinWispr\ntype the way you talk",
+      "introTitle": "Make OpenWhispr+\ntype the way you talk",
       "introDescription": "Set your tone and style across different apps.",
       "personalize": "Let's Personalize",
-      "cleanupOffTitle": "Teach JožinWispr\nyour voice",
+      "cleanupOffTitle": "Teach OpenWhispr+\nyour voice",
       "cleanupOffDescription": "Turn on AI cleanup, then set your tone and style across different apps.",
       "stepDescription": "Pick the example that sounds most like you.",
       "progress": "Step {{current}} of {{total}}",
       "finish": "Finish"
     },
     "banner": {
-      "title": "Teach JožinWispr how you write",
+      "title": "Teach OpenWhispr+ how you write",
       "description": "Set your preferred tone for work, friends, and everything in between.",
       "start": "Start Now",
-      "cleanupOffTitle": "Teach JožinWispr your voice",
+      "cleanupOffTitle": "Teach OpenWhispr+ your voice",
       "cleanupOffDescription": "Turn on AI cleanup and pick a tone for messages, email, and more.",
       "notNow": "Not now",
       "decoration": "Your words should sound like you. Whatever you're writing, whoever it's for."
@@ -5680,7 +5680,7 @@
         "timeout": "The audio provider didn't respond in time. Check your network or VPN.",
         "credentialMissing": "A credential this connection needs isn't provisioned on this device.",
         "configChanged": "Your organization changed this audio configuration. Reopen setup and try again.",
-        "protocolFailed": "The audio provider answered in a format JožinWispr doesn't support. Check the deployment and protocol.",
+        "protocolFailed": "The audio provider answered in a format OpenWhispr+ doesn't support. Check the deployment and protocol.",
         "networkFailed": "The audio provider couldn't be reached. Check your network, VPN and DNS.",
         "secureStorageUnavailable": "This device has no secure credential storage. On Linux, install and unlock a keyring (such as GNOME Keyring or KWallet), then try again."
       },
@@ -5692,7 +5692,7 @@
         "rateLimited": "Too many test requests. Wait a few minutes and try again."
       },
       "bootstrapNotProtected": "The bootstrap file must be owned by you and readable only by you. Ask IT to redeliver it.",
-      "bootstrapUnreadable": "JožinWispr can't read the bootstrap file. Ask IT to make it readable by your account.",
+      "bootstrapUnreadable": "OpenWhispr+ can't read the bootstrap file. Ask IT to make it readable by your account.",
       "bootstrapMismatch": "The bootstrap file doesn't match your account, this workspace or its configured credentials.",
       "testLinkOtherWorkspace": "This test link is for a different workspace. Switch to that workspace and open the link again."
     }

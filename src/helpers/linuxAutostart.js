@@ -109,7 +109,7 @@ function buildDesktopFileContents(execPath, iconName) {
   return [
     DESKTOP_ENTRY_GROUP,
     "Type=Application",
-    "Name=JožinWispr",
+    "Name=OpenWhispr+",
     "Comment=Voice dictation and AI agent",
     `Exec=${buildExecValue(execPath)}`,
     iconName ? `Icon=${iconName}` : null,

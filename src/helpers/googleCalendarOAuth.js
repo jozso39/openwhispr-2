@@ -71,7 +71,7 @@ class GoogleCalendarOAuth {
         if ((this.databaseManager.activeAccountId ?? null) !== accountId) {
           throw new OAuthFlowError(
             "account_changed",
-            "The JožinWispr account changed before the calendar connected"
+            "The OpenWhispr+ account changed before the calendar connected"
           );
         }
         this.databaseManager.saveGoogleTokens({

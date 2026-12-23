@@ -767,7 +767,7 @@ test("the hosted callback page sends the browser back with OpenWispr 2's link sc
     const response = await getLocal(`${redirectUri}/?code=c4&state=${started.getState()}`);
     await started.flow;
     assert.equal(response.status, 302);
-    assert.equal(new URL(response.headers.location).searchParams.get("protocol"), "jozinwispr");
+    assert.equal(new URL(response.headers.location).searchParams.get("protocol"), "openwhisprplus");
   } finally {
     if (previousChannel === undefined) delete process.env.OPENWHISPR_CHANNEL;
     else process.env.OPENWHISPR_CHANNEL = previousChannel;

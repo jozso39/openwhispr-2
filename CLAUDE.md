@@ -1,4 +1,4 @@
-# JožinWispr
+# OpenWhispr+
 
 <!-- Only facts needed in every session belong here. Keep it under ~120 lines.
      Area-specific rules: .claude/rules/*.md (they load when matching files are touched).
@@ -21,8 +21,8 @@ Keep responses focused and brief.
 - **Hotkeys.** Only two: dictation (Globe/Fn by default on macOS) and meeting recording.
 - **Languages.** Czech, Slovak and English matter most. Output stays in the spoken language. When the language is unknown, summaries fall back to English.
 - **Names.**
-  - Display name: `JožinWispr`.
-  - ASCII ids: bundle `com.jozinwispr.app`, scheme `jozinwispr`, dev data folder `JozinWispr-development`.
+  - Display name: `OpenWhispr+`.
+  - ASCII ids: bundle `com.openwhisprplus.app`, scheme `openwhisprplus`, dev data folder `OpenWhisprPlus-development`.
   - The CLI bridge file stays `~/.openwhispr/cli-bridge.json`.
 - **The repo is public.** Never commit recordings of real people, personal data or secrets. Test audio uses synthetic voices (`say`).
 

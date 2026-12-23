@@ -321,6 +321,7 @@ test("the stable identity box stages the sound-bars into the Agent mark", async 
 
   assert.match(idle, /data-agent-mode="false"/);
   assert.match(idle, /voice-identity-morph-shell/);
+  assert.match(idle, /voice-identity-plus/);
   assert.match(idle, /voice-identity-morph-bar-left/);
   assert.match(idle, /voice-identity-morph-bar-center/);
   assert.match(idle, /voice-identity-morph-bar-right/);
@@ -339,10 +340,12 @@ test("the voice identity performs an actual SVG geometry morph", async () => {
   assert.notEqual(midpoint.shell, agent.shell);
   assert.notEqual(listening.centerBar, midpoint.centerBar);
   assert.notEqual(midpoint.centerBar, agent.centerBar);
-  // The ring's dip needs as many curves in the leaf it turns into.
+  // The ring needs as many curves in the leaf it turns into.
   assert.equal(listening.shell.split("C").length, agent.shell.split("C").length);
   assert.doesNotMatch(midpoint.shell, /NaN|undefined/);
   assert.equal(listening.agentOpacity, 0);
+  assert.ok(listening.plusOpacity > 0, "the listening mark carries the brand's plus");
+  assert.equal(midpoint.plusOpacity, 0);
   assert.ok(midpoint.sparkOpacity > 0);
   assert.equal(agent.agentOpacity, 1);
   assert.equal(agent.constructionOpacity, 0);

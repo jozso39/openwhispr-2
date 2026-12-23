@@ -44,7 +44,7 @@ const CHANNELS = [
   { channel: "system", index: 1 },
 ];
 
-// "OpenWhispr-Meeting-2026-12-14-09-30-05-n12-ab12cd34.ogg" → its time and session,
+// "OpenWhisprPlus-Meeting-2026-12-14-09-30-05-n12-ab12cd34.ogg" → its time and session,
 // which survive a rename to another note.
 const FILE_NAME_RE =
   /-Meeting-(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-n\d+-([A-Za-z0-9]+)\.ogg$/;

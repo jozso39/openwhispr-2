@@ -1,13 +1,13 @@
 const { autoUpdater } = require("electron-updater");
 const UpdateHttpExecutor = require("./helpers/updateHttpExecutor");
 
-// JožinWispr is a hard fork with no release feed of its own yet, and it never
-// installs an upstream OpenWhispr build. Unless JOZINWISPR_ENABLE_AUTO_UPDATE is "1",
+// OpenWhispr+ is a hard fork with no release feed of its own yet, and it never
+// installs an upstream OpenWhispr build. Unless OPENWHISPR_PLUS_ENABLE_AUTO_UPDATE is "1",
 // nothing checks, downloads or installs updates: no startup or periodic check, no
 // feed set up, and Settings shows no update controls. The feed below and
 // electron-builder.json's publish target name the fork's repository, so turning it
 // on can only ever reach the fork's own releases.
-const FORK_AUTO_UPDATE_ENABLED = process.env.JOZINWISPR_ENABLE_AUTO_UPDATE === "1";
+const FORK_AUTO_UPDATE_ENABLED = process.env.OPENWHISPR_PLUS_ENABLE_AUTO_UPDATE === "1";
 
 // electron-updater can only replace an AppImage on Linux; deb, rpm and tar.gz
 // installs are updated by the package manager instead.

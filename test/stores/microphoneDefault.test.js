@@ -4,7 +4,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 
 async function load(t, initialStorage) {
   const { storage } = installBrowserGlobals(t, { initialStorage });
-  const vite = await createRendererServer(t, { cachePrefix: "jozinwispr-mic-default-test-" });
+  const vite = await createRendererServer(t, { cachePrefix: "openwhisprplus-mic-default-test-" });
   const { migrateMicrophoneSelection } = await vite.ssrLoadModule("/stores/microphoneDefault.ts");
   const migrate = () => {
     migrateMicrophoneSelection(storage);

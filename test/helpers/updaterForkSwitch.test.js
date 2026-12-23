@@ -6,7 +6,7 @@ const Module = require("node:module");
 // switch is turned on, the updater sets up no feed and never checks, downloads
 // or installs. Runs in its own process, so no other test's switch leaks in.
 process.env.NODE_ENV = "production";
-delete process.env.JOZINWISPR_ENABLE_AUTO_UPDATE;
+delete process.env.OPENWHISPR_PLUS_ENABLE_AUTO_UPDATE;
 
 test("the updater stays off by default and never reaches a feed", async (t) => {
   const calls = { setFeedURL: 0, checkForUpdates: 0, downloadUpdate: 0, quitAndInstall: 0 };

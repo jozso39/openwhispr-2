@@ -255,7 +255,7 @@ function failureMessage(errorCode) {
     case "credential_save_failed":
       return "Couldn't save the refreshed GitHub login.";
     case "not_configured":
-      return "GitHub isn't available in this build of JožinWispr.";
+      return "GitHub isn't available in this build of OpenWhispr+.";
     case "network":
       return "Couldn't reach GitHub.";
     default:
@@ -390,7 +390,7 @@ function createGithubConnector({
     if (truncated) {
       return {
         errorCode: "repo_unlisted",
-        message: `The OpenWhispr GitHub App isn't installed on ${fullName}, as far as JožinWispr can tell: it reads the first 1,000 repositories of each installation. Ask the user to check the name.`,
+        message: `The OpenWhispr GitHub App isn't installed on ${fullName}, as far as OpenWhispr+ can tell: it reads the first 1,000 repositories of each installation. Ask the user to check the name.`,
       };
     }
     const installUrl = manageUrl();

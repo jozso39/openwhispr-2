@@ -3,7 +3,7 @@ const path = require("node:path");
 const { verifyEnvelope, MAX_ENVELOPE_BYTES } = require("../models/registryEnvelope.cjs");
 const { validateManifest, acceptCatalog } = require("../models/registrySchema.cjs");
 
-// JožinWispr publishes no catalog of its own, so it reads the one upstream OpenWhispr
+// OpenWhispr+ publishes no catalog of its own, so it reads the one upstream OpenWhispr
 // signs and publishes. This is data only, checked against the trusted keys and this
 // app's own download rules; the fork still takes no code from upstream.
 const REGISTRY_URL =

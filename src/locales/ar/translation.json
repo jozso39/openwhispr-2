@@ -60,7 +60,7 @@
         "description": "تعذر تفريغ جزء من التسجيل."
       },
       "errorDescriptions": {
-        "sessionExpired": "جلسة JožinWispr Cloud الخاصة بك غير متاحة. يرجى تسجيل الدخول مرة أخرى من الإعدادات.",
+        "sessionExpired": "جلسة OpenWhispr+ Cloud الخاصة بك غير متاحة. يرجى تسجيل الدخول مرة أخرى من الإعدادات.",
         "offline": "أنت غير متصل بالإنترنت. يتطلب التفريغ السحابي اتصالًا بالإنترنت.",
         "dailyLimitReached": "لقد وصلت إلى حد التفريغ اليومي. حاول مرة أخرى غدًا أو قم بترقية خطتك.",
         "cloudLimitReachedSaved": "تم حفظ تسجيلك في السجل. قم بالترقية لتفريغه.",
@@ -74,7 +74,7 @@
         "managedRouteInvalid": "تعذر بدء التفريغ المُدار بسبب عدم تطابق في الإعدادات. أعد المحاولة أو اتصل بالمسؤول.",
         "managedAuthRejected": "رُفضت بيانات اعتماد التفريغ المُدار الخاصة بمؤسستك. اتصل بالمسؤول.",
         "managedRequestRejected": "رفضت خدمة التفريغ في مؤسستك هذا الصوت (HTTP {{status}}). أعد المحاولة أو اتصل بالمسؤول.",
-        "managedResponseMalformed": "أرسلت خدمة التفريغ في مؤسستك ردًا تعذّر على JožinWispr قراءته. أعد المحاولة أو اتصل بالمسؤول.",
+        "managedResponseMalformed": "أرسلت خدمة التفريغ في مؤسستك ردًا تعذّر على OpenWhispr+ قراءته. أعد المحاولة أو اتصل بالمسؤول.",
         "managedChunkTooLarge": "تعذّر تقسيم هذا الصوت إلى أجزاء صغيرة بما يكفي لخدمة التفريغ في مؤسستك. اتصل بالمسؤول.",
         "streamingOnlyProvider": "هذا المزود يدعم التفريغ المباشر فقط. اختر مزودًا آخر لرفع الملفات وإعادة المحاولة.",
         "providerKeyMissing": "لم يتم تعيين مفتاح API لمزود التفريغ الخاص بك. أضفه في الإعدادات ← تحويل الكلام إلى نص (Speech to Text).",
@@ -95,19 +95,19 @@
       },
       "selectionEditing": {
         "notAppliedTitle": "لم يتم تطبيق تعديل التحديد",
-        "changed": "تم تغيير النص المحدد أو التطبيق المستهدف أثناء قيام JožinWispr بالمعالجة. لم يتم استبدال أي شيء.",
+        "changed": "تم تغيير النص المحدد أو التطبيق المستهدف أثناء قيام OpenWhispr+ بالمعالجة. لم يتم استبدال أي شيء.",
         "expired": "استغرق تعديل التحديد وقتًا طويلًا وانتهت صلاحيته. حدد النص وحاول مرة أخرى.",
-        "pasteFailed": "قام JožinWispr بإنشاء التعديل ولكنه لم يتمكن من استبدال النص المحدد.",
-        "modifiersHeld": "أنشأ JožinWispr التعديل، لكن مفتاح تعديل (مثل Ctrl أو Shift) كان لا يزال مضغوطًا، لذلك لم يتم تطبيقه. التعديل موجود في الحافظة.",
-        "modifiersHeldClipboardFailed": "أنشأ JožinWispr التعديل، لكن مفتاح تعديل (مثل Ctrl أو Shift) كان لا يزال مضغوطًا، لذلك لم يتم تطبيقه، ولم يتمكن من نسخه إلى الحافظة أيضًا.",
-        "unavailable": "لم يتمكن JožinWispr من قراءة النص المحدد بأمان. تحقق من أذونات إمكانية الوصول أو أتمتة الإدخال وحاول مرة أخرى.",
+        "pasteFailed": "قام OpenWhispr+ بإنشاء التعديل ولكنه لم يتمكن من استبدال النص المحدد.",
+        "modifiersHeld": "أنشأ OpenWhispr+ التعديل، لكن مفتاح تعديل (مثل Ctrl أو Shift) كان لا يزال مضغوطًا، لذلك لم يتم تطبيقه. التعديل موجود في الحافظة.",
+        "modifiersHeldClipboardFailed": "أنشأ OpenWhispr+ التعديل، لكن مفتاح تعديل (مثل Ctrl أو Shift) كان لا يزال مضغوطًا، لذلك لم يتم تطبيقه، ولم يتمكن من نسخه إلى الحافظة أيضًا.",
+        "unavailable": "لم يتمكن OpenWhispr+ من قراءة النص المحدد بأمان. تحقق من أذونات إمكانية الوصول أو أتمتة الإدخال وحاول مرة أخرى.",
         "tooLarge": "التحديد كبير جدًا بحيث لا يمكن تعديله بأمان. حدد 6,000 حرف أو أقل.",
         "reasoningFailed": "لم يتمكن الذكاء الاصطناعي من إكمال تعديل التحديد. لم يتم تغيير نصك الأصلي.",
         "invalidResponse": "أعاد الذكاء الاصطناعي استجابة تحرير غير صالحة. لم يتم استبدال أي نص. حدد النص وحاول مرة أخرى.",
         "emptyResponse": "أعاد الذكاء الاصطناعي تعديلاً فارغاً. لم يتم استبدال أي نص. جرّب تعليمة أكثر تحديداً.",
         "truncatedResponse": "توقف الذكاء الاصطناعي قبل إكمال التعديل. لم يتم استبدال أي نص. جرّب تحديد نص أقل.",
-        "wlCopyMissing": "أنشأ JožinWispr التعديل، لكن على سطح المكتب هذا لا تستطيع تطبيقات Wayland قراءة النص الملصوق إلا عبر wl-copy. ثبّت wl-clipboard لتطبيق التعديلات.",
-        "wlCopyFailed": "أنشأ JožinWispr التعديل، لكن تعذّر على wl-copy نسخه لتطبيقات Wayland، لذا لم يتم تطبيقه."
+        "wlCopyMissing": "أنشأ OpenWhispr+ التعديل، لكن على سطح المكتب هذا لا تستطيع تطبيقات Wayland قراءة النص الملصوق إلا عبر wl-copy. ثبّت wl-clipboard لتطبيق التعديلات.",
+        "wlCopyFailed": "أنشأ OpenWhispr+ التعديل، لكن تعذّر على wl-copy نسخه لتطبيقات Wayland، لذا لم يتم تطبيقه."
       },
       "pushForceStopped": {
         "title": "لم يتم لصق النص المفرَّغ",
@@ -121,8 +121,8 @@
       },
       "pastePermission": {
         "title": "السماح باللصق التلقائي",
-        "description": "فعّل JožinWispr في إعدادات النظام ← الخصوصية والأمن ← تسهيلات الاستخدام.",
-        "settingsFailed": "تعذّر فتح الإعدادات. افتح إعدادات النظام ← الخصوصية والأمن ← تسهيلات الاستخدام وفعّل JožinWispr.",
+        "description": "فعّل OpenWhispr+ في إعدادات النظام ← الخصوصية والأمن ← تسهيلات الاستخدام.",
+        "settingsFailed": "تعذّر فتح الإعدادات. افتح إعدادات النظام ← الخصوصية والأمن ← تسهيلات الاستخدام وفعّل OpenWhispr+.",
         "manualPaste": "انسخ النص أدناه، ثم اضغط على {{shortcut}} للصقه.",
         "openSettings": "فتح الإعدادات",
         "copyToClipboard": "نسخ إلى الحافظة",
@@ -134,7 +134,7 @@
       "pasteFailed": {
         "title": "تعذّر اللصق تلقائيًا"
       },
-      "interruptedRecordingRecovered": "تمت استعادته بعد إغلاق JožinWispr قبل انتهاء هذا الإملاء.",
+      "interruptedRecordingRecovered": "تمت استعادته بعد إغلاق OpenWhispr+ قبل انتهاء هذا الإملاء.",
       "waylandClipboard": {
         "title": "لم يتم لصق النص المفرَّغ",
         "wlCopyMissing": "على سطح المكتب هذا، لا تستطيع تطبيقات Wayland قراءة النص الملصوق إلا عبر wl-copy. ثبّت wl-clipboard للصق الإملاء.",
@@ -212,7 +212,7 @@
       "micErrors": {
         "accessFailed": "فشل الوصول إلى الميكروفون. يرجى المحاولة مرة أخرى.",
         "noMicrophones": "لم يتم اكتشاف أي ميكروفونات. قم بتوصيل أو تحديد ميكروفون في {{settingsPath}}.",
-        "permissionDenied": "تم رفض الإذن. افتح {{privacyPath}} واسمح لـ JožinWispr.",
+        "permissionDenied": "تم رفض الإذن. افتح {{privacyPath}} واسمح لـ OpenWhispr+.",
         "couldNotStart": "تعذر بدء تشغيل الميكروفون المحدد. اختر جهاز إدخال في {{settingsPath}}، ثم أعد تشغيل الاختبار.",
         "noActiveInput": "لم يتم العثور على إدخال صوتي نشط. اختر ميكروفونًا في {{settingsPath}}.",
         "unknown": "فشل الوصول إلى الميكروفون: {{error}}. حدد جهاز إدخال مختلفًا وحاول مرة أخرى.",
@@ -241,8 +241,8 @@
         "accessibilityNeeded": "يرجى منح أذونات تسهيلات الاستخدام في إعدادات النظام لتمكين اللصق التلقائي للنص.",
         "windowsReady": "لا يتطلب Windows أذونات خاصة للصق التلقائي. أنت جاهز للبدء!",
         "linuxReadyWithMethod": "اللصق التلقائي متاح باستخدام {{method}}. أنت جاهز للبدء!",
-        "waylandClipboardMode": "اللصق التلقائي غير متوفر في جلسة Wayland هذه. سيقوم JožinWispr بنسخ النص إلى الحافظة الخاصة بك ويمكنك لصقه باستخدام Ctrl+V.",
-        "optionalPasteTool": "لتمكين اللصق التلقائي، قم بتثبيت {{tool}}:\n\n{{installCmd}}{{waylandNote}}\n\nبدون ذلك، لا يزال بإمكانك استخدام JožinWispr - سيتم نسخ النص إلى الحافظة الخاصة بك ويمكنك لصقه باستخدام Ctrl+V."
+        "waylandClipboardMode": "اللصق التلقائي غير متوفر في جلسة Wayland هذه. سيقوم OpenWhispr+ بنسخ النص إلى الحافظة الخاصة بك ويمكنك لصقه باستخدام Ctrl+V.",
+        "optionalPasteTool": "لتمكين اللصق التلقائي، قم بتثبيت {{tool}}:\n\n{{installCmd}}{{waylandNote}}\n\nبدون ذلك، لا يزال بإمكانك استخدام OpenWhispr+ - سيتم نسخ النص إلى الحافظة الخاصة بك ويمكنك لصقه باستخدام Ctrl+V."
       },
       "alerts": {
         "accessibilityNeeded": "أذونات تسهيلات الاستخدام مطلوبة! يرجى منحها في إعدادات النظام."
@@ -255,7 +255,7 @@
         "defaultPasteTool": "xdotool",
         "xdotoolXwayland": "xdotool (تطبيقات XWayland)"
       },
-      "accessibilityTestText": "اختبار تسهيلات الاستخدام لـ JožinWispr",
+      "accessibilityTestText": "اختبار تسهيلات الاستخدام لـ OpenWhispr+",
       "warning": {
         "messages": {
           "macos": "تحقق من إعدادات الصوت (Sound) لتحديد جهاز الإدخال الخاص بك",
@@ -285,7 +285,7 @@
         "nemotron_3_5_asr_streaming_0_6b": "تعرف على الكلام المتدفق متعدد اللغات من NVIDIA Nemotron مع اكتشاف تلقائي للغة (15 لغة)",
         "orukeet": "نسخة مضبوطة من Parakeet للتعرف على الكلام متعدد اللغات",
         "parakeet_tdt_110m_en": "تعرف خفيف على الكلام الإنجليزي مع علامات الترقيم للأجهزة محدودة القدرات",
-        "ribbon_1": "نموذج التعرف على الكلام السريع من JožinWispr لـ 25 لغة، مدرّب على الإملاء والأكواد المنطوقة"
+        "ribbon_1": "نموذج التعرف على الكلام السريع من OpenWhispr+ لـ 25 لغة، مدرّب على الإملاء والأكواد المنطوقة"
       },
       "diarization": {
         "segmentation": "اكتشاف حدود الكلام للتعرف على المتحدثين",
@@ -481,9 +481,9 @@
         "mistral_ministral_3_8b_instruct_2512_q4_k_m": "نموذج سريع بلا مرحلة تفكير للتنظيف والأدوات",
         "mistral_ministral_3_3b_instruct_2512_q4_k_m": "صغير وسريع لتنظيف الإملاء",
         "gemma_gemma_4_12b_it_qat_q4_0": "إصدار QAT الرسمي من Google، الأنسب للأجهزة بذاكرة 16 GB",
-        "openwhispr_text_edit_0_8b_v1_q8_0": "أسرع نموذج تنظيف من JožinWispr، مدرّب على الإملاء",
-        "openwhispr_text_edit_2b_v1_q4_k_m": "نموذج التنظيف المتوازن من JožinWispr، مدرّب على الإملاء",
-        "openwhispr_text_edit_4b_v1_q4_k_m": "أدق نموذج تنظيف من JožinWispr، مدرّب على الإملاء"
+        "openwhispr_text_edit_0_8b_v1_q8_0": "أسرع نموذج تنظيف من OpenWhispr+، مدرّب على الإملاء",
+        "openwhispr_text_edit_2b_v1_q4_k_m": "نموذج التنظيف المتوازن من OpenWhispr+، مدرّب على الإملاء",
+        "openwhispr_text_edit_4b_v1_q4_k_m": "أدق نموذج تنظيف من OpenWhispr+، مدرّب على الإملاء"
       }
     },
     "errors": {
@@ -495,12 +495,12 @@
     "policy": {
       "guidance": "اعتمدت مؤسستك هذه النماذج. اختر النموذج المناسب لجهاز الكمبيوتر لديك.",
       "notApproved": "غير معتمد من مؤسستك",
-      "noneSupported": "لم تعتمد مؤسستك أي نموذج محلي يدعمه إصدار التطبيق هذا. حدّث JožinWispr أو تواصل مع المسؤول.",
+      "noneSupported": "لم تعتمد مؤسستك أي نموذج محلي يدعمه إصدار التطبيق هذا. حدّث OpenWhispr+ أو تواصل مع المسؤول.",
       "emptyIntersection": "لا يوجد نموذج محلي معتمد مشترك بين مساحات عملك. تواصل مع المسؤول.",
       "modelBlocked": "اختر نموذجًا محليًا معتمدًا من مؤسستك.",
       "modeBlocked": "عطّلت مؤسستك المعالجة المحلية.",
       "unresolved": "تعذّر تحديد سياسة مساحة العمل. اتصل بالشبكة وحاول مجددًا.",
-      "versionBlocked": "حدّث JožinWispr لاستخدام النماذج المعتمدة من مؤسستك.",
+      "versionBlocked": "حدّث OpenWhispr+ لاستخدام النماذج المعتمدة من مؤسستك.",
       "updateRequired": "يلزم التحديث",
       "unavailable": "غير متاح حاليًا",
       "installedTitle": "النماذج المحلية المثبتة",
@@ -616,7 +616,7 @@
           "modelNotFound": "تعذر على AWS Bedrock العثور على النموذج المحدد في المنطقة {{region}}. تحقق من معرّف النموذج ومن توفره في تلك المنطقة.",
           "configurationRejected": "رفضت AWS Bedrock تهيئة النموذج للمنطقة {{region}}. تحقق من معرّف النموذج وملف تعريف الاستدلال والمنطقة.",
           "notConfigured": "لم يتم تكوين AWS Bedrock بشكل صحيح. تحقق من المنطقة وبيانات اعتماد AWS.",
-          "serviceUnavailable": "خدمة AWS Bedrock غير متاحة مؤقتًا بسبب ارتفاع الطلب. هذه مشكلة في خدمة AWS وليست انقطاعًا في JožinWispr. يُرجى المحاولة مرة أخرى بعد بضع دقائق.",
+          "serviceUnavailable": "خدمة AWS Bedrock غير متاحة مؤقتًا بسبب ارتفاع الطلب. هذه مشكلة في خدمة AWS وليست انقطاعًا في OpenWhispr+. يُرجى المحاولة مرة أخرى بعد بضع دقائق.",
           "throttled": "تقيّد AWS Bedrock الطلبات مؤقتًا لأنها تتلقى عددًا كبيرًا منها. انتظر لحظة وحاول مرة أخرى. إذا استمر ذلك، فاطلب من مسؤول AWS التحقق من استخدام Bedrock وحصصها.",
           "timeout": "لم تستجب AWS Bedrock ضمن المهلة. حاول مرة أخرى. إذا استمر ذلك، فتحقق من اتصالك بالإنترنت وحالة خدمة AWS Bedrock.",
           "network": "تعذر الوصول إلى AWS Bedrock. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
@@ -668,14 +668,14 @@
   "controlPanel": {
     "updateRequiredByOrg": {
       "title": "التحديث مطلوب",
-      "description": "تتطلب مؤسستك إصدار JožinWispr {{version}} أو أحدث. يرجى تحديث التطبيق.",
-      "contactIT": "تتطلب مؤسستك JožinWispr بالإصدار {{version}} أو أحدث. تواصل مع قسم تقنية المعلومات لتثبيت إصدار معتمد."
+      "description": "تتطلب مؤسستك إصدار OpenWhispr+ {{version}} أو أحدث. يرجى تحديث التطبيق.",
+      "contactIT": "تتطلب مؤسستك OpenWhispr+ بالإصدار {{version}} أو أحدث. تواصل مع قسم تقنية المعلومات لتثبيت إصدار معتمد."
     },
     "update": {
       "readyTitle": "التحديث جاهز للتثبيت",
       "readyDescription": "انقر فوق «تثبيت التحديث» لإعادة التشغيل باستخدام أحدث إصدار.",
       "installTitle": "تثبيت التحديث",
-      "installDescription": "سيتم إعادة تشغيل JožinWispr لتطبيق التحديث. سيتم حفظ أي عمل قيد التقدم.",
+      "installDescription": "سيتم إعادة تشغيل OpenWhispr+ لتطبيق التحديث. سيتم حفظ أي عمل قيد التقدم.",
       "couldNotInstallTitle": "تعذر تثبيت التحديث",
       "couldNotInstallDescription": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
       "couldNotDownloadTitle": "تعذر تنزيل التحديث",
@@ -689,7 +689,7 @@
     },
     "accessibilityMissing": {
       "title": "أذونات تسهيلات الاستخدام مطلوبة",
-      "description": "لقد اكتشفنا أن JožinWispr يحتاج إلى أذونات تسهيلات الاستخدام للعمل بشكل صحيح. يرجى تمكينها أدناه."
+      "description": "لقد اكتشفنا أن OpenWhispr+ يحتاج إلى أذونات تسهيلات الاستخدام للعمل بشكل صحيح. يرجى تمكينها أدناه."
     },
     "history": {
       "couldNotLoadTitle": "تعذر تحميل سجلك",
@@ -802,7 +802,7 @@
       "disconnectConfirm": "هل تريد قطع اتصال {{email}}؟",
       "disconnectDescription": "لن يتم تسجيل ملاحظات الاجتماع من هذا التقويم بعد الآن.",
       "systemAudioRequired": "إذن صوت النظام مطلوب",
-      "systemAudioDescription": "لتفريغ الاجتماعات، يحتاج JožinWispr إلى إذن صوت النظام لالتقاط صوت المشاركين الآخرين. نحن لا نسجل شاشتك أبدًا. سيتم توجيهك إلى إعدادات النظام لتمكين ذلك.",
+      "systemAudioDescription": "لتفريغ الاجتماعات، يحتاج OpenWhispr+ إلى إذن صوت النظام لالتقاط صوت المشاركين الآخرين. نحن لا نسجل شاشتك أبدًا. سيتم توجيهك إلى إعدادات النظام لتمكين ذلك.",
       "openSettings": "فتح إعدادات النظام",
       "connectFailed": "فشل الاتصال",
       "connectFailedDescription": "حدث خطأ ما أثناء الاتصال بتقويم Google. يرجى المحاولة مرة أخرى."
@@ -819,7 +819,7 @@
       "disconnectConfirm": "هل تريد قطع اتصال {{email}}؟",
       "disconnectDescription": "لن يتم تسجيل ملاحظات الاجتماع من هذا التقويم بعد الآن.",
       "connectFailed": "فشل الاتصال",
-      "identityConflict": "هذا العنوان مرتبط بالفعل على هذا الجهاز. اختر حساب Microsoft الأصلي أو افصل تقويمه في JožinWispr أولاً.",
+      "identityConflict": "هذا العنوان مرتبط بالفعل على هذا الجهاز. اختر حساب Microsoft الأصلي أو افصل تقويمه في OpenWhispr+ أولاً.",
       "connectFailedDescription": "حدث خطأ ما أثناء الاتصال بتقويم Microsoft. يرجى المحاولة مرة أخرى."
     },
     "appleCalendar": {
@@ -831,17 +831,17 @@
       "disconnectConfirm": "هل تريد قطع اتصال تقويم Apple؟",
       "disconnectDescription": "لن يتم تسجيل ملاحظات الاجتماع من تقويم Apple الخاص بك بعد الآن.",
       "permissionDenied": "الوصول إلى التقويم مطلوب",
-      "permissionDeniedDescription": "يحتاج JožinWispr إلى الوصول إلى التقويم لاكتشاف الاجتماعات. قم بتمكين JožinWispr في إعدادات النظام ضمن الخصوصية والأمان ← التقاويم.",
+      "permissionDeniedDescription": "يحتاج OpenWhispr+ إلى الوصول إلى التقويم لاكتشاف الاجتماعات. قم بتمكين OpenWhispr+ في إعدادات النظام ضمن الخصوصية والأمان ← التقاويم.",
       "openSettings": "فتح إعدادات النظام",
       "connectFailed": "فشل الاتصال",
-      "connectFailedDescription": "حدث خطأ ما أثناء الاتصال بتطبيق Calendar.app. يرجى إعادة تشغيل JožinWispr والمحاولة مرة أخرى."
+      "connectFailedDescription": "حدث خطأ ما أثناء الاتصال بتطبيق Calendar.app. يرجى إعادة تشغيل OpenWhispr+ والمحاولة مرة أخرى."
     },
     "cli": {
       "description": "امنح مساعدك حق الوصول إلى ملاحظاتك من الجهاز الطرفي (terminal).",
       "installLabel": "تثبيت",
       "local": {
         "label": "محلي (Local)",
-        "description": "قراءة ملاحظاتك المحلية مباشرة. لا يلزم تسجيل دخول أو مفتاح API — يعمل أثناء تشغيل JožinWispr."
+        "description": "قراءة ملاحظاتك المحلية مباشرة. لا يلزم تسجيل دخول أو مفتاح API — يعمل أثناء تشغيل OpenWhispr+."
       },
       "pathStatus": {
         "found": "ضمن PATH",
@@ -851,7 +851,7 @@
       "nodeRequirement": "يتطلب Node.js 20 أو أحدث. إذا لم يتم العثور على openwhispr بعد التثبيت، فأضف مجلد bin العام لـ npm إلى PATH.",
       "agentSkill": {
         "label": "مهارة الوكيل",
-        "cliDescription": "ثبّت مهارة JožinWispr CLI حتى يعرف وكيل البرمجة كيفية قراءة ملاحظاتك وإدارتها.",
+        "cliDescription": "ثبّت مهارة OpenWhispr+ CLI حتى يعرف وكيل البرمجة كيفية قراءة ملاحظاتك وإدارتها.",
         "status": {
           "installed": "مثبّتة",
           "updateAvailable": "يتوفر تحديث",
@@ -894,7 +894,7 @@
       "upgrade": "ترقية"
     },
     "notABot": {
-      "description": "يلتقط JožinWispr الصوت مباشرة من نظامك — فهو لا ينضم أبدًا إلى اجتماعاتك كمشارك. ما عليك سوى ربط التقويم الخاص بك وتدوين الملاحظات كالمعتاد."
+      "description": "يلتقط OpenWhispr+ الصوت مباشرة من نظامك — فهو لا ينضم أبدًا إلى اجتماعاتك كمشارك. ما عليك سوى ربط التقويم الخاص بك وتدوين الملاحظات كالمعتاد."
     },
     "nav": {
       "label": "أقسام التكاملات",
@@ -946,7 +946,7 @@
         "reconnect_needed": "يلزم إعادة ربط Slack من الإعدادات.",
         "connection_changed": "تغيّر اتصال Slack قبل الإرسال، لذا لم يُرسل شيء.",
         "rate_limited": "Slack مشغول حاليًا. حاول مرة أخرى بعد قليل.",
-        "missing_scope": "لا يملك JožinWispr إذنًا للنشر هناك. أعد ربط Slack من الإعدادات.",
+        "missing_scope": "لا يملك OpenWhispr+ إذنًا للنشر هناك. أعد ربط Slack من الإعدادات.",
         "msg_too_long": "الرسالة طويلة جدًا بالنسبة لـ Slack (12,000 حرف كحد أقصى بعد التنسيق).",
         "no_text": "الرسالة فارغة.",
         "network": "تعذّر الوصول إلى Slack. لم يُرسل شيء.",
@@ -1012,7 +1012,7 @@
           "wrong_workspace": "هذه المشكلة في مساحة عمل Linear أخرى. لم يُرسل شيء.",
           "invalid_reference": "هذه ليست مشكلة في Linear. لم يُرسل شيء.",
           "refused": "رفض Linear الطلب. لم يُرسل شيء.",
-          "unknown_action": "لا يستطيع JožinWispr فعل ذلك في Linear. لم يُرسل شيء.",
+          "unknown_action": "لا يستطيع OpenWhispr+ فعل ذلك في Linear. لم يُرسل شيء.",
           "generic": "حدث خطأ ما. لم يُرسل شيء إلى Linear."
         },
         "salesforce": {
@@ -1025,7 +1025,7 @@
           "invalid_input": "لم يقبل Salesforce هذا بصيغته الحالية. لم يُرسل شيء.",
           "too_long": "أطول مما يسمح به Salesforce. لم يُرسل شيء.",
           "refused": "رفض Salesforce الطلب. لم يُرسل شيء.",
-          "unknown_action": "لا يستطيع JožinWispr فعل ذلك في Salesforce. لم يُرسل شيء.",
+          "unknown_action": "لا يستطيع OpenWhispr+ فعل ذلك في Salesforce. لم يُرسل شيء.",
           "generic": "حدث خطأ ما. لم يُرسل شيء إلى Salesforce.",
           "stale_record": "تغيرت بيانات Salesforce منذ هذه المراجعة. حدّثها وراجعها مجددًا.",
           "source_unavailable": "الملاحظة المصدر مفقودة أو يتعذر الوصول إليها.",
@@ -1148,19 +1148,19 @@
         "oauth_denied": "لم يتم ربط Slack لأن الإذن لم يُمنح.",
         "oauth_timeout": "استغرق الربط وقتًا طويلاً. حاول مرة أخرى.",
         "oauth_state_mismatch": "رابط تسجيل الدخول هذا كان قديمًا. حاول مرة أخرى.",
-        "ports_busy": "يستخدم تطبيق آخر المنافذ التي يحتاجها JožinWispr للربط. أغلقه وحاول مرة أخرى.",
+        "ports_busy": "يستخدم تطبيق آخر المنافذ التي يحتاجها OpenWhispr+ للربط. أغلقه وحاول مرة أخرى.",
         "token_exchange_failed": "لم يكمل Slack عملية الربط. حاول مرة أخرى.",
         "not_configured": "Slack غير متاح في هذا الإصدار.",
         "connection_changed": "تغيّر حسابك أو اتصال Slack أثناء الربط. حاول مرة أخرى.",
-        "signed_out": "سجّل الدخول إلى JožinWispr لربط Slack.",
+        "signed_out": "سجّل الدخول إلى OpenWhispr+ لربط Slack.",
         "policy_blocked": "أوقفت مؤسستك تشغيل الموصلات.",
         "policy_unavailable": "تعذّر التحقق من إعدادات مؤسستك. حاول مرة أخرى."
       },
       "browser": {
         "connectedTitle": "تم توصيل Slack",
-        "connectedBody": "يمكنك إغلاق هذا التبويب والعودة إلى JožinWispr.",
+        "connectedBody": "يمكنك إغلاق هذا التبويب والعودة إلى OpenWhispr+.",
         "failedTitle": "لم يتم توصيل Slack",
-        "failedBody": "عد إلى JožinWispr للمحاولة مرة أخرى."
+        "failedBody": "عد إلى OpenWhispr+ للمحاولة مرة أخرى."
       },
       "pickDestination": "أيّ «{{destination}}» تقصد؟"
     },
@@ -1172,7 +1172,7 @@
         "token_exchange_failed": "لم يكمل GitHub عملية الربط. حاول مرة أخرى.",
         "not_configured": "GitHub غير متاح في هذا الإصدار.",
         "connection_changed": "تغيّر حسابك أو اتصال GitHub أثناء الربط. حاول مرة أخرى.",
-        "signed_out": "سجّل الدخول إلى JožinWispr لربط GitHub.",
+        "signed_out": "سجّل الدخول إلى OpenWhispr+ لربط GitHub.",
         "policy_blocked": "أوقفت مؤسستك تشغيل الموصلات.",
         "policy_unavailable": "تعذّر التحقق من إعدادات مؤسستك. حاول مرة أخرى.",
         "code_expired": "انتهت صلاحية الرمز. حاول مرة أخرى.",
@@ -1193,24 +1193,24 @@
         "connect_failed": "تعذّر ربط Gmail. حاول مرة أخرى.",
         "disconnect_failed": "تعذّر قطع ربط Gmail. حاول مرة أخرى.",
         "oauth_denied": "لم يتم ربط Gmail لأن الإذن لم يُمنح.",
-        "oauth_timeout": "استغرق الربط وقتًا طويلاً. إذا أظهرت Google أن الوصول محظور، فاطلب من مسؤول Google في مؤسستك السماح بـ JožinWispr. وإلا فحاول مرة أخرى.",
+        "oauth_timeout": "استغرق الربط وقتًا طويلاً. إذا أظهرت Google أن الوصول محظور، فاطلب من مسؤول Google في مؤسستك السماح بـ OpenWhispr+. وإلا فحاول مرة أخرى.",
         "oauth_state_mismatch": "رابط تسجيل الدخول هذا كان قديمًا. حاول مرة أخرى.",
-        "ports_busy": "يستخدم تطبيق آخر المنافذ التي يحتاجها JožinWispr للربط. أغلقه وحاول مرة أخرى.",
+        "ports_busy": "يستخدم تطبيق آخر المنافذ التي يحتاجها OpenWhispr+ للربط. أغلقه وحاول مرة أخرى.",
         "token_exchange_failed": "لم يكمل Google عملية الربط. حاول مرة أخرى.",
         "not_configured": "Gmail غير متاح في هذا الإصدار.",
         "connection_changed": "تغيّر حسابك أو اتصال Gmail أثناء الربط. حاول مرة أخرى.",
-        "signed_out": "سجّل الدخول إلى JožinWispr لربط Gmail.",
+        "signed_out": "سجّل الدخول إلى OpenWhispr+ لربط Gmail.",
         "policy_blocked": "أوقفت مؤسستك تشغيل الموصلات.",
         "policy_unavailable": "تعذّر التحقق من إعدادات مؤسستك. حاول مرة أخرى.",
         "permission_not_granted": "لم يتم ربط Gmail لأن إذن إرسال الرسائل الإلكترونية لم يُمنح. أعد الربط واترك هذا الإذن محددًا.",
         "email_not_verified": "لم تتحقق Google من عنوان البريد الإلكتروني لهذا الحساب، لذلك لم يتم ربط Gmail.",
-        "domain_policy": "حظر مسؤول Google في مؤسستك هذا التطبيق. اطلب منه السماح بـ JožinWispr."
+        "domain_policy": "حظر مسؤول Google في مؤسستك هذا التطبيق. اطلب منه السماح بـ OpenWhispr+."
       },
       "browser": {
         "connectedTitle": "تم توصيل Gmail",
-        "connectedBody": "يمكنك إغلاق هذا التبويب والعودة إلى JožinWispr.",
+        "connectedBody": "يمكنك إغلاق هذا التبويب والعودة إلى OpenWhispr+.",
         "failedTitle": "لم يتم توصيل Gmail",
-        "failedBody": "عد إلى JožinWispr للمحاولة مرة أخرى."
+        "failedBody": "عد إلى OpenWhispr+ للمحاولة مرة أخرى."
       }
     },
     "linear": {
@@ -1220,20 +1220,20 @@
         "oauth_denied": "لم يتم ربط Linear لأن الإذن لم يُمنح.",
         "oauth_timeout": "استغرق الربط وقتًا طويلاً. حاول مرة أخرى.",
         "oauth_state_mismatch": "رابط تسجيل الدخول هذا كان قديمًا. حاول مرة أخرى.",
-        "ports_busy": "يستخدم تطبيق آخر المنافذ التي يحتاجها JožinWispr للربط. أغلقه وحاول مرة أخرى.",
+        "ports_busy": "يستخدم تطبيق آخر المنافذ التي يحتاجها OpenWhispr+ للربط. أغلقه وحاول مرة أخرى.",
         "token_exchange_failed": "لم يكمل Linear عملية الربط. حاول مرة أخرى.",
         "not_configured": "Linear غير متاح في هذا الإصدار.",
         "connection_changed": "تغيّر حسابك أو اتصال Linear أثناء الربط. حاول مرة أخرى.",
-        "signed_out": "سجّل الدخول إلى JožinWispr لربط Linear.",
+        "signed_out": "سجّل الدخول إلى OpenWhispr+ لربط Linear.",
         "policy_blocked": "أوقفت مؤسستك تشغيل الموصلات.",
         "policy_unavailable": "تعذّر التحقق من إعدادات مؤسستك. حاول مرة أخرى.",
         "permission_not_granted": "لم يتم ربط Linear لأن بعض الأذونات لم تُمنح. أعد الربط واسمح بها جميعًا."
       },
       "browser": {
         "connectedTitle": "تم توصيل Linear",
-        "connectedBody": "يمكنك إغلاق هذا التبويب والعودة إلى JožinWispr.",
+        "connectedBody": "يمكنك إغلاق هذا التبويب والعودة إلى OpenWhispr+.",
         "failedTitle": "لم يتم توصيل Linear",
-        "failedBody": "عد إلى JožinWispr للمحاولة مرة أخرى."
+        "failedBody": "عد إلى OpenWhispr+ للمحاولة مرة أخرى."
       },
       "notes": {
         "priority": {
@@ -1378,11 +1378,11 @@
         "oauth_denied": "لم يتم ربط Salesforce لأن الإذن لم يُمنح.",
         "oauth_timeout": "استغرق الربط وقتًا طويلاً. حاول مرة أخرى.",
         "oauth_state_mismatch": "رابط تسجيل الدخول هذا كان قديمًا. حاول مرة أخرى.",
-        "ports_busy": "يستخدم تطبيق آخر المنافذ التي يحتاجها JožinWispr للربط. أغلقه وحاول مرة أخرى.",
+        "ports_busy": "يستخدم تطبيق آخر المنافذ التي يحتاجها OpenWhispr+ للربط. أغلقه وحاول مرة أخرى.",
         "token_exchange_failed": "لم يكمل Salesforce عملية الربط. حاول مرة أخرى.",
         "not_configured": "Salesforce غير متاح في هذا الإصدار.",
         "connection_changed": "تغيّر حسابك أو اتصال Salesforce أثناء الربط. حاول مرة أخرى.",
-        "signed_out": "سجّل الدخول إلى JožinWispr لربط Salesforce.",
+        "signed_out": "سجّل الدخول إلى OpenWhispr+ لربط Salesforce.",
         "policy_blocked": "أوقفت مؤسستك تشغيل الموصلات.",
         "policy_unavailable": "تعذّر التحقق من إعدادات مؤسستك. حاول مرة أخرى.",
         "permission_not_granted": "لم يتم ربط Salesforce لأن بعض الأذونات لم تُمنح. أعد الربط واسمح بها جميعًا.",
@@ -1390,19 +1390,19 @@
       },
       "browser": {
         "connectedTitle": "تم توصيل Salesforce",
-        "connectedBody": "يمكنك إغلاق هذا التبويب والعودة إلى JožinWispr.",
+        "connectedBody": "يمكنك إغلاق هذا التبويب والعودة إلى OpenWhispr+.",
         "failedTitle": "لم يتم توصيل Salesforce",
-        "failedBody": "عد إلى JožinWispr للمحاولة مرة أخرى."
+        "failedBody": "عد إلى OpenWhispr+ للمحاولة مرة أخرى."
       },
       "notes": {
         "updateExisting": "تحديث النشاط المحفوظ سابقًا؛ لن يتم إنشاء مهمة أخرى.",
         "earlierAttemptUncertain": "ربما حفظت محاولة سابقة هذا في Salesforce بالفعل. تحقق من السجل هناك قبل الإرسال مجددًا.",
         "replacesMissing": "لم يعد النشاط المحفوظ سابقًا على هذا السجل في Salesforce، أو لم تعد تستطيع رؤيته، لذا سيُنشأ نشاط جديد.",
-        "editedInSalesforce": "عُدّل هذا النشاط في Salesforce بعد أن حفظه JožinWispr. سيؤدي الإرسال إلى استبدال هذه التعديلات.",
+        "editedInSalesforce": "عُدّل هذا النشاط في Salesforce بعد أن حفظه OpenWhispr+. سيؤدي الإرسال إلى استبدال هذه التعديلات.",
         "sourceNote": "من الملاحظة «{{title}}».",
         "sourceNoteUntitled": "من ملاحظة بلا عنوان."
       },
-      "provenance": "المصدر: JožinWispr — {{title}}{{date}}",
+      "provenance": "المصدر: OpenWhispr+ — {{title}}{{date}}",
       "briefing": {
         "untitledRecord": "سجل Salesforce المحدد",
         "retrieved": "وقت الجلب: {{time}}",
@@ -1516,7 +1516,7 @@
       "more": "مزيد من الخيارات لـ {{name}}",
       "files": "الملفات",
       "copyFile": "نسخ {{path}}",
-      "neverRun": "لا يشغّل JožinWispr النصوص البرمجية أبدًا",
+      "neverRun": "لا يشغّل OpenWhispr+ النصوص البرمجية أبدًا",
       "uninstall": "إلغاء التثبيت",
       "uninstallConfirm": "هل تريد إلغاء تثبيت {{name}}؟ ستُزال من هذا الكمبيوتر.",
       "uninstallConfirmSynced": "هل تريد إلغاء تثبيت {{name}}؟ ستُزال من هذا الكمبيوتر ومن أجهزتك الأخرى.",
@@ -1543,7 +1543,7 @@
       "revealFailed": "تعذّر العثور على مجلد المهارة",
       "writeFailed": "تعذّر حفظ المهارة",
       "writeFailedNoSpace": "القرص ممتلئ.",
-      "writeFailedPermission": "لا يستطيع JožinWispr الكتابة في مجلد المهارات الخاص به.",
+      "writeFailedPermission": "لا يستطيع OpenWhispr+ الكتابة في مجلد المهارات الخاص به.",
       "loadFailed": "تعذّرت قراءة مهاراتك"
     },
     "manage": {
@@ -1638,7 +1638,7 @@
       "reservedWord": "لا يمكن رفع الأسماء التي تحتوي على \"claude\" أو \"anthropic\" إلى Claude",
       "longBody": "تتجاوز التعليمات 500 سطر، وقد يؤدي ذلك إلى إبطاء المساعد",
       "longDescription": "يتجاوز الوصف 300 حرف؛ الأوصاف الأقصر تُختار بدقة أكبر",
-      "unknownKeys": "توجد تفاصيل إضافية في الأعلى يحتفظ بها JožinWispr لكنه لا يستخدمها"
+      "unknownKeys": "توجد تفاصيل إضافية في الأعلى يحتفظ بها OpenWhispr+ لكنه لا يستخدمها"
     },
     "recommended": {
       "action-items-to-linear": {
@@ -1739,7 +1739,7 @@
       "continueWithGoogle": "المتابعة باستخدام Google",
       "continueWithMicrosoft": "المتابعة باستخدام Microsoft"
     },
-    "unconfirmedSession": "تعذّر تأكيد تسجيل دخولك، لذلك لم يتم تغيير أي شيء. حاول مرة أخرى عندما يتمكن JožinWispr من الوصول إلى خوادمه."
+    "unconfirmedSession": "تعذّر تأكيد تسجيل دخولك، لذلك لم يتم تغيير أي شيء. حاول مرة أخرى عندما يتمكن OpenWhispr+ من الوصول إلى خوادمه."
   },
   "workspaces": {
     "defaultName": "مساحة عمل {{name}}",
@@ -1996,7 +1996,7 @@
       "duplicate": "يوجد مقتطف بهذه العبارة المفتاحية بالفعل",
       "emptyTitle": "الأشياء التي لا ينبغي أن تضطر إلى قولها",
       "emptyTitleAccent": "مرتين",
-      "emptyDescription": "انطق عبارة مفتاحية وسيستبدلها JožinWispr بما حفظته — روابط، مقدمات، عبارات ختامية، مطالبات.",
+      "emptyDescription": "انطق عبارة مفتاحية وسيستبدلها OpenWhispr+ بما حفظته — روابط، مقدمات، عبارات ختامية، مطالبات.",
       "new": "مقتطف جديد",
       "examples": {
         "linkedinTrigger": "حسابي على LinkedIn",
@@ -2354,7 +2354,7 @@
       "none": "لا شيء",
       "outputLabel": "المخرجات",
       "processing": "جاري المعالجة...",
-      "openwhisprCloud": "JožinWispr Cloud",
+      "openwhisprCloud": "OpenWhispr+ Cloud",
       "providerLabel": "المزود",
       "run": "تشغيل الاختبار",
       "customEndpoint": "نقطة نهاية مخصصة",
@@ -2456,7 +2456,7 @@
       "visionModelDescription": "توجيه الأوامر التي تتضمن لقطة شاشة إلى نموذج مختلف قادر على الرؤية.",
       "permissionTitle": "تسجيل الشاشة",
       "permissionDescription": "يتطلب macOS إذن تسجيل الشاشة لالتقاط شاشتك.",
-      "relaunchHint": "تم منح إذن تسجيل الشاشة أثناء تشغيل JožinWispr. قم بإنهاء JožinWispr وإعادة فتحه لبدء التقاط لقطات الشاشة."
+      "relaunchHint": "تم منح إذن تسجيل الشاشة أثناء تشغيل OpenWhispr+. قم بإنهاء OpenWhispr+ وإعادة فتحه لبدء التقاط لقطات الشاشة."
     },
     "prompt": {
       "title": "مطالبة المساعد",
@@ -2534,15 +2534,15 @@
       "openNote": "فتح الملاحظة",
       "unknownTool": "أداة غير معروفة: {{name}}",
       "invalidArgs": "وسيطات غير صالحة للأداة {{name}}",
-      "search_openwhispr_helpName": "البحث في مساعدة JožinWispr",
-      "read_openwhispr_helpName": "قراءة مساعدة JožinWispr",
-      "get_openwhispr_contextName": "قراءة إعدادات JožinWispr",
+      "search_openwhispr_helpName": "البحث في مساعدة OpenWhispr+",
+      "read_openwhispr_helpName": "قراءة مساعدة OpenWhispr+",
+      "get_openwhispr_contextName": "قراءة إعدادات OpenWhispr+",
       "load_skillName": "تحميل مهارة",
       "propose_skillName": "اقتراح مهارة",
       "update_skillName": "تحديث المهارة",
-      "search_openwhispr_helpStatus": "جاري البحث في مساعدة JožinWispr...",
-      "read_openwhispr_helpStatus": "جاري قراءة مساعدة JožinWispr...",
-      "get_openwhispr_contextStatus": "جاري قراءة إعدادات JožinWispr...",
+      "search_openwhispr_helpStatus": "جاري البحث في مساعدة OpenWhispr+...",
+      "read_openwhispr_helpStatus": "جاري قراءة مساعدة OpenWhispr+...",
+      "get_openwhispr_contextStatus": "جاري قراءة إعدادات OpenWhispr+...",
       "ask_userName": "سؤال",
       "ask_userStatus": "جارٍ سؤالك...",
       "request_connectionName": "ربط",
@@ -2897,7 +2897,7 @@
         "invitationActions": "إجراءات الدعوة",
         "resendSent": "تم إرسال الدعوة",
         "resendThrottled": "تم إرسال الدعوة مؤخرًا. حاول مرة أخرى بعد دقيقة.",
-        "syncPrompt": "تحتفظ المشاركة بنسخة من هذه الملاحظة في سحابة JožinWispr الخاصة بك. لا يراها أحد سواك حتى تختار من تشاركها معه.",
+        "syncPrompt": "تحتفظ المشاركة بنسخة من هذه الملاحظة في سحابة OpenWhispr+ الخاصة بك. لا يراها أحد سواك حتى تختار من تشاركها معه.",
         "syncAndShare": "مزامنة الملاحظة",
         "visibility": {
           "label": "من يمكنه الاطلاع",
@@ -2939,11 +2939,11 @@
       "undo": "تراجع",
       "accessibilityMissing": {
         "title": "أذونات تسهيلات الاستخدام مطلوبة",
-        "description": "يحتاج JožinWispr إلى أذونات تسهيلات الاستخدام لاكتشاف مفتاح الاختصار الخاص بك ولصق النص. يرجى تمكينها في لوحة التحكم."
+        "description": "يحتاج OpenWhispr+ إلى أذونات تسهيلات الاستخدام لاكتشاف مفتاح الاختصار الخاص بك ولصق النص. يرجى تمكينها في لوحة التحكم."
       },
       "gpuFallback": {
         "title": "تسريع GPU غير متوفر",
-        "description": "انتقل JožinWispr إلى استخدام وحدة المعالجة المركزية (CPU) للتفريغ الصوتي.",
+        "description": "انتقل OpenWhispr+ إلى استخدام وحدة المعالجة المركزية (CPU) للتفريغ الصوتي.",
         "retry": "إعادة تجربة GPU"
       },
       "gpuPackMigration": {
@@ -3012,7 +3012,7 @@
     "systemAudioRequired": "يلزم إذن «صوت النظام» لالتقاط صوت المشاركين الآخرين.",
     "openSettings": "فتح إعدادات النظام",
     "connectCalendar": "اربط تقويمك",
-    "connectCalendarDescription": "شاهد اجتماعاتك وانضم إليها دون مغادرة JožinWispr.",
+    "connectCalendarDescription": "شاهد اجتماعاتك وانضم إليها دون مغادرة OpenWhispr+.",
     "finishInBrowser": "أكمل الربط في متصفحك…"
   },
   "notes": {
@@ -3145,7 +3145,7 @@
     },
     "structureIntro": {
       "title": "أين تُحفظ ملاحظاتك",
-      "description": "يفصل JožinWispr الأفكار الخاصة عن العمل المشترك حتى يرى الأشخاص المناسبون الملاحظات المناسبة.",
+      "description": "يفصل OpenWhispr+ الأفكار الخاصة عن العمل المشترك حتى يرى الأشخاص المناسبون الملاحظات المناسبة.",
       "personal": {
         "title": "خاص",
         "description": "أنت فقط من يمكنه رؤية المجلدات والملاحظات هنا."
@@ -3508,7 +3508,7 @@
       "systemAudioSilent": {
         "title": "لم يتم اكتشاف صوت الاجتماع بعد",
         "description": "لم يلتقط الصوت حتى الآن سوى ميكروفونك. هل أنت في مكالمة فيديو؟ تحقق من أن صوت الاجتماع يُشغَّل على هذا الكمبيوتر وأنه غير مكتوم. هل تسجّل اجتماعًا حضوريًا؟ يمكنك تجاهل هذا — فالميكروفون يلتقط صوت الغرفة.",
-        "descriptionMac": "لم يلتقط الصوت حتى الآن سوى الميكروفون. هل أنت في مكالمة فيديو؟ تأكد من أن صوت الاجتماع يُشغَّل على هذا الكمبيوتر وأن JožinWispr مفعّل في إعدادات النظام ← الخصوصية والأمن ← تسجيل الشاشة وصوت النظام. هل تسجّل حضوريًا؟ يمكنك تجاهل هذا التنبيه.",
+        "descriptionMac": "لم يلتقط الصوت حتى الآن سوى الميكروفون. هل أنت في مكالمة فيديو؟ تأكد من أن صوت الاجتماع يُشغَّل على هذا الكمبيوتر وأن OpenWhispr+ مفعّل في إعدادات النظام ← الخصوصية والأمن ← تسجيل الشاشة وصوت النظام. هل تسجّل حضوريًا؟ يمكنك تجاهل هذا التنبيه.",
         "openSettings": "فتح إعدادات النظام"
       },
       "audioRestarted": {
@@ -3519,7 +3519,7 @@
         "title": "لم يعد صوت الاجتماع يُحفظ",
         "description": "يتوقف مسجّل الصوت باستمرار، لذا لن يكون لباقي هذا الاجتماع تسجيل. يبقى الصوت المحفوظ حتى الآن، ويستمر النص المباشر."
       },
-      "recordingCopyFailed": "حُذفت ملاحظة هذا التسجيل وتعذّر إنشاء ملاحظة جديدة له، لذا لن يُحفظ النص. يبقى الصوت المسجّل حتى الآن على هذا الجهاز إلى أن يُعاد تشغيل JožinWispr.",
+      "recordingCopyFailed": "حُذفت ملاحظة هذا التسجيل وتعذّر إنشاء ملاحظة جديدة له، لذا لن يُحفظ النص. يبقى الصوت المسجّل حتى الآن على هذا الجهاز إلى أن يُعاد تشغيل OpenWhispr+.",
       "micInput2": {
         "title": "قد يكون الميكروفون على المدخل 2",
         "description": "المدخل 1 صامت بينما يلتقط المدخل 2 كلامًا. هل تريد تحويل تسجيل الملاحظات إلى المدخل 2؟",
@@ -3536,18 +3536,18 @@
       },
       "systemAudioStopped": {
         "title": "توقف صوت الاجتماع",
-        "description": "لم يعد JožinWispr يلتقط أصوات المشاركين الآخرين. أوقف التسجيل ثم ابدأه من جديد، أو تحقق من جهاز إخراج الصوت."
+        "description": "لم يعد OpenWhispr+ يلتقط أصوات المشاركين الآخرين. أوقف التسجيل ثم ابدأه من جديد، أو تحقق من جهاز إخراج الصوت."
       },
       "systemAudioQuiet": {
         "title": "خفت صوت الاجتماع",
         "description": "لم يُسمع أي شخص منذ بضع دقائق. إذا كانت المكالمة لا تزال جارية، فتحقق من جهاز إخراج الصوت."
       },
       "externalAttendeesBlocked": "يضم هذا الاجتماع أشخاصًا من خارج مؤسستك. لا تسمح مؤسستك بتحويل هذا الاجتماع إلى نص.",
-      "externalAttendeesUnverifiable": "تعذّر على JožinWispr التحقق من جميع المدعوين. لا تسمح مؤسستك بتحويل الاجتماعات إلى نص إلا إذا كانت داخلية.",
+      "externalAttendeesUnverifiable": "تعذّر على OpenWhispr+ التحقق من جميع المدعوين. لا تسمح مؤسستك بتحويل الاجتماعات إلى نص إلا إذا كانت داخلية.",
       "externalAttendeesStopped": "توقف التسجيل لأن قائمة المدعوين تضم شخصًا من خارج مؤسستك. يمكنك متابعة تدوين الملاحظات.",
       "participantNoticeRequired": "أخبر الجميع قبل التسجيل",
       "participantNoticeRefused": "تتطلب مؤسستك إخبار الجميع قبل التسجيل. ابدأ التسجيل مجدداً للتأكيد.",
-      "participantNotice": "أستخدم JožinWispr لتحويل هذا الاجتماع إلى نص.",
+      "participantNotice": "أستخدم OpenWhispr+ لتحويل هذا الاجتماع إلى نص.",
       "participantNoticeInstructions": "اقرأ الإشعار بصوت عالٍ أو أرسله في دردشة الاجتماع. يبدأ التسجيل بعد أن تخبر الجميع.",
       "copyParticipantNotice": "نسخ الإشعار",
       "confirmParticipantNotice": "أخبرت الجميع",
@@ -3559,17 +3559,17 @@
       "participantNoticePosted": "تم إرسال إشعار المشاركين في دردشة الاجتماع",
       "participantNoticePostedInClient": "تم إرسال إشعار المشاركين في دردشة {{client}}",
       "participantNoticeReasons": {
-        "permissionDenied": "تعذّر على JožinWispr الإرسال تلقائيًا لعدم منح إذن تسهيلات الاستخدام. امنح الإذن في إعدادات النظام أو أخبر الجميع بنفسك.",
+        "permissionDenied": "تعذّر على OpenWhispr+ الإرسال تلقائيًا لعدم منح إذن تسهيلات الاستخدام. امنح الإذن في إعدادات النظام أو أخبر الجميع بنفسك.",
         "unsupportedPlatform": "إشعارات الدردشة التلقائية غير متوفرة على هذا الجهاز بعد. أخبر الجميع قبل التسجيل.",
         "unsupportedClient": "إشعارات الدردشة التلقائية غير متوفرة لتطبيق الاجتماع هذا بعد. أخبر الجميع قبل التسجيل.",
         "noActiveMeeting": "لم يتم العثور على اجتماع نشط في Zoom أو Microsoft Teams. إذا كان الاجتماع حضوريًا أو في تطبيق آخر، فأخبر الجميع قبل التسجيل.",
         "lobbyWaiting": "يبدو أنك لا تزال في غرفة الانتظار. انضم إلى الاجتماع أولًا أو أخبر الجميع عند الدخول.",
-        "ambiguousMeeting": "توجد أكثر من نافذة اجتماع نشطة مفتوحة، لذلك لم يرسل JožinWispr الإشعار تلقائيًا.",
-        "chatDisabled": "يبدو أن دردشة الاجتماع معطّلة، لذلك تعذّر على JožinWispr إرسال الإشعار.",
-        "privateChatOnly": "دردشة الاجتماع غير مضبوطة على الجميع، لذلك لم يرسل JožinWispr الإشعار.",
-        "draftPresent": "لديك رسالة غير مرسلة في دردشة الاجتماع، لذلك لم يقم JožinWispr باستبدالها.",
-        "deliveryUncertain": "تعذّر على JožinWispr تأكيد إرسال الإشعار في الدردشة. تحقّق من دردشة الاجتماع قبل إرساله مرة أخرى.",
-        "chatUnavailable": "تعذّر على JožinWispr إرسال الإشعار تلقائيًا في دردشة الاجتماع."
+        "ambiguousMeeting": "توجد أكثر من نافذة اجتماع نشطة مفتوحة، لذلك لم يرسل OpenWhispr+ الإشعار تلقائيًا.",
+        "chatDisabled": "يبدو أن دردشة الاجتماع معطّلة، لذلك تعذّر على OpenWhispr+ إرسال الإشعار.",
+        "privateChatOnly": "دردشة الاجتماع غير مضبوطة على الجميع، لذلك لم يرسل OpenWhispr+ الإشعار.",
+        "draftPresent": "لديك رسالة غير مرسلة في دردشة الاجتماع، لذلك لم يقم OpenWhispr+ باستبدالها.",
+        "deliveryUncertain": "تعذّر على OpenWhispr+ تأكيد إرسال الإشعار في الدردشة. تحقّق من دردشة الاجتماع قبل إرساله مرة أخرى.",
+        "chatUnavailable": "تعذّر على OpenWhispr+ إرسال الإشعار تلقائيًا في دردشة الاجتماع."
       },
       "internalAttendeesQuestion": "هل ينتمي جميع المشاركين في هذا الاجتماع إلى مؤسستك؟",
       "internalAttendeesConfirm": "نعم، ابدأ",
@@ -3954,7 +3954,7 @@
   "onboarding": {
     "rehaul": {
       "permissions": {
-        "title": "قم بإعداد JožinWispr في 3 دقائق",
+        "title": "قم بإعداد OpenWhispr+ في 3 دقائق",
         "microphoneDescription": "يستمع أثناء التسجيل فقط.",
         "accessibilityDescription": "يلصق النص في أي تطبيق.",
         "systemAudioTitle": "صوت النظام",
@@ -3972,7 +3972,7 @@
       },
       "assistantHotkey": {
         "titleLineOne": "قم بإعداد",
-        "titleLineTwo": "JožinWispr Assistant"
+        "titleLineTwo": "OpenWhispr+ Assistant"
       },
       "hotkey": {
         "capture": "اضغط على المفتاح الذي تريد استخدامه",
@@ -3982,7 +3982,7 @@
       },
       "assistantDemo": {
         "titleLineOne": "تعرف على",
-        "titleLineTwo": "JožinWispr Assistant",
+        "titleLineTwo": "OpenWhispr+ Assistant",
         "email": {
           "subject": "قهوة الأسبوع المقبل؟",
           "senderName": "ماريا ألفاريز",
@@ -3995,7 +3995,7 @@
         }
       },
       "notes": {
-        "title": "سجل الاجتماعات بدون روبوت مع JožinWispr Notes"
+        "title": "سجل الاجتماعات بدون روبوت مع OpenWhispr+ Notes"
       },
       "setupChoice": {
         "local": {
@@ -4129,14 +4129,14 @@
       "accessibilityTitle": "تسهيلات الاستخدام",
       "accessibilityDescription": "يكتب النص النهائي مباشرة في أي تطبيق تستخدمه — المستندات، البريد الإلكتروني، الدردشة.",
       "testAndGrant": "اختبار ومنح",
-      "requiredForApp": "مطلوب لعمل JožinWispr",
+      "requiredForApp": "مطلوب لعمل OpenWhispr+",
       "microphoneRequired": "الوصول إلى الميكروفون مطلوب",
       "openSystemSettings": "فتح إعدادات النظام",
       "systemAudioTitle": "صوت النظام",
       "systemAudioDescription": "يتيح لمسجل الاجتماع سماع الجانب الآخر من مكالماتك — الاجتماعات، المحاضرات، البودكاست. يمكنك تشغيل هذا لاحقًا في الإعدادات.",
       "optional": "اختياري",
       "recommended": "موصى به",
-      "accessibilityTroubleshooting": "في إعدادات النظام ← تسهيلات الاستخدام، أوقف مفتاح تبديل JožinWispr ثم أعد تشغيله. إذا لم يكن JožinWispr موجودًا في القائمة أصلًا، فانقر على + وأضفه من مجلد التطبيقات. هل ما زلت تواجه مشكلة؟ راسلنا على support@openwhispr.com."
+      "accessibilityTroubleshooting": "في إعدادات النظام ← تسهيلات الاستخدام، أوقف مفتاح تبديل OpenWhispr+ ثم أعد تشغيله. إذا لم يكن OpenWhispr+ موجودًا في القائمة أصلًا، فانقر على + وأضفه من مجلد التطبيقات. هل ما زلت تواجه مشكلة؟ راسلنا على support@openwhispr.com."
     },
     "transcription": {
       "title": "إعداد التفريغ",
@@ -4160,7 +4160,7 @@
     "meeting": {
       "title": "ملاحظات الاجتماعات",
       "description": "سجّل اجتماعاتك ولخّصها",
-      "autoDetect": "يكتشف JožinWispr تلقائيًا عندما تكون في اجتماع ويعرض بدء تدوين الملاحظات — لا يتم تسجيل أي شيء بدون إذنك.",
+      "autoDetect": "يكتشف OpenWhispr+ تلقائيًا عندما تكون في اجتماع ويعرض بدء تدوين الملاحظات — لا يتم تسجيل أي شيء بدون إذنك.",
       "hotkeyLabel": "اختصار الاجتماع",
       "hotkeyHint": "اختياري — اضغط عليه في أي اجتماع لبدء ملاحظة على الفور."
     },
@@ -4169,15 +4169,15 @@
       "return": "العودة إلى الإعداد",
       "missingApp": "أو اختر التطبيق عبر +",
       "failed": "تعذر التحقق من الوصول.",
-      "microphone": "فعّل JožinWispr ضمن الميكروفون.",
-      "accessibility": "اسحب JožinWispr إلى تسهيلات الاستخدام، ثم فعّله.",
-      "selectApp": "في «الخصوصية والأمن»، افتح System & App Protection Override واختر JožinWispr.",
-      "systemAudio": "فعّل JožinWispr ضمن تسجيل صوت النظام فقط.",
-      "screenContext": "اسحب JožinWispr إلى تسجيل الشاشة وصوت النظام، ثم فعّله.",
+      "microphone": "فعّل OpenWhispr+ ضمن الميكروفون.",
+      "accessibility": "اسحب OpenWhispr+ إلى تسهيلات الاستخدام، ثم فعّله.",
+      "selectApp": "في «الخصوصية والأمن»، افتح System & App Protection Override واختر OpenWhispr+.",
+      "systemAudio": "فعّل OpenWhispr+ ضمن تسجيل صوت النظام فقط.",
+      "screenContext": "اسحب OpenWhispr+ إلى تسجيل الشاشة وصوت النظام، ثم فعّله.",
       "settings": "فتح الإعدادات",
       "check": "التحقق مجددًا",
       "restart": "إعادة التشغيل",
-      "restartRequired": "أعد تشغيل JožinWispr لتطبيق الوصول إلى الشاشة."
+      "restartRequired": "أعد تشغيل OpenWhispr+ لتطبيق الوصول إلى الشاشة."
     }
   },
   "settingsPage": {
@@ -4188,7 +4188,7 @@
         "description": "تحقق من اتصالك وحاول مرة أخرى.",
         "retry": "إعادة المحاولة"
       },
-      "staleList": "تعذر الوصول إلى JožinWispr. يتم عرض مساحات العمل كما كانت في آخر مرة كنت متصلاً فيها.",
+      "staleList": "تعذر الوصول إلى OpenWhispr+. يتم عرض مساحات العمل كما كانت في آخر مرة كنت متصلاً فيها.",
       "tab": {
         "general": "عام",
         "members": "الأعضاء"
@@ -4396,13 +4396,13 @@
       "description": "تنظيف النصوص المفرَّغة ومعالجة الأوامر وإصلاح الأخطاء مع الحفاظ على أسلوبك.",
       "assemblyAiCleanup": {
         "pickerOn": "التنقيح القياسي مضمّن في AssemblyAI Dictation.",
-        "pickerOff": "تنقيح النص متوقف. سيلصق JožinWispr كلماتك الأصلية.",
+        "pickerOff": "تنقيح النص متوقف. سيلصق OpenWhispr+ كلماتك الأصلية.",
         "description": "يعيد AssemblyAI النص المنقح وكلماتك الأصلية معًا. أبقِ التنقيح مفعّلًا للصق النص المنقح، أو أوقفه للصق كلماتك الأصلية.",
         "standard": "التنقيح القياسي للإملاء",
         "included": "مضمّن في نموذج الإملاء. لا تحتاج إلى نموذج تنقيح منفصل.",
         "advanced": "التنقيح المتقدم",
         "summary": "المزوّد المحفوظ للتعليمات المخصصة والنبرة والأسلوب",
-        "advancedHelp": "يتولى AssemblyAI التنقيح القياسي. اختر المزوّد الذي يستخدمه JožinWispr عندما تتطلب تعليماتك المخصصة أو النبرة والأسلوب تنقيحًا إضافيًا.",
+        "advancedHelp": "يتولى AssemblyAI التنقيح القياسي. اختر المزوّد الذي يستخدمه OpenWhispr+ عندما تتطلب تعليماتك المخصصة أو النبرة والأسلوب تنقيحًا إضافيًا.",
         "saved": "محفوظ",
         "modelNeeded": "يلزم نموذج تنقيح محلي",
         "modelHelp": "اختر نموذج تنقيح محليًا ونزّله لتطبيق النبرة أو التعليمات المخصصة. يتولى AssemblyAI التنقيح القياسي."
@@ -4515,7 +4515,7 @@
       "appearance": {
         "auto": "تلقائي",
         "dark": "داكن",
-        "description": "تحكم في مظهر JožinWispr",
+        "description": "تحكم في مظهر OpenWhispr+",
         "light": "فاتح",
         "theme": "السمة",
         "themeDescription": "اختر المظهر الفاتح أو الداكن أو مطابقة إعدادات النظام",
@@ -4546,11 +4546,11 @@
         "linuxPttSetupDescription": "يحتاج المستخدم الخاص بك إلى الوصول إلى أجهزة إدخال لوحة المفاتيح.",
         "linuxPttSetupNote": "بعد تشغيل الأمر، سجّل الخروج من حساب مستخدم Linux الخاص بك، ثم سجّل الدخول مجددًا.",
         "hyprlandConfigWriteWarningTitle": "لن يتم حفظ اختصارات Hyprland بشكل دائم",
-        "hyprlandConfigWriteWarningDescription": "لا يمكن لـ JožinWispr الكتابة إلى {{path}}، لذلك لن تبقى الاختصارات بعد إعادة تحميل تكوين Hyprland. تأكد من وجود الملف وقابليته للكتابة.",
-        "hyprlandUnbindDescription": "في Hyprland، يستحوذ JožinWispr على الاختصار المحدد. سيتم فك أي ارتباط Hyprland موجود يستخدم مجموعة المفاتيح نفسها عندما يسجل JožinWispr اختصاره.",
+        "hyprlandConfigWriteWarningDescription": "لا يمكن لـ OpenWhispr+ الكتابة إلى {{path}}، لذلك لن تبقى الاختصارات بعد إعادة تحميل تكوين Hyprland. تأكد من وجود الملف وقابليته للكتابة.",
+        "hyprlandUnbindDescription": "في Hyprland، يستحوذ OpenWhispr+ على الاختصار المحدد. سيتم فك أي ارتباط Hyprland موجود يستخدم مجموعة المفاتيح نفسها عندما يسجل OpenWhispr+ اختصاره.",
         "waylandXWaylandOnlyTitle": "تحتاج تطبيقات Wayland إلى اختصار في مدير النوافذ (Compositor) أو صلاحية الوصول للإدخال",
-        "waylandXWaylandOnlyDescription": "على سطح مكتب Wayland هذا، لا يلتقط JožinWispr الاختصارات إلا عندما تكون نافذة XWayland في موضع التركيز. اربط هذا الأمر في إعدادات مدير النوافذ للإملاء في أي تطبيق:",
-        "waylandInputGroupOption": "أو امنح صلاحية الوصول إلى أجهزة إدخال لوحة المفاتيح لكي تعمل اختصارات الضغط والضغط المطوّل في JožinWispr مباشرةً (سجّل الخروج ثم ادخل مجددًا بعد التنفيذ):"
+        "waylandXWaylandOnlyDescription": "على سطح مكتب Wayland هذا، لا يلتقط OpenWhispr+ الاختصارات إلا عندما تكون نافذة XWayland في موضع التركيز. اربط هذا الأمر في إعدادات مدير النوافذ للإملاء في أي تطبيق:",
+        "waylandInputGroupOption": "أو امنح صلاحية الوصول إلى أجهزة إدخال لوحة المفاتيح لكي تعمل اختصارات الضغط والضغط المطوّل في OpenWhispr+ مباشرةً (سجّل الخروج ثم ادخل مجددًا بعد التنفيذ):"
       },
       "meetingHotkey": {
         "title": "مفتاح اختصار وضع الاجتماع",
@@ -4576,7 +4576,7 @@
       },
       "notifications": {
         "title": "الإشعارات",
-        "description": "تحكم في الإشعارات التي يمكن لـ JožinWispr إظهارها",
+        "description": "تحكم في الإشعارات التي يمكن لـ OpenWhispr+ إظهارها",
         "disableAll": "تعطيل جميع الإشعارات",
         "disableAllDescription": "كتم كل شيء باستثناء رسائل الخطأ",
         "meetingDetection": "اكتشاف الاجتماع",
@@ -4598,14 +4598,14 @@
       },
       "startup": {
         "launchAtLogin": "بدء التشغيل عند تسجيل الدخول",
-        "launchAtLoginDescription": "تشغيل JožinWispr في الخلفية عند تسجيل الدخول",
+        "launchAtLoginDescription": "تشغيل OpenWhispr+ في الخلفية عند تسجيل الدخول",
         "title": "بدء التشغيل",
-        "description": "تحكم في كيفية تصرف JožinWispr عند تشغيله",
+        "description": "تحكم في كيفية تصرف OpenWhispr+ عند تشغيله",
         "startMinimized": "البدء مصغرًا",
         "startMinimizedDescription": "التشغيل دون إظهار نافذة لوحة التحكم",
         "needsApproval": {
           "title": "الموافقة مطلوبة في إعدادات النظام",
-          "description": "سجل macOS JožinWispr كعنصر تسجيل دخول ولكنه ينتظر منك السماح له ضمن عناصر تسجيل الدخول.",
+          "description": "سجل macOS OpenWhispr+ كعنصر تسجيل دخول ولكنه ينتظر منك السماح له ضمن عناصر تسجيل الدخول.",
           "action": "فتح عناصر تسجيل الدخول"
         }
       },
@@ -4657,7 +4657,7 @@
           "group": {
             "step1Title": "أضف مستخدمك إلى مجموعة input",
             "step2Title": "تسجيل الخروج وتسجيل الدخول مرة أخرى",
-            "step2Desc": "تغييرات المجموعة لا تدخل حيز التنفيذ إلا بعد جلسة تسجيل دخول جديدة. سجّل الخروج من سطح المكتب وسجل الدخول مرة أخرى، ثم أعد فتح JožinWispr."
+            "step2Desc": "تغييرات المجموعة لا تدخل حيز التنفيذ إلا بعد جلسة تسجيل دخول جديدة. سجّل الخروج من سطح المكتب وسجل الدخول مرة أخرى، ثم أعد فتح OpenWhispr+."
           },
           "service": {
             "step1Title": "إنشاء دليل الخدمة",
@@ -4681,7 +4681,7 @@
           "manualTitle": "أضف هذا إلى التكوين الخاص بك",
           "manualDesc": "قم بتكوينه بنفسك، ثم أعد البناء.",
           "flakeTitle": "التثبيت عبر flake الخاص بنا؟",
-          "flakeDesc": "إذا قمت بتثبيت JožinWispr من flake، فسيقوم programs.openwhispr.enable بتفعيل ydotool ووحدة uinput وعضويات المجموعة نيابة عنك.",
+          "flakeDesc": "إذا قمت بتثبيت OpenWhispr+ من flake، فسيقوم programs.openwhispr.enable بتفعيل ydotool ووحدة uinput وعضويات المجموعة نيابة عنك.",
           "rebuildNote": "قم بتشغيل sudo nixos-rebuild switch، ثم قم بتسجيل الخروج وتسجيل الدخول مرة أخرى حتى يسري تغيير المجموعة وقاعدة /dev/uinput. استبدل <you> باسم المستخدم الخاص بك."
         },
         "wlCopyDesc": "أداة الحافظة التي تقرأ منها تطبيقات Wayland النص الملصوق على سطح المكتب هذا"
@@ -4717,7 +4717,7 @@
           },
           "installUpdate": {
             "confirmText": "تثبيت وإعادة التشغيل",
-            "description": "سيتم إعادة تشغيل JožinWispr لتطبيق التحديث.",
+            "description": "سيتم إعادة تشغيل OpenWhispr+ لتطبيق التحديث.",
             "title": "تثبيت التحديث"
           },
           "noUpdates": {
@@ -4756,13 +4756,13 @@
     "permissions": {
       "accessibilityDescription": "مطلوب لعمل اللصق التلقائي بعد التفريغ",
       "accessibilityTitle": "تسهيلات الاستخدام",
-      "description": "اختبار وإدارة أذونات النظام المطلوبة لعمل JožinWispr بشكل صحيح",
+      "description": "اختبار وإدارة أذونات النظام المطلوبة لعمل OpenWhispr+ بشكل صحيح",
       "microphoneDescription": "يلتقط صوتك للإملاء والتفريغ",
       "microphoneTitle": "الميكروفون",
       "resetAccessibility": {
-        "description": "سيؤدي هذا إلى إزالة JožinWispr من أذونات تسهيلات الاستخدام. ستحتاج إلى إعادة منح الوصول من قسم تسهيلات الاستخدام ضمن الخصوصية والأمان في إعدادات النظام.",
+        "description": "سيؤدي هذا إلى إزالة OpenWhispr+ من أذونات تسهيلات الاستخدام. ستحتاج إلى إعادة منح الوصول من قسم تسهيلات الاستخدام ضمن الخصوصية والأمان في إعدادات النظام.",
         "label": "إعادة تعيين أذونات تسهيلات الاستخدام",
-        "rowDescription": "إصلاح المشكلات بعد إعادة تثبيت التطبيق أو إعادة بنائه عن طريق إزالة وإضافة JožinWispr في إعدادات النظام",
+        "rowDescription": "إصلاح المشكلات بعد إعادة تثبيت التطبيق أو إعادة بنائه عن طريق إزالة وإضافة OpenWhispr+ في إعدادات النظام",
         "title": "إعادة تعيين أذونات تسهيلات الاستخدام"
       },
       "optional": "اختياري",
@@ -4844,7 +4844,7 @@
     "transcription": {
       "customSetup": "إعداد مخصص",
       "customSetupDescription": "استخدم المزود ومفتاح API الخاص بك.",
-      "description": "اختر كيف يفرّغ JožinWispr صوتك",
+      "description": "اختر كيف يفرّغ OpenWhispr+ صوتك",
       "modes": {
         "providers": "مزودو الخدمات السحابية",
         "local": "محلي",
@@ -4963,7 +4963,7 @@
       "headerErrors": {
         "missingName": "أدخل اسم الترويسة.",
         "invalidName": "لا يمكن أن يحتوي اسم الترويسة على مسافات أو نقطتين أو فواصل أخرى.",
-        "reserved": "يضبط JožinWispr هذه الترويسة بنفسه.",
+        "reserved": "يضبط OpenWhispr+ هذه الترويسة بنفسه.",
         "invalidValue": "تحتوي هذه القيمة على حرف لا يمكن أن تحمله الترويسة، مثل علامة اقتباس منحنية."
       }
     },
@@ -5008,7 +5008,7 @@
       "sectionTitle": "اللغة",
       "sectionDescription": "تعيين لغات الواجهة والتفريغ الصوتي بشكل مستقل",
       "uiLabel": "لغة الواجهة",
-      "uiDescription": "اختر اللغة المستخدمة في واجهة JožinWispr",
+      "uiDescription": "اختر اللغة المستخدمة في واجهة OpenWhispr+",
       "transcriptionLabel": "لغة التفريغ الصوتي",
       "transcriptionDescription": "اختر اللغة التي تتحدث بها للحصول على تفريغ صوتي أكثر دقة",
       "chineseScriptLabel": "الكتابة الصينية (الإملاء)",
@@ -5058,12 +5058,12 @@
     },
     "openControlPanel": "فتح لوحة التحكم",
     "hideControlPanel": "إخفاء لوحة التحكم",
-    "quit": "إنهاء JožinWispr",
-    "tooltip": "JožinWispr - الإملاء الصوتي"
+    "quit": "إنهاء OpenWhispr+",
+    "tooltip": "OpenWhispr+ - الإملاء الصوتي"
   },
   "menu": {
-    "appLabel": "JožinWispr",
-    "quit": "إنهاء JožinWispr",
+    "appLabel": "OpenWhispr+",
+    "quit": "إنهاء OpenWhispr+",
     "speech": "النطق",
     "settings": "الإعدادات...",
     "help": "المساعدة",
@@ -5082,8 +5082,8 @@
       "message": "فشل فتح الرابط في متصفحك:\n{{url}}\n\nخطأ: {{error}}"
     },
     "loadFailure": {
-      "title": "فشل تحميل JožinWispr",
-      "message": "تعذر على JožinWispr تحميل واجهة المستخدم الخاصة به.",
+      "title": "فشل تحميل OpenWhispr+",
+      "message": "تعذر على OpenWhispr+ تحميل واجهة المستخدم الخاصة به.",
       "detail": {
         "window": "النافذة: {{windowName}}",
         "error": "خطأ {{errorCode}}: {{errorDescription}}",
@@ -5094,17 +5094,17 @@
   },
   "startup": {
     "error": {
-      "title": "خطأ في بدء تشغيل JožinWispr",
+      "title": "خطأ في بدء تشغيل OpenWhispr+",
       "message": "فشل في بدء تشغيل التطبيق:\n\n{{error}}\n\nيرجى الإبلاغ عن هذه المشكلة."
     },
     "globeHotkey": {
       "title": "مفتاح اختصار Globe غير متوفر",
-      "message": "لم يتمكن JožinWispr من تفعيل مفتاح اختصار Globe.",
+      "message": "لم يتمكن OpenWhispr+ من تفعيل مفتاح اختصار Globe.",
       "details": {
         "unknown": "حدث خطأ غير معروف أثناء بدء مستمع Globe.",
         "fallback": "سيظل اختصار مفتاح Globe معطلًا؛ ستستمر اختصارات لوحة المفاتيح الحالية في العمل.",
         "devHint": "شغّل `npm run compile:globe` وأعد بناء التطبيق لإعادة إنشاء ملف المستمع الثنائي.",
-        "reinstallHint": "حاول إعادة تثبيت JožinWispr أو اتصل بالدعم إذا استمرت المشكلة."
+        "reinstallHint": "حاول إعادة تثبيت OpenWhispr+ أو اتصل بالدعم إذا استمرت المشكلة."
       }
     }
   },
@@ -5122,13 +5122,13 @@
       "holdNeedsReleaseKey": "يحتاج الضغط المستمر للتحدث إلى مفتاح يمكن لـ macOS أن يرصد تحريره: Globe، أو مفتاح جانبي أيمن مثل Option الأيمن، أو اختصار مع مفتاح تعديل. أما النقر فيعمل مع أي مفتاح.",
       "holdNeedsRegularKey": "لاستخدام «استمرار الضغط»، أضف مفتاحًا عاديًا إلى الاختصار، مثل Control+Alt+Space. لا يستطيع سطح المكتب لديك رصد الضغط المستمر على مفاتيح التعديل وحدها.",
       "holdNeedsGnomePortal": "لاستخدام «استمرار الضغط»، يحتاج GNOME إلى بوابة الاختصارات العامة المتوفرة في GNOME 48 والإصدارات الأحدث. أما «نقر» فيعمل بدونها.",
-      "holdKeyNotRecognized": "لاستخدام «استمرار الضغط»، اختر اختصارًا آخر: لا يتعرف مستمع المفاتيح في JožinWispr على أحد المفاتيح في \"{{hotkey}}\". أما «نقر» فيعمل معه.",
+      "holdKeyNotRecognized": "لاستخدام «استمرار الضغط»، اختر اختصارًا آخر: لا يتعرف مستمع المفاتيح في OpenWhispr+ على أحد المفاتيح في \"{{hotkey}}\". أما «نقر» فيعمل معه.",
       "registrationFailed": "تعذر تسجيل \"{{hotkey}}\". قد يكون قيد الاستخدام بواسطة تطبيق آخر.",
       "windowsKeyListenerMissing": "يحتاج \"{{hotkey}}\" إلى مستمع مفاتيح Windows، وهو غير موجود في هذا التثبيت. اختر اختصارًا يتضمن مفتاحًا عاديًا.",
       "updateFailedCheckFormat": "فشل تحديث الاختصار إلى \"{{hotkey}}\". تأكد من أن التنسيق صالح.",
       "trySuggestions": "جرّب: {{suggestions}}",
       "slotConflict": "هذا الاختصار مستخدم بالفعل لـ {{slot}}.",
-      "cosmicConfigReadOnly": "تعذّر على JožinWispr حفظ الاختصار في إعدادات COSMIC. تحقّق من إمكانية الكتابة في ~/.config/cosmic."
+      "cosmicConfigReadOnly": "تعذّر على OpenWhispr+ حفظ الاختصار في إعدادات COSMIC. تحقّق من إمكانية الكتابة في ~/.config/cosmic."
     }
   },
   "systemSettings": {
@@ -5146,8 +5146,8 @@
     "close": "إغلاق"
   },
   "windows": {
-    "pttUnavailable": "مستمع مفاتيح JožinWispr غير متوفر.",
-    "listenerBlocked": "حظر Windows مستمع مفاتيح JožinWispr، وقد تفعل برامج مكافحة الفيروسات ذلك. حتى تعيد تشغيل JožinWispr، يستخدم الإملاء \"{{hotkey}}\" في وضع النقر، ويتوقف استمرار الضغط والاختصارات المكونة من مفاتيح التعديل فقط."
+    "pttUnavailable": "مستمع مفاتيح OpenWhispr+ غير متوفر.",
+    "listenerBlocked": "حظر Windows مستمع مفاتيح OpenWhispr+، وقد تفعل برامج مكافحة الفيروسات ذلك. حتى تعيد تشغيل OpenWhispr+، يستخدم الإملاء \"{{hotkey}}\" في وضع النقر، ويتوقف استمرار الضغط والاختصارات المكونة من مفاتيح التعديل فقط."
   },
   "common": {
     "continue": "متابعة",
@@ -5200,12 +5200,12 @@
     "managedDeviceAndWorkspace": "جهاز ومساحة عمل مُداران",
     "deviceLocalOnly": "يستخدم هذا الجهاز المعالجة المحلية فقط. ميزات السحابة غير متاحة، حتى للحسابات التي سبق تسجيل الدخول إليها.",
     "deviceSignInRequired": "تطلب مؤسستك تسجيل الدخول على هذا الجهاز.",
-    "devicePolicyInvalid": "تعذرت قراءة سياسة الجهاز أو أنها غير صالحة. تواصل مع المسؤول. لا يمكن استخدام JožinWispr حتى تصحيح السياسة."
+    "devicePolicyInvalid": "تعذرت قراءة سياسة الجهاز أو أنها غير صالحة. تواصل مع المسؤول. لا يمكن استخدام OpenWhispr+ حتى تصحيح السياسة."
   },
   "streaming": {
     "errors": {
       "cloudUnreachable": {
-        "title": "لا يمكن الوصول إلى JožinWispr Cloud",
+        "title": "لا يمكن الوصول إلى OpenWhispr+ Cloud",
         "generic": "فشل طلب الشبكة. تحقق من اتصالك.",
         "dnsBlocked": "لا يستطيع DNS تحليل openwhispr.com — قد يقوم مانع الإعلانات أو مرشح بحظره.",
         "refused": "تم رفض الاتصال — على الأرجح بسبب جدار حماية أو VPN.",
@@ -5267,7 +5267,7 @@
       "translit": "كتابة النطق بالحروف اللاتينية"
     },
     "elevenlabs": {
-      "keytermsNote": "يُرسل JožinWispr الكلمات المؤهلة من قاموسك إلى ElevenLabs. وتزيد رسوم ElevenLabs بنسبة 20٪ عند تضمين هذه الكلمات."
+      "keytermsNote": "يُرسل OpenWhispr+ الكلمات المؤهلة من قاموسك إلى ElevenLabs. وتزيد رسوم ElevenLabs بنسبة 20٪ عند تضمين هذه الكلمات."
     },
     "zoom": {
       "premiumNote": "يتطلب English Pro إمكانية الوصول إلى نماذج Zoom Scribe المميزة."
@@ -5403,14 +5403,14 @@
     "recheckChecking": "جاري التحقق...",
     "title": "اللصق التلقائي",
     "usingMethodPrefix": "يتم استخدام",
-    "waylandClipboardDescription": "اللصق التلقائي غير متوفر في جلسة Wayland هذه. سيقوم JožinWispr بنسخ النص إلى الحافظة الخاصة بك لتتمكن من لصقه يدويًا باستخدام Ctrl+V.",
+    "waylandClipboardDescription": "اللصق التلقائي غير متوفر في جلسة Wayland هذه. سيقوم OpenWhispr+ بنسخ النص إلى الحافظة الخاصة بك لتتمكن من لصقه يدويًا باستخدام Ctrl+V.",
     "waylandClipboardTitle": "وضع الحافظة في Wayland",
     "windowsReady": "نظام Windows يدعم اللصق التلقائي بشكل افتراضي. لا يتطلب أي إعداد!",
-    "withoutToolPrefix": "بدون هذه الأداة، سيقوم JožinWispr بنسخ النص إلى الحافظة الخاصة بك. يمكنك بعد ذلك اللصق يدويًا باستخدام Ctrl+V.",
+    "withoutToolPrefix": "بدون هذه الأداة، سيقوم OpenWhispr+ بنسخ النص إلى الحافظة الخاصة بك. يمكنك بعد ذلك اللصق يدويًا باستخدام Ctrl+V.",
     "wtypeFallbackDescription": "يُعد wtype الطريقة المفضلة للصق التلقائي في مركب wlroots هذا. يتوفر بديل آخر، ولكنه قد يكون أقل موثوقية.",
     "xwaylandAppsOnly": "اللصق التلقائي يعمل مع تطبيقات XWayland فقط",
     "wlClipboardTitle": "ثبّت wl-clipboard للصق في تطبيقات Wayland",
-    "wlClipboardDescription": "على سطح المكتب هذا، لا تستطيع تطبيقات Wayland قراءة النص الذي ينسخه JožinWispr إلا عبر wl-copy. للصق الإملاء فيها، ثبّت wl-clipboard:"
+    "wlClipboardDescription": "على سطح المكتب هذا، لا تستطيع تطبيقات Wayland قراءة النص الذي ينسخه OpenWhispr+ إلا عبر wl-copy. للصق الإملاء فيها، ثبّت wl-clipboard:"
   },
   "settingsModal": {
     "managedByOrg": "تتم إدارة بعض الإعدادات بواسطة مؤسستك.",
@@ -5480,10 +5480,10 @@
     "settings": "الإعدادات",
     "getHelp": "المساعدة",
     "githubStar": {
-      "title": "JožinWispr مفتوح المصدر",
+      "title": "OpenWhispr+ مفتوح المصدر",
       "body": "إذا وفّر عليك الوقت، فإن نجمة على GitHub تساعد المزيد من الناس على اكتشافه.",
       "localTitle": "صوتك يبقى على هذا الجهاز",
-      "localBody": "JožinWispr مفتوح المصدر. نجمة على GitHub تساعد المزيد من الناس على اكتشافه.",
+      "localBody": "OpenWhispr+ مفتوح المصدر. نجمة على GitHub تساعد المزيد من الناس على اكتشافه.",
       "action": "أضف نجمة على GitHub"
     },
     "integrations": "التكاملات",
@@ -5584,7 +5584,7 @@
     "open": "فتح",
     "helpCenter": {
       "title": "مركز المساعدة",
-      "description": "هذه الوثائق خاصة بـ OpenWhispr وليست بـ JožinWispr."
+      "description": "هذه الوثائق خاصة بـ OpenWhispr وليست بـ OpenWhispr+."
     },
     "feedback": {
       "title": "إرسال ملاحظات",
@@ -5600,7 +5600,7 @@
     }
   },
   "postMigration": {
-    "title": "مرحبًا بعودتك إلى JožinWispr",
+    "title": "مرحبًا بعودتك إلى OpenWhispr+",
     "description": "تم نقل ملاحظاتك وإعداداتك من الإصدار السابق. ومع ذلك، يعامل macOS هذا كتطبيق جديد، لذا يجب منح بعض الأذونات مرة أخرى.",
     "done": "تم",
     "remindLater": "ذكرني لاحقًا"
@@ -5629,14 +5629,14 @@
     "cudaDescription": "تسريع CUDA لوحدات معالجة الرسومات NVIDIA المدعومة. يتطلب تعريف NVIDIA حديثًا ومتوافقًا.",
     "vulkanDescription": "تسريع Vulkan لوحدات معالجة الرسومات المتوافقة من AMD وIntel وNVIDIA.",
     "activationFailed": "تسريع GPU غير متاح",
-    "activationFailedDescription": "انتقل JožinWispr إلى استخدام وحدة المعالجة المركزية (CPU) للتفريغ الصوتي.",
-    "reasoningActivationFailedDescription": "انتقل JožinWispr إلى استخدام وحدة المعالجة المركزية (CPU) للمعالجة.",
+    "activationFailedDescription": "انتقل OpenWhispr+ إلى استخدام وحدة المعالجة المركزية (CPU) للتفريغ الصوتي.",
+    "reasoningActivationFailedDescription": "انتقل OpenWhispr+ إلى استخدام وحدة المعالجة المركزية (CPU) للمعالجة.",
     "retryActivation": "إعادة محاولة تفعيل GPU",
     "redownloadNeeded": "تحتاج حزمة GPU إلى إعادة التنزيل",
-    "redownloadNeededDescription": "لا يمكن لهذا الإصدار من JožinWispr استخدام حزمة GPU المثبتة. أعد تنزيلها لإعادة تشغيل تسريع GPU.",
+    "redownloadNeededDescription": "لا يمكن لهذا الإصدار من OpenWhispr+ استخدام حزمة GPU المثبتة. أعد تنزيلها لإعادة تشغيل تسريع GPU.",
     "redownloadButton": "إعادة تنزيل حزمة GPU",
     "downloadFailed": "تعذّر تنزيل حزمة GPU.",
-    "removeFailed": "تعذّرت إزالة جميع ملفات {{backend}}، لذا تم إيقاف تسريع {{backend}}. لتحرير المساحة، أغلق JožinWispr واحذف هذا المجلد:",
+    "removeFailed": "تعذّرت إزالة جميع ملفات {{backend}}، لذا تم إيقاف تسريع {{backend}}. لتحرير المساحة، أغلق OpenWhispr+ واحذف هذا المجلد:",
     "blockedByWindows": "حظر Windows هذا الملف. قد يحظر التحكم الذكي في التطبيقات أو سياسة للتحكم في التطبيقات أو برنامج مكافحة الفيروسات حزم GPU التي تم تنزيلها.",
     "remove": "إزالة",
     "dismiss": "ليس الآن",
@@ -5696,7 +5696,7 @@
   },
   "permissionsGate": {
     "title": "الأذونات مطلوبة",
-    "description": "يحتاج JožinWispr إلى بعض الأذونات للعمل على هذا الكمبيوتر.",
+    "description": "يحتاج OpenWhispr+ إلى بعض الأذونات للعمل على هذا الكمبيوتر.",
     "continue": "متابعة"
   },
   "embeddedChat": {
@@ -5900,20 +5900,20 @@
       }
     },
     "setup": {
-      "introTitle": "اجعل JožinWispr\nيكتب كما تتحدث",
+      "introTitle": "اجعل OpenWhispr+\nيكتب كما تتحدث",
       "introDescription": "اضبط نبرتك وأسلوبك في التطبيقات المختلفة.",
       "personalize": "لنبدأ التخصيص",
-      "cleanupOffTitle": "علّم JožinWispr\nأسلوبك",
+      "cleanupOffTitle": "علّم OpenWhispr+\nأسلوبك",
       "cleanupOffDescription": "شغّل تنظيف النص، ثم اضبط نبرتك وأسلوبك في التطبيقات المختلفة.",
       "stepDescription": "اختر المثال الأقرب إلى أسلوبك.",
       "progress": "الخطوة {{current}} من {{total}}",
       "finish": "إنهاء"
     },
     "banner": {
-      "title": "علّم JožinWispr كيف تكتب",
+      "title": "علّم OpenWhispr+ كيف تكتب",
       "description": "اضبط النبرة التي تفضلها للعمل والأصدقاء وكل ما بينهما.",
       "start": "ابدأ الآن",
-      "cleanupOffTitle": "علّم JožinWispr أسلوبك",
+      "cleanupOffTitle": "علّم OpenWhispr+ أسلوبك",
       "cleanupOffDescription": "شغّل تنظيف النص واختر نبرة للرسائل والبريد الإلكتروني وكل ما عداها.",
       "notNow": "ليس الآن",
       "decoration": "كلماتك يجب أن تشبهك، مهما كان ما تكتبه ولمن تكتبه."
@@ -6007,7 +6007,7 @@
         "timeout": "لم يستجب موفّر الصوت في الوقت المحدد. تحقق من الشبكة أو الشبكة الافتراضية الخاصة (VPN).",
         "credentialMissing": "لم يتم إعداد بيانات اعتماد يحتاجها هذا الاتصال على هذا الجهاز.",
         "configChanged": "غيّرت مؤسستك إعداد الصوت هذا. أعد فتح الإعداد وحاول مرة أخرى.",
-        "protocolFailed": "ردّ موفّر الصوت بتنسيق لا يدعمه JožinWispr. تحقق من النشر والبروتوكول.",
+        "protocolFailed": "ردّ موفّر الصوت بتنسيق لا يدعمه OpenWhispr+. تحقق من النشر والبروتوكول.",
         "networkFailed": "تعذّر الوصول إلى موفّر الصوت. تحقق من الشبكة والشبكة الافتراضية الخاصة (VPN) وخادم DNS.",
         "secureStorageUnavailable": "لا يتوفر على هذا الجهاز تخزين آمن لبيانات الاعتماد. على Linux، ثبّت سلسلة مفاتيح (مثل GNOME Keyring أو KWallet) وافتح قفلها، ثم حاول مرة أخرى."
       },
@@ -6019,7 +6019,7 @@
         "rateLimited": "طلبات اختبار كثيرة جدًا. انتظر بضع دقائق وحاول مرة أخرى."
       },
       "bootstrapNotProtected": "يجب أن يكون ملف التهيئة مملوكًا لك وقابلًا للقراءة لك وحدك. اطلب من قسم تقنية المعلومات إعادة تسليمه.",
-      "bootstrapUnreadable": "لا يستطيع JožinWispr قراءة ملف التهيئة. اطلب من قسم تقنية المعلومات جعله قابلًا للقراءة لحسابك.",
+      "bootstrapUnreadable": "لا يستطيع OpenWhispr+ قراءة ملف التهيئة. اطلب من قسم تقنية المعلومات جعله قابلًا للقراءة لحسابك.",
       "bootstrapMismatch": "ملف التهيئة لا يطابق حسابك أو مساحة العمل هذه أو بيانات الاعتماد المُعدّة لها.",
       "testLinkOtherWorkspace": "رابط الاختبار هذا لمساحة عمل أخرى. انتقل إلى مساحة العمل تلك وافتح الرابط مرة أخرى."
     }

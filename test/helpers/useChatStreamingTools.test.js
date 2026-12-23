@@ -1121,10 +1121,10 @@ test("signed out, the model is told these are not available", async (t) => {
   });
   await captured.sendToAI("What's new in AI today?", []);
   const prompt = systemPromptOf(sentMessages[0]);
-  assert.match(prompt, /- Web search: not available in JožinWispr/);
+  assert.match(prompt, /- Web search: not available in OpenWhispr\+/);
   assert.match(
     prompt,
-    /- Integrations \(Email, Slack, Linear, GitHub, Salesforce\): not available in JožinWispr/
+    /- Integrations \(Email, Slack, Linear, GitHub, Salesforce\): not available in OpenWhispr\+/
   );
 });
 
@@ -1136,7 +1136,7 @@ test("without a plan, the model still writes the email and never says to connect
   const prompt = systemPromptOf(sentMessages[0]);
   assert.match(
     prompt,
-    /still write it in full[^\n]*\n- Integrations \(Email, Slack, Linear, GitHub, Salesforce\): not available in JožinWispr/
+    /still write it in full[^\n]*\n- Integrations \(Email, Slack, Linear, GitHub, Salesforce\): not available in OpenWhispr\+/
   );
   assert.doesNotMatch(prompt, /Connect Slack and I can post this/);
   assert.doesNotMatch(prompt, /- Web search: (needs|turned|not)/);
@@ -1187,7 +1187,7 @@ test("a surface without connectors (container chat) never names them", async (t)
   const { captured, sentMessages } = await renderChatStreaming(t, {}, { subscribed: false });
   await captured.sendToAI("Summarize this folder", []);
   const prompt = systemPromptOf(sentMessages[0]);
-  assert.doesNotMatch(prompt, /Integrations \(Email|Slack:|paid JožinWispr plan/);
+  assert.doesNotMatch(prompt, /Integrations \(Email|Slack:|paid OpenWhispr\+ plan/);
   assert.match(
     prompt,
     /- Calendar: not connected; the user can connect it in Integrations → Calendars\./

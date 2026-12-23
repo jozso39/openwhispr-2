@@ -5,7 +5,7 @@ const ONBOARDING_FLOW_VERSION = 2;
 
 export type OnboardingStepId = "permissions" | "dictation-hotkey" | "local-setup";
 
-// JožinWispr runs on this computer and has no accounts, so every new user takes the
+// OpenWhispr+ runs on this computer and has no accounts, so every new user takes the
 // same short route: grant access, learn the dictation key, set up the local models.
 export const ONBOARDING_ROUTE: readonly OnboardingStepId[] = [
   "permissions",

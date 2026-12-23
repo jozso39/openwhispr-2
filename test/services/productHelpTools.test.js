@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
 
-// Help for a fully local profile never leaves the renderer, and a fresh JožinWispr
+// Help for a fully local profile never leaves the renderer, and a fresh OpenWhispr+
 // profile is fully local, so these tests start from a provider for dictation.
 const PROVIDER_DICTATION = { transcriptionMode: "providers" };
 

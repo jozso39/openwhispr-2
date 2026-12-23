@@ -975,7 +975,7 @@ test("main.js startAuthBridgeServer enforces method, path, token rejection, body
     body: { code: "", state: "" },
   });
   assert.equal(postOk.statusCode, 200);
-  assert.match(postOk.body, /JožinWispr sign-in complete/);
+  assert.match(postOk.body, /OpenWhispr\+ sign-in complete/);
 
   // GET with valid code and state returns 200 HTML.
   const getAttempt = gate.beginSignIn();

@@ -1,4 +1,4 @@
-// OpenWhispr Cloud is gone from JožinWispr. A profile that selected it, or never
+// OpenWhispr Cloud is gone from OpenWhispr+. A profile that selected it, or never
 // selected anything while it was the default, moves to the local engines.
 //
 // Runs on every load, after the migrations that still derive "openwhispr" from old

@@ -141,7 +141,7 @@ test("a recording is linked to its note by name from its first sample", (t) => {
   assert.equal(path.dirname(filePath), storage.meetingAudioDir);
   assert.match(
     path.basename(filePath),
-    /^OpenWhispr-Meeting-2026-12-12-00-00-00-n42-3f2a9c1e\.ogg$/
+    /^OpenWhisprPlus-Meeting-2026-12-12-00-00-00-n42-3f2a9c1e\.ogg$/
   );
   assert.equal(noteIdFromMeetingFile(path.basename(filePath)), 42);
 
@@ -168,8 +168,8 @@ test("the retention sweep deletes expired dictation and meeting audio and keeps 
   const storage = storageIn(t);
   const oldMeeting = storage.createMeetingAudioPath(1, "old");
   const newMeeting = storage.createMeetingAudioPath(2, "new");
-  const oldDictation = path.join(storage.audioDir, "OpenWhispr-11.webm");
-  const newDictation = path.join(storage.audioDir, "OpenWhispr-12.webm");
+  const oldDictation = path.join(storage.audioDir, "OpenWhisprPlus-11.webm");
+  const newDictation = path.join(storage.audioDir, "OpenWhisprPlus-12.webm");
   for (const file of [oldMeeting, newMeeting, oldDictation, newDictation]) {
     fs.writeFileSync(file, "audio");
   }
@@ -298,10 +298,10 @@ test("only a meeting file in the recordings folder is moved", (t) => {
   const storage = storageIn(t);
   const outside = path.join(
     path.dirname(storage.meetingAudioDir),
-    "OpenWhispr-Meeting-x-n3-ab.ogg"
+    "OpenWhisprPlus-Meeting-x-n3-ab.ogg"
   );
   assert.equal(storage.moveMeetingAudioToNote(outside, 4), null);
-  const dictation = path.join(storage.meetingAudioDir, "OpenWhispr-2026-12-12-00-00-00-7.webm");
+  const dictation = path.join(storage.meetingAudioDir, "OpenWhisprPlus-2026-12-12-00-00-00-7.webm");
   assert.equal(storage.moveMeetingAudioToNote(dictation, 4), null);
 });
 

@@ -25,10 +25,10 @@ const COSMIC_SHORTCUTS_VERSION = "v1";
 const COSMIC_MODIFIER_ORDER = ["Super", "Ctrl", "Alt", "Shift"];
 
 const SLOT_DESCRIPTIONS = Object.freeze({
-  dictation: "OpenWhispr Toggle",
-  meeting: "OpenWhispr Meeting",
-  voiceAgent: "OpenWhispr Voice Assistant",
-  translation: "OpenWhispr Translation",
+  dictation: "OpenWhispr+ Toggle",
+  meeting: "OpenWhispr+ Meeting",
+  voiceAgent: "OpenWhispr+ Voice Assistant",
+  translation: "OpenWhispr+ Translation",
 });
 
 function getCosmicCustomShortcutsPath(env = process.env) {

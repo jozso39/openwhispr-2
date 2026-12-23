@@ -21,7 +21,7 @@ function buildLinuxWrapperScript(binaryName) {
   }
 
   return `#!/bin/bash
-# OpenWhispr launcher
+# OpenWhispr+ launcher
 # User flags: ~/.config/${binaryName}-flags.conf (one per line, # = comment)
 
 # Fast-path control flags over session D-Bus (~3 ms, avoids spawning Chromium).
@@ -41,21 +41,21 @@ ${buildControlFlagCaseLines()}
       if dbus-send --session --print-reply --dest=com.openwhispr.App /com/openwhispr/App "com.openwhispr.App.$DBUS_METHOD" >/dev/null 2>&1; then
         exit 0
       fi
-      echo "OpenWhispr is not running." >&2
+      echo "OpenWhispr+ is not running." >&2
       exit 1
     fi
     if command -v gdbus >/dev/null 2>&1; then
       if gdbus call --session --dest com.openwhispr.App --object-path /com/openwhispr/App --method "com.openwhispr.App.$DBUS_METHOD" >/dev/null 2>&1; then
         exit 0
       fi
-      echo "OpenWhispr is not running." >&2
+      echo "OpenWhispr+ is not running." >&2
       exit 1
     fi
     if command -v busctl >/dev/null 2>&1; then
       if busctl --user call com.openwhispr.App /com/openwhispr/App com.openwhispr.App "$DBUS_METHOD" >/dev/null 2>&1; then
         exit 0
       fi
-      echo "OpenWhispr is not running." >&2
+      echo "OpenWhispr+ is not running." >&2
       exit 1
     fi
   fi
