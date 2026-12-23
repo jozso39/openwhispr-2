@@ -84,6 +84,7 @@ import { formatBytes } from "../utils/formatBytes";
 import { KEEP_AUDIO_FOREVER_DAYS, audioNeverExpires } from "../utils/audioRetention.js";
 import { discardPendingLocalSetup } from "./onboarding/pendingLocalModels";
 import {
+  clearLanguageProfileSpeechModels,
   clearMissingLocalModelSelections,
   reconcileLocalModelSelections,
   selectedLocalSpeechModelIds,
@@ -1202,6 +1203,7 @@ export default function SettingsPage({ navigation }: SettingsPageProps) {
           } else {
             // Every local model is gone, so no local selection can still resolve.
             clearMissingLocalModelSelections(() => false);
+            clearLanguageProfileSpeechModels(() => true);
             discardPendingLocalSetup();
             window.dispatchEvent(new Event("openwhispr-models-cleared"));
             showAlertDialog({

@@ -19,6 +19,7 @@ import {
 } from "../stores/policyRules";
 import type { PolicyScope } from "../types/policy";
 import {
+  clearLanguageProfileSpeechModels,
   clearMissingLocalModelSelections,
   meetingUsesLocalModel,
   recordMeetingLocalModelDeletion,
@@ -578,6 +579,7 @@ export function useModelDownload({
               : await window.electronAPI?.deleteParakeetModel(modelId);
           if (!result?.success) throw new Error(result?.error ?? "");
           recordMeetingLocalModelDeletion(modelType, modelId);
+          clearLanguageProfileSpeechModels((id) => id === modelId);
           toast({
             title: t("hooks.modelDownload.modelDeleted.title"),
             description: result.deleted

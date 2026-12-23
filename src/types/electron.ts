@@ -1826,6 +1826,18 @@ export interface AgentWindowCommand {
   spokenAt?: string;
 }
 
+/** The mode a dictation hotkey records in; without one, the active mode. */
+export interface DictationStart {
+  languageProfileId?: string;
+}
+
+/** A mode's own hotkey, with the name a conflict message shows. */
+export interface LanguageProfileHotkey {
+  id: string;
+  name: string;
+  hotkey: string;
+}
+
 declare global {
   interface Window {
     commitHeldSpaceDeletes?: () => Promise<void>;
@@ -1975,14 +1987,15 @@ declare global {
       ) => Promise<{ success: boolean }>;
       captureDictationTarget?: () => Promise<{ success: boolean; pid: number | null }>;
       captureDictationAppCategory?: () => Promise<ToneAppCategory>;
-      onToggleDictation: (callback: () => void) => () => void;
+      onToggleDictation: (callback: (start?: DictationStart) => void) => () => void;
+      onCycleLanguageProfile?: (callback: () => void) => () => void;
       onToggleVoiceAgent?: (callback: () => void) => () => void;
       onToggleTranslation?: (callback: () => void) => () => void;
       onMeetingStartRefused?: (callback: (code: string) => void) => () => void;
       onMeetingRecordingSwitched?: (callback: (stoppedTitle: string) => void) => () => void;
-      onStartDictation?: (callback: () => void) => () => void;
+      onStartDictation?: (callback: (start?: DictationStart) => void) => () => void;
       onStopDictation?: (callback: () => void) => () => void;
-      onPrepareDictation?: (callback: () => void) => () => void;
+      onPrepareDictation?: (callback: (start?: DictationStart) => void) => () => void;
       onCancelDictationPreparation?: (callback: () => void) => () => void;
       onDictationForceStopped?: (
         callback: (payload?: { reason?: "timeout" | "reset" | "manual" }) => void
@@ -3679,6 +3692,16 @@ declare global {
       getVoiceAgentKey?: () => Promise<string>;
       updateTranslationHotkey?: (hotkey: string) => Promise<{ success: boolean; message?: string }>;
       getTranslationKey?: () => Promise<string>;
+      updateLanguageProfileCycleHotkey?: (
+        hotkey: string
+      ) => Promise<{ success: boolean; message?: string }>;
+      updateLanguageProfileHotkey?: (
+        profile: LanguageProfileHotkey
+      ) => Promise<{ success: boolean; message?: string }>;
+      syncLanguageProfileHotkeys?: (hotkeys: {
+        cycle: string;
+        profiles: LanguageProfileHotkey[];
+      }) => Promise<{ success: boolean }>;
       createAgentConversation?: (
         title: string,
         noteId?: number | null,

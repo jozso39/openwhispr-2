@@ -132,7 +132,14 @@ contextBridge.exposeInMainWorld("electronAPI", {
   openSettingsSection: (section) => ipcRenderer.invoke("open-settings-section", section),
   captureDictationTarget: () => ipcRenderer.invoke("capture-dictation-target"),
   captureDictationAppCategory: () => ipcRenderer.invoke("capture-dictation-app-category"),
-  onToggleDictation: registerListener("toggle-dictation", (callback) => () => callback()),
+  onToggleDictation: registerListener(
+    "toggle-dictation",
+    (callback) => (_event, payload) => callback(payload)
+  ),
+  onCycleLanguageProfile: registerListener(
+    "cycle-language-profile",
+    (callback) => () => callback()
+  ),
   onToggleVoiceAgent: registerListener("toggle-voice-agent", (callback) => () => callback()),
   onToggleTranslation: registerListener("toggle-translation", (callback) => () => callback()),
   onMeetingStartRefused: registerListener(
@@ -143,9 +150,15 @@ contextBridge.exposeInMainWorld("electronAPI", {
     "meeting-recording-switched",
     (callback) => (_event, stoppedTitle) => callback(stoppedTitle)
   ),
-  onStartDictation: registerListener("start-dictation", (callback) => () => callback()),
+  onStartDictation: registerListener(
+    "start-dictation",
+    (callback) => (_event, payload) => callback(payload)
+  ),
   onStopDictation: registerListener("stop-dictation", (callback) => () => callback()),
-  onPrepareDictation: registerListener("prepare-dictation", (callback) => () => callback()),
+  onPrepareDictation: registerListener(
+    "prepare-dictation",
+    (callback) => (_event, payload) => callback(payload)
+  ),
   onCancelDictationPreparation: registerListener(
     "cancel-dictation-preparation",
     (callback) => () => callback()
@@ -1280,6 +1293,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
   getVoiceAgentKey: () => ipcRenderer.invoke("get-voice-agent-key"),
   updateTranslationHotkey: (hotkey) => ipcRenderer.invoke("update-translation-hotkey", hotkey),
   getTranslationKey: () => ipcRenderer.invoke("get-translation-key"),
+  updateLanguageProfileCycleHotkey: (hotkey) =>
+    ipcRenderer.invoke("update-language-profile-cycle-hotkey", hotkey),
+  updateLanguageProfileHotkey: (profile) =>
+    ipcRenderer.invoke("update-language-profile-hotkey", profile),
+  syncLanguageProfileHotkeys: (hotkeys) =>
+    ipcRenderer.invoke("sync-language-profile-hotkeys", hotkeys),
   startDictationPreview: (opts) => ipcRenderer.invoke("start-dictation-preview", opts),
   stopDictationPreview: (opts) => ipcRenderer.invoke("stop-dictation-preview", opts),
   dismissDictationPreview: () => ipcRenderer.invoke("dismiss-dictation-preview"),
