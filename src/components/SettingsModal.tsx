@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   SquareSparkle,
   HelpCircle,
+  Languages,
 } from "./icons";
 import SidebarModal, { type SidebarItem } from "./ui/SidebarModal";
 import SettingsPage from "./SettingsPage";
@@ -22,6 +23,7 @@ export type { SettingsSectionType };
 
 const SECTION_ICONS: Record<SettingsSectionType, React.ComponentType<{ className?: string }>> = {
   general: Sliders,
+  modes: Languages,
   toneStyle: SquareSparkle,
   hotkeys: Keyboard,
   speechToText: Mic,

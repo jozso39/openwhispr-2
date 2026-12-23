@@ -226,7 +226,7 @@ function canInheritDictationProviderForMeeting(providerId: string): boolean {
   );
 }
 
-function defaultTranscriptionModel(
+export function defaultTranscriptionModel(
   providerId: string,
   context: TranscriptionPolicyContext
 ): string {
@@ -2868,7 +2868,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       const register = isBrowser ? window.electronAPI?.updateLanguageProfileHotkey : undefined;
       try {
         const result = register
-          ? await register({ id, name: profile.name, hotkey })
+          ? await register({ id, name: languageProfileName(profile), hotkey })
           : { success: true };
         if (!result?.success) return { success: false, message: result?.message };
       } catch (error) {

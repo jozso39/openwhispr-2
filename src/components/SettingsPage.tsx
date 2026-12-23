@@ -52,6 +52,7 @@ import { usePermissions } from "../hooks/usePermissions";
 import { useSystemAudioPermission } from "../hooks/useSystemAudioPermission";
 import SystemUpdates from "./settings/SystemUpdates";
 import HotkeysSection from "./settings/HotkeysSection";
+import ModesSection from "./settings/ModesSection";
 import { getCachedPlatform } from "../utils/platform";
 import {
   getLinuxPasteInstallCommands,
@@ -1227,6 +1228,11 @@ export default function SettingsPage({ navigation }: SettingsPageProps) {
     switch (activeSection) {
       case "help":
         return <HelpSection />;
+
+      case "modes":
+        return (
+          <ModesSection showAlertDialog={showAlertDialog} showConfirmDialog={showConfirmDialog} />
+        );
 
       case "toneStyle":
         return (

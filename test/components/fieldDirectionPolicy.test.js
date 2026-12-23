@@ -82,6 +82,8 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
   "src/components/ui/CustomModelInput.tsx": ["ltr"],
   "src/components/ui/PromptStudio.tsx": ["auto", "auto"],
   "src/components/ui/ProviderCheckField.tsx": ["ltr"],
+  // A mode's cleanup prompt and its name: any script.
+  "src/components/settings/ModesSection.tsx": ["auto", "auto"],
   "src/components/ui/SearchableModelList.tsx": ["ltr"],
 };
 

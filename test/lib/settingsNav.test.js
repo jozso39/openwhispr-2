@@ -8,7 +8,17 @@ test("the settings list has no account, plan or workspace section", async () => 
 
   assert.deepEqual(
     SETTINGS_NAV.map((entry) => entry.id),
-    ["general", "toneStyle", "hotkeys", "speechToText", "llms", "privacyData", "system", "help"]
+    [
+      "general",
+      "modes",
+      "toneStyle",
+      "hotkeys",
+      "speechToText",
+      "llms",
+      "privacyData",
+      "system",
+      "help",
+    ]
   );
 });
 

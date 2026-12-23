@@ -149,7 +149,8 @@
       "updateFailedCheckFormat": "無法將快速鍵更新為「{{hotkey}}」。請檢查格式是否有效。",
       "trySuggestions": "試試看：{{suggestions}}",
       "slotConflict": "此快捷鍵已用於{{slot}}。",
-      "cosmicConfigReadOnly": "OpenWhispr+ 無法將快捷鍵儲存至 COSMIC 設定檔。請確認 ~/.config/cosmic 具有寫入權限。"
+      "cosmicConfigReadOnly": "OpenWhispr+ 無法將快捷鍵儲存至 COSMIC 設定檔。請確認 ~/.config/cosmic 具有寫入權限。",
+      "modeHotkeyUnsupported": "此桌面環境自行管理快捷鍵，因此無法使用模式快捷鍵。你仍可在「模式」頁面切換模式。"
     }
   },
   "systemSettings": {
@@ -566,7 +567,8 @@
         "recover": "復原",
         "recovered": "已復原"
       },
-      "retryTranslationMode": "翻譯模式"
+      "retryTranslationMode": "翻譯模式",
+      "retryModeDeleted": "模式「{{mode}}」已刪除，因此重試使用了目前的設定。"
     },
     "aiCta": {
       "title": "用 AI 增強你的轉錄品質",
@@ -1416,6 +1418,10 @@
       "help": {
         "label": "取得協助",
         "description": "回報問題、提出想法,或尋找答案。"
+      },
+      "modes": {
+        "label": "模式",
+        "description": "可切換的語言、提示詞和模型"
       }
     },
     "title": "設定"
@@ -5688,6 +5694,52 @@
       "bootstrapUnreadable": "OpenWhispr+ 無法讀取引導檔案。請 IT 部門讓您的帳號可以讀取。",
       "bootstrapMismatch": "引導檔案與您的帳號、此工作區或其設定的憑證不符。",
       "testLinkOtherWorkspace": "此測試連結對應的是其他工作區。請切換到該工作區，然後重新開啟連結。"
+    }
+  },
+  "languageProfiles": {
+    "title": "模式",
+    "description": "模式是一套獨立的語音輸入設定：語言、整理提示詞和模型。模式未指定的內容會跟隨設定。會議、筆記和上傳不使用模式。",
+    "defaultName": "預設",
+    "numberedName": "模式 {{number}}",
+    "add": "新增模式",
+    "activate": "使用",
+    "activateNamed": "使用模式「{{mode}}」",
+    "name": "名稱",
+    "errorTitle": "{{title}}（模式：{{mode}}）",
+    "nextRecording": "下次：{{mode}}",
+    "modelGone": "{{from}} 已無法使用，模式「{{to}}」現在使用設定中的模型。",
+    "noModelYet": "尚未選擇模型，此模式仍使用設定中的模型。",
+    "language": {
+      "label": "語言",
+      "description": "固定語言後，即使文字看起來像其他語言也會使用該語言。",
+      "sameAsSettings": "與設定相同（{{language}}）"
+    },
+    "hotkey": {
+      "label": "快捷鍵",
+      "description": "以此模式錄音，但不切換到它。與語音輸入快捷鍵一樣，支援點按或按住。"
+    },
+    "prompt": {
+      "label": "專用整理提示詞",
+      "description": "在此模式下取代設定中的提示詞。語氣與風格對其不生效。",
+      "cleanupOff": "設定中已關閉整理，此提示詞不會生效。請在設定中開啟，或為此模式指定專用整理模型。"
+    },
+    "speechModel": {
+      "label": "專用語音模型",
+      "description": "關閉時，此模式使用設定中的模型轉錄。"
+    },
+    "cleanupModel": {
+      "label": "專用整理模型",
+      "description": "為此模式開啟整理。關閉時，此模式跟隨設定。"
+    },
+    "delete": {
+      "action": "刪除模式",
+      "title": "刪除模式「{{mode}}」？",
+      "description": "其快捷鍵也會釋放。用它完成的語音輸入會保留在歷史記錄中。",
+      "failed": "無法刪除模式"
+    },
+    "cycleHotkey": {
+      "title": "切換模式快捷鍵",
+      "description": "切換到下一個模式，不錄音。語音輸入快捷鍵會以切換後的模式錄音；錄音期間的切換從下一次錄音開始生效。"
     }
   }
 }

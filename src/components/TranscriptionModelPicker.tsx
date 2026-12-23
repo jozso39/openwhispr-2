@@ -114,9 +114,27 @@ function hasModelFiles(model: LocalModel): boolean {
   return Boolean(model.downloaded || model.filesPresent);
 }
 
-function captureTranscriptionSelectionLease(context: TranscriptionPolicyContext) {
-  const readSelection = () => {
+/** Where a pick is saved when it isn't one of the settings scopes: a mode's own model. */
+export interface TranscriptionSelectionTarget {
+  /** Read again when a download finishes; it is picked only if this hasn't changed. */
+  readSelection: () => { mode?: string } & Record<string, unknown>;
+  switchCloudProvider: (providerId: string) => void;
+  /** The language the models are rated against. */
+  language: string;
+}
+
+function captureTranscriptionSelectionLease(
+  context: TranscriptionPolicyContext,
+  target?: TranscriptionSelectionTarget
+) {
+  const readSelection = (): { mode?: string } & Record<string, unknown> => {
     const state = useSettingsStore.getState();
+    if (target) {
+      return {
+        ...target.readSelection(),
+        enterpriseSetupMode: state.enterpriseTranscriptionSetupMode,
+      };
+    }
     if (context === "meeting") {
       return {
         mode: state.meetingTranscriptionMode,
@@ -388,6 +406,8 @@ function LocalModelCard({
 interface TranscriptionModelPickerProps {
   /** Settings scope whose provider/model keys this picker edits. */
   transcriptionContext?: TranscriptionPolicyContext;
+  /** Saves picks here instead of in `transcriptionContext`'s settings. */
+  selectionTarget?: TranscriptionSelectionTarget;
   selectedCloudProvider: string;
   /**
    * Policy reconciliation only — a user-driven pick goes through
@@ -655,6 +675,7 @@ function GpuWarningRow({
 
 export default function TranscriptionModelPicker({
   transcriptionContext = "dictation",
+  selectionTarget,
   selectedCloudProvider,
   onCloudProviderSelect,
   selectedCloudModel,
@@ -674,8 +695,14 @@ export default function TranscriptionModelPicker({
 }: TranscriptionModelPickerProps) {
   const registryVersion = useRegistryVersion();
   const { t, i18n } = useTranslation();
-  const switchCloudTranscriptionProvider = useSettingsStore(
-    (s) => s.switchCloudTranscriptionProvider
+  const switchScopeCloudProvider = useSettingsStore((s) => s.switchCloudTranscriptionProvider);
+  const switchTargetCloudProvider = selectionTarget?.switchCloudProvider;
+  const switchCloudProvider = useCallback(
+    (providerId: string) =>
+      switchTargetCloudProvider
+        ? switchTargetCloudProvider(providerId)
+        : switchScopeCloudProvider(transcriptionContext, providerId),
+    [switchTargetCloudProvider, switchScopeCloudProvider, transcriptionContext]
   );
   const openaiApiKey = useSettingsStore((s) => s.openaiApiKey);
   const setOpenaiApiKey = useSettingsStore((s) => s.setOpenaiApiKey);
@@ -717,7 +744,8 @@ export default function TranscriptionModelPicker({
   const customTranscriptionApiKey = useSettingsStore((s) => s.customTranscriptionApiKey);
   const setCustomTranscriptionApiKey = useSettingsStore((s) => s.setCustomTranscriptionApiKey);
   const isSignedIn = useSettingsStore((s) => s.isSignedIn);
-  const preferredLanguage = useSettingsStore((s) => s.preferredLanguage);
+  const settingsLanguage = useSettingsStore((s) => s.preferredLanguage);
+  const preferredLanguage = selectionTarget?.language ?? settingsLanguage;
   const spokenLanguages = useSettingsStore((s) => s.spokenLanguages);
   const uiLanguage = i18n?.language || "en";
   const effectiveLocal = mode === "local" ? true : mode === "cloud" ? false : useLocalWhisper;
@@ -844,6 +872,8 @@ export default function TranscriptionModelPicker({
     model: string;
     provider: string;
     context: TranscriptionPolicyContext;
+    /** Another surface owns this choice, so a missing model is not replaced here. */
+    keepsMissingModel: boolean;
   } | null>(null);
   const onLocalModelSelectRef = useRef(onLocalModelSelect);
 
@@ -917,16 +947,18 @@ export default function TranscriptionModelPicker({
     );
   }, [localModels, parakeetCapability, parakeetModels, policyRestricted, policyState, t]);
 
+  const isSelectionTarget = Boolean(selectionTarget);
   useEffect(() => {
     selectionOwnerRef.current = {
       model: selectedLocalModel,
       provider: selectedLocalProvider,
       context: transcriptionContext,
+      keepsMissingModel: transcriptionContext === "meeting" || isSelectionTarget,
     };
     return () => {
       selectionOwnerRef.current = null;
     };
-  }, [selectedLocalModel, selectedLocalProvider, transcriptionContext]);
+  }, [selectedLocalModel, selectedLocalProvider, transcriptionContext, isSelectionTarget]);
   useEffect(() => {
     onLocalModelSelectRef.current = onLocalModelSelect;
   }, [onLocalModelSelect]);
@@ -935,7 +967,7 @@ export default function TranscriptionModelPicker({
     const current = selectionOwnerRef.current;
     if (
       !current?.model ||
-      current.context === "meeting" ||
+      current.keepsMissingModel ||
       !isLocalModelAllowedByPolicy(usePolicyStore.getState(), "transcription", current.model)
     )
       return;
@@ -1036,7 +1068,7 @@ export default function TranscriptionModelPicker({
       };
     })
   );
-  const providerInUse = cloudSelectionInUse.provider;
+  const providerInUse = selectionTarget ? selectedCloudProvider : cloudSelectionInUse.provider;
   // A blank Note Recording or Upload provider is no choice of its own: the tab shows what runs.
   const inheritsCloudSelection = !selectedCloudProvider && transcriptionContext !== "dictation";
   const committedCloudProvider = inheritsCloudSelection ? providerInUse : selectedCloudProvider;
@@ -1100,7 +1132,8 @@ export default function TranscriptionModelPicker({
   // Only dictation saves its corrected pair. Settings mounts the Note Recording and Upload
   // pickers beside it, so a correction there rewrote a tab nobody opened (#3100): a blank
   // provider there runs on dictation's, and one the tab can't use is named, not replaced.
-  const savesCorrectedSelection = transcriptionContext === "dictation";
+  // A mode is corrected only by a pick, like those two.
+  const savesCorrectedSelection = transcriptionContext === "dictation" && !selectionTarget;
   const unavailableProvider =
     !savesCorrectedSelection &&
     !browsedCloudProvider &&
@@ -1575,18 +1608,12 @@ export default function TranscriptionModelPicker({
       )
         return;
       if (displayedCloudProvider !== selectedCloudProvider) {
-        switchCloudTranscriptionProvider(transcriptionContext, displayedCloudProvider);
+        switchCloudProvider(displayedCloudProvider);
       }
       onCloudModelSelect(modelId);
       setBrowsedCloudProvider(null);
     },
-    [
-      displayedCloudProvider,
-      onCloudModelSelect,
-      selectedCloudProvider,
-      switchCloudTranscriptionProvider,
-      transcriptionContext,
-    ]
+    [displayedCloudProvider, onCloudModelSelect, selectedCloudProvider, switchCloudProvider]
   );
 
   const handleWhisperModelSelect = useCallback(
@@ -1639,7 +1666,7 @@ export default function TranscriptionModelPicker({
         if (provider.id === "openrouter") continue;
         const providerNormalized = normalizeBaseUrl(provider.baseUrl);
         if (normalized === providerNormalized) {
-          switchCloudTranscriptionProvider(transcriptionContext, provider.id);
+          switchCloudProvider(provider.id);
           break;
         }
       }
@@ -1648,8 +1675,7 @@ export default function TranscriptionModelPicker({
     cloudTranscriptionBaseUrl,
     selectedCloudProvider,
     setCloudTranscriptionBaseUrl,
-    switchCloudTranscriptionProvider,
-    transcriptionContext,
+    switchCloudProvider,
     cloudProviders,
   ]);
 
@@ -2046,7 +2072,10 @@ export default function TranscriptionModelPicker({
               onSelect={() => handleWhisperModelSelect(modelId)}
               onDelete={() => handleDelete("whisper", modelId)}
               onDownload={() => {
-                const lease = captureTranscriptionSelectionLease(transcriptionContext);
+                const lease = captureTranscriptionSelectionLease(
+                  transcriptionContext,
+                  selectionTarget
+                );
                 void downloadModel(modelId, (downloadedId) => {
                   setLocalModels((prev) =>
                     prev.map((m) => (m.model === downloadedId ? { ...m, downloaded: true } : m))
@@ -2167,7 +2196,10 @@ export default function TranscriptionModelPicker({
             onSelect={() => handleParakeetModelSelect(modelId)}
             onDelete={() => handleDelete("parakeet", modelId)}
             onDownload={() => {
-              const lease = captureTranscriptionSelectionLease(transcriptionContext);
+              const lease = captureTranscriptionSelectionLease(
+                transcriptionContext,
+                selectionTarget
+              );
               void downloadParakeetModel(modelId, (downloadedId) => {
                 setParakeetModels((prev) =>
                   prev.map((m) => (m.model === downloadedId ? { ...m, downloaded: true } : m))
@@ -2336,7 +2368,8 @@ export default function TranscriptionModelPicker({
                     );
                   })}
 
-                  {displayedCloudProvider === "sarvam" && (
+                  {/* One output mode for every dictation, so a mode does not offer it as its own. */}
+                  {displayedCloudProvider === "sarvam" && !selectionTarget && (
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-primary" htmlFor={sarvamModeId}>
                         {t("transcription.sarvam.outputMode")}

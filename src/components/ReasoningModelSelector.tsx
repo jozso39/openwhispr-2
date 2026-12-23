@@ -82,7 +82,8 @@ interface ReasoningModelSelectorProps {
   modelNeeds?: readonly ModelCapability[];
   scope?: InferenceScope;
   // The scope whose settings the pick is saved to, when the list isn't laid out for that scope.
-  selectionScope?: InferenceScope;
+  // null when no scope's settings hold it (a mode's own model).
+  selectionScope?: InferenceScope | null;
 }
 
 function GpuStatusBadge() {
@@ -817,7 +818,7 @@ export default function ReasoningModelSelector({
             onModelSelect={handleModelSelect}
             onProviderSelect={handleLocalProviderChange}
             modelType="llm"
-            selectionScope={selectionScope}
+            selectionScope={selectionScope ?? undefined}
             colorScheme="purple"
           />
           <GpuStatusBadge />

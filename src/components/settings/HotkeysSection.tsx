@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { useHotkeyRegistration } from "../../hooks/useHotkeyRegistration";
+import { useHotkeyCommit } from "../../hooks/useHotkeyCommit";
+import { useHotkeySlotValidation } from "../../hooks/useHotkeySlotValidation";
 import { useHotkeyModeInfo } from "../../hooks/useHotkeyModeInfo";
-import { useSettingsStore, type HotkeyRegistrationResult } from "../../stores/settingsStore";
+import { useSettingsStore } from "../../stores/settingsStore";
 import { usePolicyStore } from "../../stores/policyStore";
 import { isAgentAllowed } from "../../stores/policyRules";
-import { validateHotkeyForSlot } from "../../utils/hotkeyValidation";
 import { getCachedPlatform } from "../../utils/platform";
 import { formatHotkeyLabel } from "../../utils/hotkeys";
 import logger from "../../utils/logger";
@@ -85,71 +86,8 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
       registerFn: meetingRegisterFn,
     });
 
-  // Preserve main's translated failure and return a boolean so HotkeyListInput
-  // rolls an unsuccessful registration back.
-  const [isAgentHotkeyCommitting, setIsAgentHotkeyCommitting] = useState(false);
-  const commitAgentHotkey = async (
-    setter: (key: string) => Promise<HotkeyRegistrationResult>,
-    key: string
-  ) => {
-    setIsAgentHotkeyCommitting(true);
-    try {
-      const result = await setter(key);
-      if (!result.success) {
-        showAlertDialog({
-          title: t("hooks.hotkeyRegistration.titles.notRegistered"),
-          description: result.message || t("hooks.hotkeyRegistration.errors.failedToRegister"),
-        });
-      }
-      return result.success;
-    } finally {
-      setIsAgentHotkeyCommitting(false);
-    }
-  };
-
-  const validateDictationHotkey = (hotkey: string) =>
-    validateHotkeyForSlot(
-      hotkey,
-      {
-        "settingsPage.general.meetingHotkey.title": meetingKey,
-        "settingsPage.general.voiceAgentHotkey.title": voiceAgentKey,
-        "settingsPage.general.translationHotkey.title": translationKey,
-      },
-      t
-    );
-
-  const validateMeetingHotkey = (hotkey: string) =>
-    validateHotkeyForSlot(
-      hotkey,
-      {
-        "settingsPage.general.hotkey.title": dictationKey,
-        "settingsPage.general.voiceAgentHotkey.title": voiceAgentKey,
-        "settingsPage.general.translationHotkey.title": translationKey,
-      },
-      t
-    );
-
-  const validateVoiceAgentHotkey = (hotkey: string) =>
-    validateHotkeyForSlot(
-      hotkey,
-      {
-        "settingsPage.general.hotkey.title": dictationKey,
-        "settingsPage.general.meetingHotkey.title": meetingKey,
-        "settingsPage.general.translationHotkey.title": translationKey,
-      },
-      t
-    );
-
-  const validateTranslationHotkey = (hotkey: string) =>
-    validateHotkeyForSlot(
-      hotkey,
-      {
-        "settingsPage.general.hotkey.title": dictationKey,
-        "settingsPage.general.meetingHotkey.title": meetingKey,
-        "settingsPage.general.voiceAgentHotkey.title": voiceAgentKey,
-      },
-      t
-    );
+  const { commitHotkey, isCommitting } = useHotkeyCommit(showAlertDialog);
+  const validateSlot = useHotkeySlotValidation();
 
   const {
     isUsingNativeShortcut,
@@ -217,7 +155,7 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
               ariaLabel={t("settingsPage.general.hotkey.title")}
               value={dictationKey}
               onChange={(list) => registerHotkey(list)}
-              validate={validateDictationHotkey}
+              validate={validateSlot("dictation")}
               disabled={isHotkeyRegistering}
               maxHotkeys={isUsingNativeShortcut ? 1 : undefined}
               required
@@ -301,10 +239,10 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
               <HotkeyListInput
                 ariaLabel={t("settingsPage.general.voiceAgentHotkey.title")}
                 value={voiceAgentKey}
-                onChange={(list) => commitAgentHotkey(setVoiceAgentKey, list)}
-                onClear={() => commitAgentHotkey(setVoiceAgentKey, "")}
-                validate={validateVoiceAgentHotkey}
-                disabled={isAgentHotkeyCommitting}
+                onChange={(list) => commitHotkey(setVoiceAgentKey, list)}
+                onClear={() => commitHotkey(setVoiceAgentKey, "")}
+                validate={validateSlot("voiceAgent")}
+                disabled={isCommitting}
                 maxHotkeys={isUsingNativeShortcut ? 1 : undefined}
               />
             </SettingsPanelRow>
@@ -323,10 +261,10 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
             <HotkeyListInput
               ariaLabel={t("settingsPage.general.translationHotkey.title")}
               value={translationKey}
-              onChange={(list) => commitAgentHotkey(setTranslationKey, list)}
-              onClear={() => commitAgentHotkey(setTranslationKey, "")}
-              validate={validateTranslationHotkey}
-              disabled={isAgentHotkeyCommitting}
+              onChange={(list) => commitHotkey(setTranslationKey, list)}
+              onClear={() => commitHotkey(setTranslationKey, "")}
+              validate={validateSlot("translation")}
+              disabled={isCommitting}
               maxHotkeys={isUsingNativeShortcut ? 1 : undefined}
             />
           </SettingsPanelRow>
@@ -365,7 +303,7 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
                 }
                 return false;
               }}
-              validate={validateMeetingHotkey}
+              validate={validateSlot("meeting")}
               disabled={isMeetingHotkeyRegistering}
               maxHotkeys={isUsingNativeShortcut ? 1 : undefined}
             />

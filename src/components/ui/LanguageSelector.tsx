@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { createPortal } from "react-dom";
 import { ChevronDown, Search, X, Check } from "../icons";
-import registry from "../../config/languageRegistry.json";
+import { LANGUAGE_OPTIONS } from "../../utils/languageSupport";
 import { LIST_SEARCH_THRESHOLD } from "../../config/constants";
 
 export interface LanguageOption {
@@ -10,12 +10,6 @@ export interface LanguageOption {
   label: string;
   flag: string;
 }
-
-const REGISTRY_OPTIONS: LanguageOption[] = registry.languages.map(({ code, label, flag }) => ({
-  value: code,
-  label,
-  flag,
-}));
 
 interface LanguageSelectorProps {
   value: string;
@@ -35,7 +29,7 @@ export default function LanguageSelector({
   ariaLabel,
 }: LanguageSelectorProps) {
   const { t } = useTranslation();
-  const items = options ?? REGISTRY_OPTIONS;
+  const items = options ?? LANGUAGE_OPTIONS;
   const showSearch = items.length > LIST_SEARCH_THRESHOLD;
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");

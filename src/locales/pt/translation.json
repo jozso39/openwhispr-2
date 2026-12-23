@@ -149,7 +149,8 @@
       "updateFailedCheckFormat": "Não foi possível atualizar o atalho para \"{{hotkey}}\". Verifique se o formato é válido.",
       "trySuggestions": "Tente: {{suggestions}}",
       "slotConflict": "Este atalho já está sendo usado para {{slot}}.",
-      "cosmicConfigReadOnly": "O OpenWhispr+ não conseguiu salvar seu atalho na configuração do COSMIC. Verifique se ~/.config/cosmic tem permissão de gravação."
+      "cosmicConfigReadOnly": "O OpenWhispr+ não conseguiu salvar seu atalho na configuração do COSMIC. Verifique se ~/.config/cosmic tem permissão de gravação.",
+      "modeHotkeyUnsupported": "Os atalhos de modo não estão disponíveis neste ambiente, que registra os atalhos por conta própria. Você pode trocar de modo na página Modos."
     }
   },
   "systemSettings": {
@@ -560,7 +561,8 @@
         "recover": "Recuperar",
         "recovered": "Recuperada"
       },
-      "retryTranslationMode": "Modo de Tradução"
+      "retryTranslationMode": "Modo de Tradução",
+      "retryModeDeleted": "O modo {{mode}} foi excluído, então a nova tentativa usou suas configurações atuais."
     },
     "aiCta": {
       "title": "Melhore suas transcrições com IA",
@@ -1410,6 +1412,10 @@
       "help": {
         "label": "Obter ajuda",
         "description": "Relate um problema, sugira uma ideia ou encontre uma resposta."
+      },
+      "modes": {
+        "label": "Modos",
+        "description": "Idiomas, prompts e modelos para alternar"
       }
     },
     "title": "Configurações"
@@ -5712,6 +5718,52 @@
       "bootstrapUnreadable": "O OpenWhispr+ não consegue ler o arquivo de inicialização. Peça à TI para torná-lo legível pela sua conta.",
       "bootstrapMismatch": "O arquivo de inicialização não corresponde à sua conta, a este espaço de trabalho ou às credenciais configuradas.",
       "testLinkOtherWorkspace": "Este link de teste é de outro espaço de trabalho. Mude para esse espaço de trabalho e abra o link novamente."
+    }
+  },
+  "languageProfiles": {
+    "title": "Modos",
+    "description": "Um modo é uma configuração de ditado própria: idioma, prompt de limpeza e modelos. O que um modo não define segue as Configurações. Reuniões, notas e uploads não usam modos.",
+    "defaultName": "Padrão",
+    "numberedName": "Modo {{number}}",
+    "add": "Adicionar modo",
+    "activate": "Usar",
+    "activateNamed": "Usar o modo {{mode}}",
+    "name": "Nome",
+    "errorTitle": "{{title}} (modo {{mode}})",
+    "nextRecording": "Próximo: {{mode}}",
+    "modelGone": "{{from}} não está mais disponível, então o modo {{to}} agora usa o modelo das Configurações.",
+    "noModelYet": "Nenhum modelo foi escolhido ainda, então este modo continua usando o das Configurações.",
+    "language": {
+      "label": "Idioma",
+      "description": "Um idioma fixo é usado mesmo quando o texto parece ser de outro.",
+      "sameAsSettings": "Igual às Configurações ({{language}})"
+    },
+    "hotkey": {
+      "label": "Atalho",
+      "description": "Grava neste modo sem mudar para ele. Funciona ao tocar ou segurar, como o atalho de ditado."
+    },
+    "prompt": {
+      "label": "Prompt de limpeza próprio",
+      "description": "Substitui o prompt das Configurações neste modo. Tom e estilo não se aplica a ele.",
+      "cleanupOff": "A limpeza está desativada nas Configurações, então este prompt não tem efeito. Ative-a lá ou dê a este modo um modelo de limpeza próprio."
+    },
+    "speechModel": {
+      "label": "Modelo de fala próprio",
+      "description": "Desativado, o modo transcreve com o modelo das Configurações."
+    },
+    "cleanupModel": {
+      "label": "Modelo de limpeza próprio",
+      "description": "Ativa a limpeza neste modo. Desativado, o modo segue as Configurações."
+    },
+    "delete": {
+      "action": "Excluir modo",
+      "title": "Excluir o modo {{mode}}?",
+      "description": "O atalho dele também é liberado. Os ditados feitos nele continuam no Histórico.",
+      "failed": "Não foi possível excluir o modo"
+    },
+    "cycleHotkey": {
+      "title": "Atalho para trocar de modo",
+      "description": "Passa para o próximo modo sem gravar. O atalho de ditado grava no modo escolhido; uma troca durante a gravação vale para a próxima."
     }
   }
 }

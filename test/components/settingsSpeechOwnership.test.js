@@ -198,6 +198,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
         ["translationHotkey", "F9"],
       ]) {
         assert.equal(hotkey(slot).validate(conflict), "hotkey.errors.slotConflict");
+        assert.equal(hotkey(slot).validate("F2"), "hotkey.errors.slotConflict");
         assert.equal(hotkey(slot).validate("F10"), null);
       }
       await React.act(async () => observed.locale.setState({ t: (key) => "translated:" + key }));
