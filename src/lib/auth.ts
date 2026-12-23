@@ -386,3 +386,19 @@ export async function changePassword(params: {
     return { error: toAuthActionError(error, "Failed to change password") };
   }
 }
+
+// Cache only successful results; errors fail open without being cached. Cleared
+// in signOut() so a different account never inherits a stale value.
+let credentialAccountCache: boolean | null = null;
+
+export async function hasCredentialAccount(): Promise<boolean> {
+  if (credentialAccountCache !== null) return credentialAccountCache;
+  try {
+    const { data, error } = await authClient.listAccounts({ query: {} });
+    if (error || !data) return true;
+    credentialAccountCache = data.some((account) => account.providerId === "credential");
+    return credentialAccountCache;
+  } catch {
+    return true;
+  }
+}
