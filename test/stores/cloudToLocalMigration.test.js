@@ -142,7 +142,10 @@ const OWN_KEY_CLEANUP = {
 };
 
 async function loadStore(t, initialStorage) {
-  const { storage } = installBrowserGlobals(t, { initialStorage });
+  const { storage } = installBrowserGlobals(t, {
+    initialStorage,
+    window: { dispatchEvent: () => true },
+  });
   const vite = await createRendererServer(t, { cachePrefix: "jozinwispr-note-follow-test-" });
   const mod = await vite.ssrLoadModule("/stores/settingsStore.ts");
   const { buildNoteFormattingOverrides } = await vite.ssrLoadModule(
