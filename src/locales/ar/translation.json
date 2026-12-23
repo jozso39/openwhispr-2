@@ -4889,8 +4889,6 @@
         "modelsReady": "النماذج جاهزة",
         "deleteModels": "حذف النماذج"
       },
-      "transcriptionPreview": "معاينة التفريغ المباشر",
-      "transcriptionPreviewDescription": "إظهار التفريغ في نافذة عائمة قبل التنقيح",
       "aec": {
         "toggle": {
           "title": "إلغاء الصدى في الاجتماعات",
@@ -5708,13 +5706,9 @@
   },
   "transcriptionPreview": {
     "label": "معاينة",
-    "listening": "جاري الاستماع...",
-    "polishing": "جاري التحسين...",
-    "ready": "جاهز",
     "copy": "نسخ",
     "copied": "تم النسخ",
-    "collapse": "طي النص المفرَّغ",
-    "waitingForInput": "قل شيئًا..."
+    "collapse": "طي النص المفرَّغ"
   },
   "transcript": {
     "speaker": {

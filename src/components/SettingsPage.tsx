@@ -103,9 +103,8 @@ import { canManageSystemAudioInApp } from "../utils/systemAudioAccess";
 import HelpSection from "./settings/HelpSection";
 import type { SettingsSectionType } from "../lib/settingsNav";
 import ToneStyleSection from "./settings/ToneStyleSection";
-import { enterpriseProviderName, getTranscriptionProvider } from "../models/ModelRegistry";
+import { enterpriseProviderName } from "../models/ModelRegistry";
 import { useManagedScopeResolution } from "../stores/enterpriseIdentityStore";
-import { supportsLiveTranscriptionPreview } from "../utils/transcriptionPreview";
 
 export type { SettingsSectionType };
 
@@ -399,8 +398,6 @@ function TranscriptionSection() {
     setRemoteTranscriptionUrl,
     remoteTranscriptionModel,
     setRemoteTranscriptionModel,
-    showTranscriptionPreview,
-    setShowTranscriptionPreview,
   } = useSettingsStore(
     useShallow((s) => ({
       setCloudTranscriptionMode: s.setCloudTranscriptionMode,
@@ -427,8 +424,6 @@ function TranscriptionSection() {
       setRemoteTranscriptionUrl: s.setRemoteTranscriptionUrl,
       remoteTranscriptionModel: s.remoteTranscriptionModel,
       setRemoteTranscriptionModel: s.setRemoteTranscriptionModel,
-      showTranscriptionPreview: s.showTranscriptionPreview,
-      setShowTranscriptionPreview: s.setShowTranscriptionPreview,
     }))
   );
   const policySnapshot = usePolicySnapshot();
@@ -525,33 +520,6 @@ function TranscriptionSection() {
       }
     },
     [localTranscriptionProvider, setParakeetModel, setCohereModel, setWhisperModel]
-  );
-
-  const selectedCloudModelStreams = Boolean(
-    getTranscriptionProvider(cloudTranscriptionProvider)?.models.some(
-      (model) => model.id === cloudTranscriptionModel && model.streaming
-    )
-  );
-  const previewAvailable = supportsLiveTranscriptionPreview(
-    effectiveTranscriptionMode,
-    selectedCloudModelStreams
-  );
-
-  const renderPreviewToggle = () => (
-    <SettingsPanel>
-      <SettingsPanelRow>
-        <SettingsRow
-          label={t("settingsPage.transcription.transcriptionPreview")}
-          description={t("settingsPage.transcription.transcriptionPreviewDescription")}
-        >
-          <Toggle
-            ariaLabel={t("settingsPage.transcription.transcriptionPreview")}
-            checked={showTranscriptionPreview}
-            onChange={setShowTranscriptionPreview}
-          />
-        </SettingsRow>
-      </SettingsPanelRow>
-    </SettingsPanel>
   );
 
   const renderTranscriptionPicker = (mode?: "cloud" | "local") => (
@@ -680,7 +648,6 @@ function TranscriptionSection() {
 
           {effectiveTranscriptionMode === "providers" && renderTranscriptionPicker("cloud")}
           {effectiveTranscriptionMode === "local" && renderTranscriptionPicker("local")}
-          {previewAvailable && renderPreviewToggle()}
 
           {effectiveTranscriptionMode === "self-hosted" && (
             <SelfHostedPanel

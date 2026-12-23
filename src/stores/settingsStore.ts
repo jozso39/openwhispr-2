@@ -564,16 +564,6 @@ function initializeAutoUpdatesDefault() {
 
 initializeAutoUpdatesDefault();
 
-// Live transcription preview defaults on for new installs only. Existing
-// installs that already finished onboarding keep it off unless opted in.
-export function initializeTranscriptionPreviewDefault() {
-  if (!isBrowser || localStorage.getItem("showTranscriptionPreview") !== null) return;
-  const isExistingInstall = localStorage.getItem("onboardingCompleted") === "true";
-  localStorage.setItem("showTranscriptionPreview", String(!isExistingInstall));
-}
-
-initializeTranscriptionPreviewDefault();
-
 const BOOLEAN_SETTINGS = new Set([
   "useLocalWhisper",
   "meetingUseLocalWhisper",
@@ -612,7 +602,6 @@ const BOOLEAN_SETTINGS = new Set([
   "dataRetentionEnabled",
   "saveDiscardedTranscriptions",
   "noteFilesEnabled",
-  "showTranscriptionPreview",
   "cleanupDisableThinking",
   "dictationAgentDisableThinking",
   "dictationAgentVisionDisableThinking",
@@ -1277,7 +1266,6 @@ export interface SettingsState
   whisperVadSpeechPadMs: number;
   whisperVadSamplesOverlap: number;
   panelStartPosition: "bottom-right" | "center" | "bottom-left";
-  showTranscriptionPreview: boolean;
   autoPasteEnabled: boolean;
   keepTranscriptionInClipboard: boolean;
   showCardWithoutTextField: boolean;
@@ -1629,7 +1617,6 @@ export interface SettingsState
   setWhisperVadSpeechPadMs: (value: number) => void;
   setWhisperVadSamplesOverlap: (value: number) => void;
   setPanelStartPosition: (position: "bottom-right" | "center" | "bottom-left") => void;
-  setShowTranscriptionPreview: (value: boolean) => void;
   setAutoPasteEnabled: (value: boolean) => void;
   setKeepTranscriptionInClipboard: (value: boolean) => void;
   setShowCardWithoutTextField: (value: boolean) => void;
@@ -2135,7 +2122,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     if (v === "bottom-right" || v === "center" || v === "bottom-left") return v;
     return "bottom-right" as const;
   })(),
-  showTranscriptionPreview: readBoolean("showTranscriptionPreview", false),
   autoPasteEnabled: readBoolean("autoPasteEnabled", true),
   keepTranscriptionInClipboard: readBoolean("keepTranscriptionInClipboard", false),
   showCardWithoutTextField: readBoolean("showCardWithoutTextField", true),
@@ -3000,7 +2986,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     }
   },
 
-  setShowTranscriptionPreview: createBooleanSetter("showTranscriptionPreview"),
   setAutoPasteEnabled: createBooleanSetter("autoPasteEnabled"),
   setKeepTranscriptionInClipboard: createBooleanSetter("keepTranscriptionInClipboard"),
   setShowCardWithoutTextField: createBooleanSetter("showCardWithoutTextField"),
@@ -3051,8 +3036,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     if (settings.snippets !== undefined) s.setSnippets(settings.snippets);
     if (settings.assemblyAiStreaming !== undefined)
       s.setAssemblyAiStreaming(settings.assemblyAiStreaming);
-    if (settings.showTranscriptionPreview !== undefined)
-      s.setShowTranscriptionPreview(settings.showTranscriptionPreview);
   },
 
   // Apply a transcription config to dictation, then mirror its cloud routing to

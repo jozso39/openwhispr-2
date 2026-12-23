@@ -5,6 +5,18 @@ export function closeAudioContextQuietly(ctx: AudioContext | null | undefined): 
 }
 
 /**
+ * Nudge a context the system suspended or interrupted mid-recording. Not
+ * awaited: resume() can hang while the output device is wedged.
+ */
+export function wakeStalledAudioContext(ctx: AudioContext | null | undefined): void {
+  // "interrupted" is a real Chromium state the DOM types may not list.
+  const state = ctx?.state as string | undefined;
+  if (state === "suspended" || state === "interrupted") {
+    ctx?.resume?.().catch?.(() => {});
+  }
+}
+
+/**
  * Bound `AudioContext.resume()` so a wedged audio route (such as a Bluetooth
  * A2DP <-> HFP transition) cannot stall recording startup or audio cues forever.
  */

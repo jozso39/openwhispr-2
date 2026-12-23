@@ -1916,8 +1916,6 @@
         "modelsReady": "Modelli pronti",
         "deleteModels": "Elimina modelli"
       },
-      "transcriptionPreview": "Anteprima dal vivo",
-      "transcriptionPreviewDescription": "Mostra la trascrizione in una finestra flottante prima della correzione",
       "aec": {
         "toggle": {
           "title": "Cancellazione dell'eco per le riunioni",
@@ -5257,13 +5255,9 @@
   },
   "transcriptionPreview": {
     "label": "Anteprima",
-    "listening": "In ascolto...",
-    "polishing": "Rifinitura...",
-    "ready": "Pronto",
     "copy": "Copia",
     "copied": "Copiato",
-    "collapse": "Comprimi trascrizione",
-    "waitingForInput": "Di qualcosa..."
+    "collapse": "Comprimi trascrizione"
   },
   "transcript": {
     "speaker": {

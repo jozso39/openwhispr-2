@@ -1,11 +1,11 @@
 import { useLayoutEffect, useState } from "react";
 import { getListeningEntranceTimeline } from "../helpers/voicePillPresentation";
 
-export type ListeningEntrancePhase = "idle" | "thinking" | "expanding" | "settled" | "waveform";
+export type ListeningEntrancePhase = "idle" | "thinking" | "expanding" | "settled" | "timer";
 
 /**
  * Drives the recording pill's entrance choreography (thinking → expanding →
- * settled → waveform).
+ * settled → timer).
  */
 export function useListeningEntrancePhase(isRecording: boolean): ListeningEntrancePhase {
   const [phase, setPhase] = useState<ListeningEntrancePhase>("idle");
@@ -20,11 +20,11 @@ export function useListeningEntrancePhase(isRecording: boolean): ListeningEntran
     const timeline = getListeningEntranceTimeline();
     const expansionTimer = setTimeout(() => setPhase("expanding"), timeline.expandAtMs);
     const settledTimer = setTimeout(() => setPhase("settled"), timeline.settleAtMs);
-    const waveformTimer = setTimeout(() => setPhase("waveform"), timeline.waveformAtMs);
+    const revealTimer = setTimeout(() => setPhase("timer"), timeline.timerAtMs);
     return () => {
       clearTimeout(expansionTimer);
       clearTimeout(settledTimer);
-      clearTimeout(waveformTimer);
+      clearTimeout(revealTimer);
     };
   }, [isRecording]);
 

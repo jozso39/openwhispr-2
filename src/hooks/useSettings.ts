@@ -56,7 +56,6 @@ export interface TranscriptionSettings {
   // Teammates' words, already filtered to what may reach the prompt (see selectSharedHintWords).
   sharedDictionaryHints: SharedHintWords;
   assemblyAiStreaming: boolean;
-  showTranscriptionPreview: boolean;
 }
 
 export interface CleanupSettings {

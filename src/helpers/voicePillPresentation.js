@@ -6,11 +6,26 @@ export { LIVE_TRANSCRIPT_SURFACE_LIMITS };
 // contract: WINDOW_SIZES.RECORDING in src/helpers/windowConfig.js sizes the
 // native overlay window around the compact recording pill, so these values
 // and that window size may only change together.
+// The recording pill is a row of lanes: the icon, then the elapsed time. The
+// timer lane fits "59:59"; a longer time spills into the insets beside it.
+export const VOICE_PILL_ICON_SIZE = 22;
+export const VOICE_PILL_LANE_GAP = 6;
+export const VOICE_PILL_TIMER_LANE_WIDTH = 36;
+// The timer side keeps extra air; both insets include the 1px border.
+const VOICE_PILL_ICON_INSET = 6;
+const VOICE_PILL_TIMER_INSET = 12;
+
 export const VOICE_PILL_FOOTPRINT = Object.freeze({
   idle: Object.freeze({ width: 40, height: 40 }),
-  // 120 = 6px edge inset + 22px icon + 6px gap + 74px waveform + 12px edge
-  // inset (the waveform side keeps extra air; insets include the 1px border).
-  recording: Object.freeze({ width: 120, height: 36 }),
+  recording: Object.freeze({
+    width:
+      VOICE_PILL_ICON_INSET +
+      VOICE_PILL_ICON_SIZE +
+      VOICE_PILL_LANE_GAP +
+      VOICE_PILL_TIMER_LANE_WIDTH +
+      VOICE_PILL_TIMER_INSET,
+    height: 36,
+  }),
 });
 
 // The hover cancel control that emerges beside the pill (px). Same contract:
@@ -24,9 +39,9 @@ export const LISTENING_ENTRANCE_TIMING = Object.freeze({
   // keeping this short prevents the pill from feeling stuck closed on start.
   thinkingMs: 40,
   expansionMs: 200,
-  // Brief settle after expansion so the waveform reveal reads cleanly without
+  // Brief settle after expansion so the timer reveal reads cleanly without
   // making the expanded pill sit blank.
-  waveformDelayMs: 20,
+  timerDelayMs: 20,
 });
 
 // The pill's morph between the two VOICE_PILL_FOOTPRINT boxes. The cancel
@@ -117,14 +132,14 @@ export function getListeningEntranceTimeline(timing = LISTENING_ENTRANCE_TIMING)
   return {
     expandAtMs: timing.thinkingMs,
     settleAtMs,
-    waveformAtMs: settleAtMs + timing.waveformDelayMs,
+    timerAtMs: settleAtMs + timing.timerDelayMs,
   };
 }
 
 /**
  * Stage a recording entrance without delaying microphone capture. `idle` is
  * treated as the first thinking frame so a recording edge cannot paint the
- * final expanded waveform before the layout effect starts the timers.
+ * final expanded timer before the layout effect starts the entrance.
  */
 export function resolveListeningEntrancePresentation({ isRecording, phase }) {
   if (!isRecording) {
@@ -132,7 +147,7 @@ export function resolveListeningEntrancePresentation({ isRecording, phase }) {
       activeState: null,
       collapseToLogo: false,
       compactPill: false,
-      waveformVisible: true,
+      timerVisible: true,
     };
   }
 
@@ -140,24 +155,24 @@ export function resolveListeningEntrancePresentation({ isRecording, phase }) {
   if (effectivePhase === "thinking") {
     return {
       // Keep the actual recording state stable across every visual phase. The
-      // waveform can sample audio while hidden and its reveal changes opacity
-      // only; it never remounts or changes the pill's layout.
+      // timer counts while hidden and its reveal changes opacity only; it
+      // never remounts or changes the pill's layout.
       activeState: "recording",
       collapseToLogo: true,
       compactPill: false,
-      waveformVisible: false,
+      timerVisible: false,
     };
   }
 
   if (effectivePhase === "expanding" || effectivePhase === "settled") {
     // Both phases render identically on purpose: "settled" exists only as a
-    // timing beat that holds the finished footprint before the waveform
+    // timing beat that holds the finished footprint before the timer
     // reveal, so the presentation must not change between them.
     return {
       activeState: "recording",
       collapseToLogo: false,
       compactPill: true,
-      waveformVisible: false,
+      timerVisible: false,
     };
   }
 
@@ -165,7 +180,7 @@ export function resolveListeningEntrancePresentation({ isRecording, phase }) {
     activeState: "recording",
     collapseToLogo: false,
     compactPill: true,
-    waveformVisible: true,
+    timerVisible: true,
   };
 }
 
@@ -195,25 +210,8 @@ export function resolveVoiceActivityPresentation({
 }
 
 /**
- * A collapsed Live Transcript can be reopened only while its owning dictation
- * is still recording or finalizing. Completed and Agent sessions must return
- * the pill to its normal identity instead of inheriting a stale chevron.
- */
-export function shouldOfferLiveTranscriptReopen({
-  manuallyCollapsed,
-  isRecording,
-  isProcessing,
-  isAssistantVoice,
-}) {
-  return Boolean(
-    manuallyCollapsed && !isAssistantVoice && (Boolean(isRecording) || Boolean(isProcessing))
-  );
-}
-
-/**
  * Keeps the shared pill's action semantics scoped to the surface that owns it.
- * Live Transcript may stop an active recording through the pill and always
- * exposes a distinct discard action while recording or processing.
+ * Under the transcript panel the pill is only a mark, unless it is recording.
  */
 export function resolveVoicePillInteraction({
   liveTranscriptMounted,
@@ -224,9 +222,8 @@ export function resolveVoicePillInteraction({
   const active = Boolean(isRecording) || Boolean(isProcessing);
   return {
     pillInteractive: !liveTranscriptMounted || Boolean(isRecording),
-    // Live Transcript always shows its discard control; the bare pill shows
-    // it on hover so a stalled processing step can still be cancelled.
-    cancelVisible: active && (Boolean(liveTranscriptMounted) || Boolean(isHovered)),
+    // Processing counts too, so a stalled step can still be cancelled.
+    cancelVisible: active && Boolean(isHovered),
   };
 }
 

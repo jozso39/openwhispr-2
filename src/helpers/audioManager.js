@@ -28,8 +28,11 @@ import {
   getWhisperLanguageHint,
 } from "../utils/languageSupport";
 import { convertToWav, needsWavConversion } from "../utils/audioContainer";
-import { closeAudioContextQuietly, resumeAudioContextWithTimeout } from "../utils/audioContext";
-import { analyserRms } from "../utils/audioLevel";
+import {
+  closeAudioContextQuietly,
+  resumeAudioContextWithTimeout,
+  wakeStalledAudioContext,
+} from "../utils/audioContext";
 import {
   applyChineseScript,
   applyChineseScriptAfterCleanup,
@@ -216,7 +219,6 @@ import { sanitizeElevenLabsKeyterms } from "../utils/elevenLabsKeyterms.js";
 import { SCRIBE_SILENCE_MARKER } from "../utils/scribeSilence.js";
 import { normalizeAgentSelectionContext } from "../utils/agentSelectionContext";
 import { getAgentName } from "../utils/agentName";
-import { shouldDisplayDictationPreview } from "../utils/transcriptionPreview";
 import {
   buildSelectionEditSystemPrompt,
   buildSelectionEditUserPrompt,
@@ -258,6 +260,7 @@ const STT_CONFIG_TTL_MS = 15 * 60 * 1000;
 const RECORDING_TIMESLICE_MS = 250; // flush chunks periodically so short recordings still carry audio frames. See #871.
 // Failure detector only: fires when the worklet or audio graph is dead and never flushes.
 const PREVIEW_FLUSH_WATCHDOG_MS = 1000;
+const STREAMING_CONTEXT_WATCH_MS = 100;
 const STREAMING_PCM_SAMPLE_RATE = 16000;
 const STREAMING_PCM_FRAME_BYTES = STREAMING_PCM_FRAME_SAMPLES * Int16Array.BYTES_PER_ELEMENT;
 const neverCancelled = () => false;
@@ -986,21 +989,17 @@ class AudioManager {
       window.electronAPI?.getSystemDefaultMicrophone?.({ refresh: true })?.catch(() => {});
     };
     navigator.mediaDevices?.addEventListener?.("devicechange", this._onDeviceChange);
-    this._levelBuf = { current: null };
     this.recordingStartTime = null;
     this.reasoningAvailabilityCache = { value: false, expiresAt: 0 };
     this.cachedReasoningPreference = null;
     this.isStreaming = false;
     this.streamingAudioContext = null;
     this.streamingSource = null;
-    this.streamingAnalyser = null;
     this.streamingProcessor = null;
     this.streamingStream = null;
     this.streamingCleanupFns = [];
     this.streamingFinalText = "";
     this.streamingPartialText = "";
-    this.streamingSupportsLivePartials = true;
-    this._geminiLivePartialsByLanguage = new Map();
     this.streamingTextBump = null;
     this.streamingTextDebounce = null;
     this.cachedMicDeviceId = null;
@@ -1244,7 +1243,6 @@ class AudioManager {
     onNoAudio = undefined,
     onTranscriptionComplete,
     onPartialTranscript,
-    onStreamingCommit,
     onTranslationFallback,
     onRouteFenced,
   }) {
@@ -1253,7 +1251,6 @@ class AudioManager {
     this.onNoAudio = onNoAudio;
     this.onTranscriptionComplete = onTranscriptionComplete;
     this.onPartialTranscript = onPartialTranscript;
-    this.onStreamingCommit = onStreamingCommit;
     this.onTranslationFallback = onTranslationFallback;
     this.onRouteFenced = onRouteFenced;
   }
@@ -1478,34 +1475,6 @@ class AudioManager {
     this.sttConfig = null;
     this.sttConfigFetchedAt = null;
     this.sttConfigGeneration += 1;
-    this._geminiLivePartialsByLanguage?.clear();
-  }
-
-  _geminiLivePartialsLanguageKey(settings = getSettings()) {
-    const normalized = buildStreamingSessionOptions({
-      providerName: "gemini",
-      settings,
-      language: this.getEffectiveSttLanguage(settings),
-    }).language;
-    return normalized || "auto";
-  }
-
-  _resolveInitialStreamingPreviewSupport(providerName, settings) {
-    if (!shouldDisplayDictationPreview(settings.showTranscriptionPreview, this.voiceAgentRequested))
-      return "disabled";
-    if (providerName === "tinfoil-realtime") return "disabled";
-    if (providerName === HOSTED_STT_PROVIDER) return "unsupported";
-    if (settings.cloudTranscriptionMode === "byok") return "supported";
-    if (settings.cloudTranscriptionMode === "openwhispr") {
-      if (providerName !== "gemini") return "supported";
-      const cached = this._geminiLivePartialsByLanguage?.get(
-        this._geminiLivePartialsLanguageKey(settings)
-      );
-      if (cached === true) return "supported";
-      if (cached === false) return "unsupported";
-      return "pending";
-    }
-    return "disabled";
   }
 
   getStreamingProvider(name) {
@@ -1964,7 +1933,10 @@ class AudioManager {
         const dataArray = new Uint8Array(this._silenceAnalyser.fftSize);
         this._silenceInterval = setInterval(() => {
           // A stalled context reads flat silence; recording no windows fails the gate open.
-          if (this._silenceCtx?.state !== "running") return;
+          if (this._silenceCtx?.state !== "running") {
+            wakeStalledAudioContext(this._silenceCtx);
+            return;
+          }
           this._silenceAnalyser.getByteTimeDomainData(dataArray);
           let sum = 0;
           let peak = 0;
@@ -2026,19 +1998,15 @@ class AudioManager {
         "audio"
       );
 
-      const {
-        showTranscriptionPreview,
-        useLocalWhisper,
-        localTranscriptionProvider,
-        whisperModel,
-        parakeetModel,
-        cohereModel,
-      } = getSettings();
-      const isNvidia = localTranscriptionProvider === "nvidia";
-      // Online models stream+commit during capture, so PCM runs even with preview off.
-      const streamingCommit = useLocalWhisper && isNvidia && isOnlineParakeetModel(parakeetModel);
+      const { localTranscriptionProvider, parakeetModel } = getSettings();
       this._streamingCommitActive = false;
-      if (this._runsLocalPreview() && (showTranscriptionPreview || streamingCommit)) {
+      // Online models transcribe while the user speaks; their final text comes
+      // back when the preview session stops.
+      if (
+        this._runsLocalPreview() &&
+        localTranscriptionProvider === "nvidia" &&
+        isOnlineParakeetModel(parakeetModel)
+      ) {
         try {
           this._previewAudioContext = new AudioContext({ sampleRate: 16000 });
           this._previewSource = this._previewAudioContext.createMediaStreamSource(micStream);
@@ -2062,22 +2030,8 @@ class AudioManager {
           };
           this._previewSource.connect(this._previewProcessor);
 
-          const model = isNvidia
-            ? parakeetModel
-            : localTranscriptionProvider === "cohere"
-              ? cohereModel
-              : whisperModel;
-          const language = getBaseLanguageCode(getSettings().preferredLanguage);
-          window.electronAPI?.startDictationPreview?.({
-            provider: localTranscriptionProvider,
-            model,
-            language,
-            display: shouldDisplayDictationPreview(
-              showTranscriptionPreview,
-              this.voiceAgentRequested
-            ),
-          });
-          this._streamingCommitActive = streamingCommit;
+          window.electronAPI?.startDictationPreview?.({ model: parakeetModel });
+          this._streamingCommitActive = true;
         } catch (e) {
           logger.warn("Preview worklet setup failed", { error: e.message }, "audio");
         }
@@ -2185,9 +2139,7 @@ class AudioManager {
     const wasCancelled = () => this._shouldAbandonProcessingPipeline(processingPipeline);
     this.micRecovery.stop();
     this.teardownSpeechGate();
-    const previewStopPromise = this.cleanupPreview({
-      showCleanup: this.shouldShowPreviewCleanupState(),
-    });
+    const previewStopPromise = this.cleanupPreview();
     // A tap without the flag predates it and decodes locally.
     const startCueMs = this._takeStartCueMs();
     const tapDecodesLocally = this._batchPcmTap?.decodesLocally !== false;
@@ -2374,28 +2326,6 @@ class AudioManager {
     this._silenceCtx = null;
     this._silenceAnalyser = null;
     this._silenceSource = null;
-    if (this._levelBuf) this._levelBuf.current = null;
-  }
-
-  // Live input level (RMS 0..~1) for the waveform, read from whichever
-  // pipeline is recording: the batch speech-gate analyser or the streaming
-  // path's analyser. Null (waveform rests) when neither is live.
-  getRecordingAudioLevel() {
-    const pair = this._silenceAnalyser
-      ? { ctx: this._silenceCtx, analyser: this._silenceAnalyser }
-      : this.streamingAnalyser
-        ? { ctx: this.streamingAudioContext, analyser: this.streamingAnalyser }
-        : null;
-    if (!pair?.ctx) return null;
-    if (pair.ctx.state === "suspended" || pair.ctx.state === "interrupted") {
-      // A suspended/interrupted context reads flat silence — nudge it awake
-      // (not awaited; resume() can hang when the output device is wedged).
-      pair.ctx.resume?.().catch?.(() => {});
-      return null;
-    }
-    if (pair.ctx.state !== "running") return null;
-    this._levelBuf ??= { current: null };
-    return analyserRms(pair.analyser, this._levelBuf, { sampleRate: pair.ctx.sampleRate });
   }
 
   cancelRecording() {
@@ -2600,9 +2530,7 @@ class AudioManager {
 
       this.isProcessing = false;
       this.onStateChange?.({ isRecording: false, isProcessing: false });
-      // finalizeBatchRecording's earlier cleanupPreview() call (without
-      // dismiss:true) put the live-transcript panel in a "hold" state, and the
-      // processAudio cancel guard skips onError, so dismiss the preview here.
+      // An online model's stream may still be finishing its text.
       window.electronAPI?.dismissDictationPreview?.();
       return true;
     }
@@ -6032,16 +5960,6 @@ class AudioManager {
       ]);
 
       if (wsResult.success) {
-        if (
-          providerName === "gemini" &&
-          warmupSessionOptions?.mode === "openwhispr" &&
-          typeof wsResult.supportsLivePartials === "boolean"
-        ) {
-          (this._geminiLivePartialsByLanguage ??= new Map()).set(
-            warmupSessionOptions.language || "auto",
-            wsResult.supportsLivePartials
-          );
-        }
         // Pre-load AudioWorklet module so first recording is faster
         try {
           const audioContext = await this.getOrCreateAudioContext();
@@ -6194,7 +6112,6 @@ class AudioManager {
       nextSource.connect(this.streamingProcessor);
       this.streamingSource?.disconnect();
       this.streamingSource = nextSource;
-      if (this.streamingAnalyser) this.streamingSource.connect(this.streamingAnalyser);
       await this.finishStreamingFallbackSegment();
       if (!this.isStreaming || !this.isRecording) {
         throw new Error("Streaming stopped during microphone recovery");
@@ -6290,7 +6207,6 @@ class AudioManager {
     let usedPreparedCapture = false;
     let sessionId = null;
     let providerName = null;
-    let streamingPreviewOpened = false;
     let startWasCancelled = () => false;
     this._startInProgress = true;
     try {
@@ -6440,12 +6356,12 @@ class AudioManager {
       this.streamingAudioContext = audioContext;
       this.streamingSource = audioContext.createMediaStreamSource(stream);
       this.streamingStream = stream;
-
-      // Level source for the live waveform: the batch path reads the
-      // speech-gate analyser, which never attaches to streaming recordings.
-      this.streamingAnalyser = audioContext.createAnalyser();
-      this.streamingAnalyser.fftSize = 2048;
-      this.streamingSource.connect(this.streamingAnalyser);
+      // A context that stalls mid-recording stops feeding the provider.
+      this._stopStreamingContextWatch();
+      this._streamingContextWatch = setInterval(
+        () => wakeStalledAudioContext(this.streamingAudioContext),
+        STREAMING_CONTEXT_WATCH_MS
+      );
 
       if (!this.workletModuleLoaded) {
         await audioContext.audioWorklet.addModule(this.getWorkletBlobUrl());
@@ -6512,7 +6428,6 @@ class AudioManager {
       //    events are lost during the connect handshake.
       this.streamingFinalText = "";
       this.streamingPartialText = "";
-      this.streamingSupportsLivePartials = true;
       this.streamingTextBump = null;
       this.streamingTextDebounce = null;
 
@@ -6526,15 +6441,9 @@ class AudioManager {
       const finalCleanup = provider.onFinal((text) => {
         if (!ownsSession()) return;
         // text = accumulated final text from streaming provider.
-        // Extract just the new segment (delta from previous accumulated final).
-        const prevLen = this.streamingFinalText.length;
         this.streamingFinalText = text;
         this.streamingPartialText = "";
         this.streamingTextBump?.();
-        const newSegment = text.slice(prevLen);
-        if (newSegment) {
-          this.onStreamingCommit?.(newSegment);
-        }
       });
 
       const errorCleanup = provider.onError((error) => {
@@ -6595,30 +6504,6 @@ class AudioManager {
       this.isRecording = true;
       this.recordingStartTime = Date.now();
       this.onStateChange?.({ isRecording: true, isProcessing: false, isStreaming: true });
-      const openStreamingPreview = () => {
-        if (streamingPreviewOpened) return;
-        streamingPreviewOpened = true;
-        void window.electronAPI
-          ?.updateDictationPreview?.("", { openSession: true })
-          ?.catch((error) =>
-            logger.warn("Failed to open streaming transcription preview", {
-              error: error?.message,
-            })
-          );
-      };
-      const initialPreviewSupport = this._resolveInitialStreamingPreviewSupport(
-        providerName,
-        captureSettings
-      );
-      if (initialPreviewSupport === "supported") {
-        this.streamingSupportsLivePartials = true;
-        if (!this.stopRequestedDuringStreamingStart) {
-          openStreamingPreview();
-        }
-      } else if (initialPreviewSupport === "unsupported") {
-        this.streamingSupportsLivePartials = false;
-        window.electronAPI?.hideDictationPreview?.();
-      }
       await this.beginMicRecovery(stream);
 
       // A combined cleanup's prompt is fixed when its session is minted, so when
@@ -6683,29 +6568,6 @@ class AudioManager {
           sessionOptions.sarvamCaptureId = this._activeStreamingConfig.sarvamCaptureId;
         }
         const res = await provider.start(sessionOptions);
-        if (providerName === HOSTED_STT_PROVIDER) {
-          this.streamingSupportsLivePartials = false;
-        } else {
-          this.streamingSupportsLivePartials = res?.supportsLivePartials !== false;
-        }
-        if (providerName === "gemini" && sessionOptions.mode === "openwhispr" && res?.success) {
-          (this._geminiLivePartialsByLanguage ??= new Map()).set(
-            sessionOptions.language || "auto",
-            this.streamingSupportsLivePartials
-          );
-        }
-        if (!this.streamingSupportsLivePartials) {
-          if (streamingPreviewOpened || captureSettings.showTranscriptionPreview) {
-            window.electronAPI?.hideDictationPreview?.();
-          }
-        } else if (
-          (initialPreviewSupport === "pending" || initialPreviewSupport === "unsupported") &&
-          res?.success &&
-          !startWasCancelled() &&
-          !this.stopRequestedDuringStreamingStart
-        ) {
-          openStreamingPreview();
-        }
         // The user is gone: no upgrade prompt, session refresh or retry for this answer.
         if (startWasCancelled()) return res;
 
@@ -6717,10 +6579,6 @@ class AudioManager {
       if (!sameOwner()) {
         await this.cancelStreamingRecording();
         return false;
-      }
-
-      if (result.needsFallback && streamingPreviewOpened) {
-        window.electronAPI?.hideDictationPreview?.();
       }
 
       const startFallbackReason =
@@ -6791,10 +6649,6 @@ class AudioManager {
       const stopRequested = this.stopRequestedDuringStreamingStart;
       this._settleStreamingStart();
       this.stopRequestedDuringStreamingStart = false;
-      if (streamingPreviewOpened) {
-        streamingPreviewOpened = false;
-        window.electronAPI?.hideDictationPreview?.();
-      }
 
       // A stream the pipeline never took ownership of would leak the device
       // (and, when prepared, keep the mic indicator lit) — release it here.
@@ -7332,7 +7186,7 @@ class AudioManager {
       this.streamingProcessor = null;
     }
     this.disconnectStreamingSource();
-    this.streamingAnalyser = null;
+    this._stopStreamingContextWatch();
     this.streamingAudioContext = null;
 
     // Stop fallback recorder before stopping media tracks
@@ -8108,17 +7962,8 @@ class AudioManager {
     return true;
   }
 
-  shouldShowPreviewCleanupState() {
-    const settings = getSettings();
-    return (
-      !!settings.useCleanupModel ||
-      !!settings.useDictationAgent ||
-      (this.translationRequested && !!settings.useDictationTranslation)
-    );
-  }
-
   async cleanupPreview(options = {}) {
-    const { dismiss = false, showCleanup = false } = options;
+    const { dismiss = false } = options;
 
     // Claim the session's nodes synchronously so a recording started during the
     // flush await can never have its fresh nodes torn down by this cleanup.
@@ -8154,7 +7999,12 @@ class AudioManager {
       window.electronAPI?.dismissDictationPreview?.();
       return null;
     }
-    return (await window.electronAPI?.stopDictationPreview?.({ showCleanup, flushed })) || null;
+    return (await window.electronAPI?.stopDictationPreview?.({ flushed })) || null;
+  }
+
+  _stopStreamingContextWatch() {
+    clearInterval(this._streamingContextWatch);
+    this._streamingContextWatch = null;
   }
 
   disconnectStreamingSource() {
@@ -8200,7 +8050,7 @@ class AudioManager {
 
     this.disconnectStreamingSource();
 
-    this.streamingAnalyser = null;
+    this._stopStreamingContextWatch();
     this.streamingAudioContext = null;
 
     this.releaseStreamingCaptureStream();
@@ -8226,7 +8076,6 @@ class AudioManager {
     this.streamingCleanupFns = [];
     this.streamingFinalText = "";
     this.streamingPartialText = "";
-    this.streamingSupportsLivePartials = true;
     this.streamingTextBump = null;
     clearTimeout(this.streamingTextDebounce);
     this.streamingTextDebounce = null;
@@ -8275,7 +8124,6 @@ class AudioManager {
     this.onError = null;
     this.onTranscriptionComplete = null;
     this.onPartialTranscript = null;
-    this.onStreamingCommit = null;
     if (this._onApiKeyChanged) {
       window.removeEventListener("api-key-changed", this._onApiKeyChanged);
     }

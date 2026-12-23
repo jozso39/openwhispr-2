@@ -2136,8 +2136,6 @@
         "modelsReady": "Modèles prêts",
         "deleteModels": "Supprimer les modèles"
       },
-      "transcriptionPreview": "Aperçu en direct",
-      "transcriptionPreviewDescription": "Afficher la transcription dans une fenêtre flottante avant correction",
       "aec": {
         "toggle": {
           "title": "Annulation d'écho pour les réunions",
@@ -5404,13 +5402,9 @@
   },
   "transcriptionPreview": {
     "label": "Aperçu",
-    "listening": "Écoute...",
-    "polishing": "Finalisation...",
-    "ready": "Prêt",
     "copy": "Copier",
     "copied": "Copié",
-    "collapse": "Réduire la transcription",
-    "waitingForInput": "Dites quelque chose..."
+    "collapse": "Réduire la transcription"
   },
   "transcript": {
     "speaker": {

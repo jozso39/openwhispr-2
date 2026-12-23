@@ -1,19 +1,13 @@
-import { useMemo } from "react";
 import { Check, ChevronDown, Copy } from "../icons";
 import { useTranslation } from "react-i18next";
 import { useCopyFeedback } from "../../hooks/useCopyFeedback";
 import { useStickToBottom } from "../../hooks/useStickToBottom";
-import { splitTranscriptForShimmer } from "../../utils/liveTranscriptPresentation";
-
-export type LiveTranscriptPhase = "listening" | "live" | "cleanup" | "final";
 
 interface LiveTranscriptPanelProps {
   text: string;
   measurementText: string;
-  /** Why a final transcript is shown here instead of having been pasted. */
+  /** Why the transcript is shown here instead of having been pasted. */
   notice?: string;
-  phase: LiveTranscriptPhase;
-  processing: boolean;
   controlsVisible: boolean;
   contentVisible: boolean;
   onCollapse: () => void;
@@ -26,8 +20,6 @@ export function LiveTranscriptPanel({
   text,
   measurementText,
   notice,
-  phase,
-  processing,
   controlsVisible,
   contentVisible,
   onCollapse,
@@ -43,11 +35,6 @@ export function LiveTranscriptPanel({
     handleTouchEnd,
   } = useStickToBottom<HTMLDivElement>(text, { resetToTop: !text });
   const { copied, copy: handleCopy } = useCopyFeedback(text, { resetMs: COPIED_RESET_MS });
-  const shouldShimmer = Boolean(text) && (phase === "live" || phase === "cleanup" || processing);
-  const shimmerParts = useMemo(
-    () => (shouldShimmer ? splitTranscriptForShimmer(text) : { settled: text, active: "" }),
-    [shouldShimmer, text]
-  );
 
   return (
     <>
@@ -67,27 +54,15 @@ export function LiveTranscriptPanel({
             : "pointer-events-none translate-y-2 opacity-0"
         }`}
         aria-label={t("transcriptionPreview.label")}
-        aria-busy={shouldShimmer}
         aria-hidden={!contentVisible}
         aria-live="polite"
       >
-        <div>
-          {text ? (
-            <p
-              dir="auto"
-              className="select-text whitespace-pre-wrap break-words text-base leading-relaxed text-primary"
-            >
-              <span>{shimmerParts.settled}</span>
-              {shimmerParts.active && (
-                <span className="inline-response-shimmer">{shimmerParts.active}</span>
-              )}
-            </p>
-          ) : (
-            <p className="text-base leading-relaxed text-secondary/55">
-              {t("transcriptionPreview.waitingForInput")}
-            </p>
-          )}
-        </div>
+        <p
+          dir="auto"
+          className="select-text whitespace-pre-wrap break-words text-base leading-relaxed text-primary"
+        >
+          {text}
+        </p>
       </main>
 
       <footer
@@ -143,7 +118,7 @@ export function LiveTranscriptPanel({
         aria-hidden="true"
       >
         <p dir="auto" className="whitespace-pre-wrap break-words text-base leading-relaxed">
-          {measurementText || t("transcriptionPreview.waitingForInput")}
+          {measurementText}
         </p>
       </div>
     </>

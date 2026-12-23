@@ -38,10 +38,7 @@ import {
   isManagedTranscriptionActive,
 } from "../services/managedTranscription";
 import { usePolicyStore } from "../stores/policyStore";
-import {
-  buildLiveTranscriptionPreview,
-  shouldShowStreamingPreview,
-} from "../utils/transcriptionPreview";
+import { buildLiveTranscriptionPreview } from "../utils/transcriptionPreview";
 import { canStartDictation } from "../utils/dictationReadiness";
 import { recordCleanupFailure } from "../stores/cleanupFailureStore";
 import { subscribeAuthBoundary } from "../lib/authRequestContext";
@@ -735,32 +732,6 @@ export const useAudioRecording = (toast, options = {}) => {
       });
     };
 
-    const syncStreamingPreview = (partialText = "") => {
-      const settings = getSettings();
-      const activeProvider =
-        audioManagerRef.current?.getActiveStreamingProviderName?.() ??
-        audioManagerRef.current?.getStreamingProviderName?.();
-      if (
-        activeProvider !== "tinfoil-realtime" &&
-        shouldShowStreamingPreview(
-          settings.showTranscriptionPreview,
-          settings.cloudTranscriptionMode,
-          !!audioManagerRef.current?.voiceAgentRequested,
-          audioManagerRef.current?.streamingSupportsLivePartials !== false
-        )
-      ) {
-        const previewText = buildLiveTranscriptionPreview(
-          audioManagerRef.current?.streamingFinalText,
-          partialText
-        );
-        window.electronAPI
-          ?.updateDictationPreview?.(previewText)
-          ?.catch((error) =>
-            logger.warn("Failed to update transcription preview", { error: error?.message })
-          );
-      }
-    };
-
     audioManagerRef.current.setCallbacks({
       onStateChange: ({
         isRecording,
@@ -847,9 +818,6 @@ export const useAudioRecording = (toast, options = {}) => {
         setIsPreparing(false);
         setIsStopping(false);
         if (error?.code === "TRANSCRIPTION_CANCELLED" || error?.code === "REASON_CANCELLED") return;
-        if (error?.title !== "Paste Error") {
-          window.electronAPI?.hideDictationPreview?.();
-        }
         const title = getRecordingErrorTitle(error, t);
         const description = getRecordingErrorDescription(error, t);
         if (error?.variant === "default") {
@@ -875,7 +843,6 @@ export const useAudioRecording = (toast, options = {}) => {
       onNoAudio: () => {
         setIsPreparing(false);
         setIsStopping(false);
-        window.electronAPI?.hideDictationPreview?.();
         endMediaPauseSession();
         showDictationError({
           title: t("hooks.audioRecording.noAudio.title"),
@@ -884,10 +851,6 @@ export const useAudioRecording = (toast, options = {}) => {
       },
       onPartialTranscript: (text) => {
         setPartialTranscript(text);
-        syncStreamingPreview(text);
-      },
-      onStreamingCommit: () => {
-        syncStreamingPreview("");
       },
       onTranscriptionComplete: async (result, sameOwner) => {
         if (result.success) {
@@ -895,14 +858,10 @@ export const useAudioRecording = (toast, options = {}) => {
           dismissDictationError?.();
           // Nothing was said (the speech gate ignored the recording, or the
           // speech model found nothing in it): the pill just goes back to rest.
-          if (result.ignored) {
-            window.electronAPI?.hideDictationPreview?.();
-            return;
-          }
+          if (result.ignored) return;
           const transcribedText = result.text?.trim();
 
           if (!transcribedText) {
-            window.electronAPI?.hideDictationPreview?.();
             showDictationError({
               title: t("hooks.audioRecording.noAudio.title"),
               description: t("hooks.audioRecording.noAudio.description"),
@@ -952,7 +911,6 @@ export const useAudioRecording = (toast, options = {}) => {
 
           setTranscript(result.text);
           if (result.assistantConversation && outlivedAccount) {
-            window.electronAPI?.hideDictationPreview?.();
             // The save below files it under the account it was spoken under, so
             // the pill points there and never shows it to the account now signed in.
             const keptInHistory = effectiveLocalHistoryEnabled(
@@ -969,7 +927,6 @@ export const useAudioRecording = (toast, options = {}) => {
               offerTranscript: false,
             });
           } else if (result.assistantConversation) {
-            window.electronAPI?.hideDictationPreview?.();
             const { screenContext, transcript, selectedContext } = result.assistantConversation;
             const command = {
               text: await expandSnippetsWithRuntimeContext(
@@ -1005,8 +962,6 @@ export const useAudioRecording = (toast, options = {}) => {
                 });
               })
               .catch(() => {});
-          } else {
-            window.electronAPI?.completeDictationPreview?.({ text: result.text });
           }
 
           if (result.warning) {
@@ -1098,7 +1053,7 @@ export const useAudioRecording = (toast, options = {}) => {
           // pill's record-again Retry. `generation` is the pill
           // generation when the attempt began: if the next dictation started while
           // it waited, that recording owns the pill (and would dismiss this one at
-          // once) and its live preview, so the transcript only stays on the clipboard.
+          // once), so the transcript only stays on the clipboard.
           let heldBehindNewerDictation = false;
           const reportHeldBackPaste = async (
             delivery,
@@ -1115,7 +1070,6 @@ export const useAudioRecording = (toast, options = {}) => {
               heldBehindNewerDictation = true;
               return;
             }
-            window.electronAPI?.hideDictationPreview?.();
             showDictationError({
               title,
               // Never promise a clipboard that rejected the write; the transcript
@@ -1145,7 +1099,6 @@ export const useAudioRecording = (toast, options = {}) => {
               // Once per launch: clipboard-only can be deliberate, and the card
               // would otherwise cover the screen after every dictation.
               clipboardNoticeShownRef.current = true;
-              window.electronAPI?.hideDictationPreview?.();
               showDictationError({
                 title: t("hooks.audioRecording.pastePermission.copiedTitle"),
                 description: t("hooks.audioRecording.pastePermission.copiedDescription", {
@@ -1159,7 +1112,7 @@ export const useAudioRecording = (toast, options = {}) => {
               // Nothing in the user's app takes text, so the paste was never
               // sent and their clipboard is untouched unless they keep transcripts on it.
               if (keepTranscriptionInClipboard) await keepInClipboard("no-text-target");
-              // A recording that started meanwhile owns the panel and its live preview.
+              // A recording that started meanwhile owns the pill.
               if (generation === dictationErrorGenerationRef.current && !startLockRef.current) {
                 onShowTranscriptRef.current?.(result.text, {
                   notice: t("hooks.audioRecording.noTextTarget.notice"),
@@ -1241,7 +1194,6 @@ export const useAudioRecording = (toast, options = {}) => {
                   generation
                 );
               } else if (!pasteSucceeded) {
-                window.electronAPI?.hideDictationPreview?.();
                 if (keepTranscriptionInClipboard) {
                   await keepInClipboard("selection-edit-fallback");
                 }
@@ -1267,13 +1219,6 @@ export const useAudioRecording = (toast, options = {}) => {
               },
               "streaming"
             );
-            // The text has landed at the cursor; a preview lingering with the
-            // final transcript after the paste reads as a stray surface. A
-            // failed paste keeps the final flash so the transcript stays
-            // visible somewhere.
-            if (pasteSucceeded) {
-              window.electronAPI?.hideDictationPreview?.();
-            }
             pasted = pasteSucceeded;
           } else if (keepTranscriptionInClipboard && !result.assistantConversation) {
             await keepInClipboard("clipboard-only");
@@ -1585,11 +1530,6 @@ export const useAudioRecording = (toast, options = {}) => {
     return false;
   }, []);
 
-  const getAudioLevel = useCallback(
-    () => audioManagerRef.current?.getRecordingAudioLevel() ?? null,
-    []
-  );
-
   const toggleListening = async ({
     voiceAgentRequested = false,
     translationRequested = false,
@@ -1618,6 +1558,5 @@ export const useAudioRecording = (toast, options = {}) => {
     cancelRecording,
     cancelProcessing,
     toggleListening,
-    getAudioLevel,
   };
 };

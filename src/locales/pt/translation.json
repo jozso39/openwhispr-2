@@ -1910,8 +1910,6 @@
         "modelsReady": "Modelos prontos",
         "deleteModels": "Excluir modelos"
       },
-      "transcriptionPreview": "Pré-visualização ao vivo",
-      "transcriptionPreviewDescription": "Mostrar transcrição em janela flutuante antes da limpeza",
       "aec": {
         "toggle": {
           "title": "Cancelamento de eco para reuniões",
@@ -5257,13 +5255,9 @@
   },
   "transcriptionPreview": {
     "label": "Pré-visualização",
-    "listening": "Ouvindo...",
-    "polishing": "Aperfeiçoando...",
-    "ready": "Pronto",
     "copy": "Copiar",
     "copied": "Copiado",
-    "collapse": "Recolher transcrição",
-    "waitingForInput": "Diga algo..."
+    "collapse": "Recolher transcrição"
   },
   "transcript": {
     "speaker": {
