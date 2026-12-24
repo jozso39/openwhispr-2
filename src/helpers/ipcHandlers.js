@@ -52,6 +52,9 @@ function loadSpokenLanguageDetector() {
 }
 const { AsyncLocalStorage } = require("node:async_hooks");
 const { modelRegistryUpdatesEnabled } = require("./registryLoader");
+const { SETTING_ENV_VARS } = require("../config/settingEnvVars");
+const { StagedSettingsImport } = require("./stagedSettingsImport");
+const { openRendererStorage } = require("./rendererStorage");
 const debugLogger = require("./debugLogger");
 const { ANALYTICS_HISTORY_BACKFILL_VERSION } = require("./analytics");
 const { PARAKEET_UNSUPPORTED_OS_CODE } = require("./parakeetCapability");
@@ -335,6 +338,7 @@ const { getCortiToken } = require("./cortiAuth");
 const { focusWindowsHotkeyCaptureWindow } = require("./hotkeyCaptureFocus");
 const { parseHotkeyList } = require("./hotkeyList");
 const LanguageProfileHotkeys = require("./languageProfileHotkeys");
+const { LANGUAGE_PROFILE_CYCLE_SLOT, languageProfileSlot } = require("./languageProfileSlots");
 const { createTinfoilRealtimeSocket } = require("./tinfoilSecureClient");
 const { TINFOIL_REALTIME_MODEL } = require("./tinfoilRealtimeStreaming");
 const { getTinfoilChatModels } = require("./tinfoilCatalog");
@@ -1046,10 +1050,19 @@ function abortDisallowedRequests(handlers, snapshot, remoteStopped = false) {
   }
 }
 
+const SETTINGS_FILE_FILTERS = [{ name: "JSON", extensions: ["json"] }];
+const MAX_SETTINGS_FILE_BYTES = 4 * 1024 * 1024;
+
 class IPCHandlers {
   constructor(managers) {
     this.environmentManager = managers.environmentManager;
     this.databaseManager = managers.databaseManager;
+    this.stagedSettingsImport = new StagedSettingsImport({
+      userDataDir: app.getPath("userData"),
+      environmentManager: this.environmentManager,
+      databaseManager: this.databaseManager,
+      openStorage: openRendererStorage,
+    });
     this.clipboardManager = managers.clipboardManager;
     this.whisperManager = managers.whisperManager;
     this.parakeetManager = managers.parakeetManager;
@@ -18464,6 +18477,60 @@ class IPCHandlers {
       }
     });
 
+    // The settings main keeps a copy of, by the names they have in localStorage.
+    ipcMain.handle("get-main-settings", () =>
+      Object.fromEntries(
+        Object.entries(SETTING_ENV_VARS)
+          .map(([key, variable]) => [key, process.env[variable]])
+          .filter(([, value]) => value)
+      )
+    );
+
+    ipcMain.handle("export-settings-file", async (event, content, fileName) => {
+      try {
+        const { dialog } = require("electron");
+        const result = await dialog.showSaveDialog({
+          defaultPath: fileName,
+          filters: SETTINGS_FILE_FILTERS,
+        });
+        if (result.canceled || !result.filePath) return { success: false, canceled: true };
+        await fs.promises.writeFile(result.filePath, content, "utf-8");
+        return { success: true, filePath: result.filePath };
+      } catch (error) {
+        debugLogger.error("Error exporting settings", { error: error.message }, "settings");
+        return { success: false, error: error.message };
+      }
+    });
+
+    ipcMain.handle("open-settings-file", async () => {
+      try {
+        const { dialog } = require("electron");
+        const result = await dialog.showOpenDialog({
+          properties: ["openFile"],
+          filters: SETTINGS_FILE_FILTERS,
+        });
+        if (result.canceled || !result.filePaths.length) return { success: false, canceled: true };
+        const [filePath] = result.filePaths;
+        const { size } = await fs.promises.stat(filePath);
+        // Far more than any dictionary needs; a bigger file is something else.
+        if (size > MAX_SETTINGS_FILE_BYTES) return { success: true, content: "" };
+        return { success: true, content: await fs.promises.readFile(filePath, "utf-8") };
+      } catch (error) {
+        debugLogger.error("Error opening settings file", { error: error.message }, "settings");
+        return { success: false, error: error.message };
+      }
+    });
+
+    ipcMain.handle("stage-settings-import", (_event, plan, notices) => {
+      try {
+        this.stagedSettingsImport.stage(plan, notices);
+        return { success: true };
+      } catch (error) {
+        debugLogger.error("Error staging settings import", { error: error.message }, "settings");
+        return { success: false, error: error.message };
+      }
+    });
+
     ipcMain.handle("get-model-registry-updates", () => modelRegistryUpdatesEnabled());
 
     ipcMain.handle("set-model-registry-updates", async (event, enabled) => {
@@ -19734,6 +19801,27 @@ class IPCHandlers {
         if (await languageProfileHotkeys.sync(hotkeys)) this._notifyHotkeyChanged("");
         return { success: true };
       });
+    });
+
+    // How the last import went, once every hotkey it brought has had its turn: `hotkeys` are
+    // the wanted ones by slot, `modeHotkeys` as in sync-language-profile-hotkeys.
+    ipcMain.handle("take-settings-import-result", async (_event, hotkeys, modeHotkeys) => {
+      const result = this.stagedSettingsImport.takeResult();
+      if (result?.status !== "done") return result;
+      const { hotkeyManager } = this.windowManager;
+      await this.windowManager.hotkeySlotsReady;
+      await hotkeyManager.registrationReady;
+      await changeLanguageProfileHotkeys(() => languageProfileHotkeys.sync(modeHotkeys));
+      const wanted = [
+        ...Object.entries(hotkeys),
+        [LANGUAGE_PROFILE_CYCLE_SLOT, modeHotkeys.cycle],
+        ...modeHotkeys.profiles.map(({ id, hotkey }) => [languageProfileSlot(id), hotkey]),
+      ];
+      const failedHotkeys = wanted.flatMap(([slot, hotkey]) => {
+        const registered = hotkeyManager.getSlotHotkeys(slot);
+        return parseHotkeyList(hotkey).filter((key) => !registered.includes(key));
+      });
+      return { ...result, failedHotkeys: [...new Set(failedHotkeys)] };
     });
 
     // Provider-neutral availability over the shared calendar cache.

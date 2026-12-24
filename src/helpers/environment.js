@@ -615,6 +615,24 @@ class EnvironmentManager {
     return this._writeEnvFileAtomic(path.join(app.getPath("userData"), ".env"));
   }
 
+  /** Changes several plain settings at once, or none of them (null removes one). */
+  async saveValues(values) {
+    const assign = (entries) => {
+      for (const [name, value] of Object.entries(entries)) {
+        if (value) process.env[name] = value;
+        else delete process.env[name];
+      }
+    };
+    const previous = Object.fromEntries(Object.keys(values).map((it) => [it, process.env[it]]));
+    assign(values);
+    try {
+      await this.saveAllKeysToEnvFile();
+    } catch (error) {
+      assign(previous);
+      throw error;
+    }
+  }
+
   async clearAllPersistedData() {
     await Promise.allSettled([...secretWriteQueues.values(), envWriteQueue]);
     failedPersistKeys.clear();

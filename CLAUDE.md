@@ -36,6 +36,7 @@ Keep responses focused and brief.
   - IPC: `src/helpers/ipcHandlers.js` plus `preload.js`. A new channel goes into both.
 - **Renderer:** React 19, TypeScript, Tailwind v4, Vite and shadcn/ui in `src/`. The dictation pill and the control panel share one codebase, routed by URL.
 - **Data:** better-sqlite3 in `src/helpers/database.js`. Settings live in `src/stores/settingsStore.ts` (localStorage). Secrets live in `userData/secure-keys/` via `safeStorage`.
+- **Settings export and import:** a setting is only in the file if it's listed in `src/config/exportableSettings.ts`, so add a new setting there when it should move to another computer. Never list a key, sign-in state, a device id or a path.
 - **Speech:** whisper.cpp (`whisper.js`) and sherpa-onnx (`parakeet.js`). Local cleanup and summaries use one shared llama-server (`llamaServer.js`). ONNX inference runs in a utility process (`src/workers/onnxWorker.js`).
 - **Native helpers:** sources in `resources/*.swift|*.c`, built with `npm run compile:native` into `resources/bin/` (gitignored).
 - **Node 24** is pinned in `.nvmrc`. Run `npm install` only under Node 24 (`nvm exec 24 npm install`), or `package-lock.json` breaks CI.

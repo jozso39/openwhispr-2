@@ -929,6 +929,14 @@ contextBridge.exposeInMainWorld("electronAPI", {
   // Debug logging management
   getDebugState: () => ipcRenderer.invoke("get-debug-state"),
   setDebugLogging: (enabled) => ipcRenderer.invoke("set-debug-logging", enabled),
+  getMainSettings: () => ipcRenderer.invoke("get-main-settings"),
+  exportSettingsFile: (content, fileName) =>
+    ipcRenderer.invoke("export-settings-file", content, fileName),
+  openSettingsFile: () => ipcRenderer.invoke("open-settings-file"),
+  stageSettingsImport: (plan, notices) =>
+    ipcRenderer.invoke("stage-settings-import", plan, notices),
+  takeSettingsImportResult: (hotkeys, modeHotkeys) =>
+    ipcRenderer.invoke("take-settings-import-result", hotkeys, modeHotkeys),
   getModelRegistryUpdates: () => ipcRenderer.invoke("get-model-registry-updates"),
   setModelRegistryUpdates: (enabled) => ipcRenderer.invoke("set-model-registry-updates", enabled),
   openLogsFolder: () => ipcRenderer.invoke("open-logs-folder"),

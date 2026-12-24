@@ -10,6 +10,7 @@ import { BIDI_VALUE_TOKEN, BidiInterpolatedText } from "./ui/BidiInterpolatedTex
 import { Download, RefreshCw, Loader2, AlertTriangle } from "./icons";
 import PostMigrationOnboarding from "./PostMigrationOnboarding";
 import { RequiredModelsBanner } from "./RequiredModelsBanner";
+import SettingsImportResult from "./SettingsImportResult";
 import { ConfirmDialog, AlertDialog } from "./ui/dialog";
 import { useDialogs } from "../hooks/useDialogs";
 import { useHotkey } from "../hooks/useHotkey";
@@ -1199,6 +1200,8 @@ export default function ControlPanel({
         description={alertDialog.description}
         onOk={() => {}}
       />
+
+      <SettingsImportResult />
 
       <PostMigrationOnboarding
         open={showPostMigration}

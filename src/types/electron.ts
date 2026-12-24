@@ -12,6 +12,11 @@ import type { ProviderSettingsTarget } from "../utils/describeProviderError";
 import type { RemovedTranscriptSegment } from "../utils/diarizationCompletion";
 import type { SettingsTarget } from "./agentInteractions";
 import type {
+  SettingsImportNotices,
+  SettingsImportPlan,
+  SettingsImportResult,
+} from "../utils/settingsTransfer";
+import type {
   ManagedEnterpriseConfig,
   ManagedEnterpriseRequestContext,
 } from "./enterpriseIdentity";
@@ -1841,6 +1846,12 @@ export interface LanguageProfileHotkey {
   hotkey: string;
 }
 
+export interface LanguageProfileHotkeys {
+  /** The hotkey that switches between the modes. */
+  cycle: string;
+  profiles: LanguageProfileHotkey[];
+}
+
 declare global {
   interface Window {
     commitHeldSpaceDeletes?: () => Promise<void>;
@@ -3429,6 +3440,25 @@ declare global {
         error?: string;
       }>;
       openLogsFolder: () => Promise<{ success: boolean; error?: string }>;
+      getMainSettings: () => Promise<Record<string, string>>;
+      exportSettingsFile: (
+        content: string,
+        fileName: string
+      ) => Promise<{ success: boolean; canceled?: boolean; filePath?: string; error?: string }>;
+      openSettingsFile: () => Promise<{
+        success: boolean;
+        canceled?: boolean;
+        content?: string;
+        error?: string;
+      }>;
+      stageSettingsImport: (
+        plan: SettingsImportPlan,
+        notices: SettingsImportNotices
+      ) => Promise<{ success: boolean; error?: string }>;
+      takeSettingsImportResult?: (
+        hotkeys: Record<"dictation" | "meeting" | "voiceAgent" | "translation", string>,
+        modeHotkeys: LanguageProfileHotkeys
+      ) => Promise<SettingsImportResult | null>;
       getModelRegistryUpdates: () => Promise<boolean>;
       setModelRegistryUpdates: (enabled: boolean) => Promise<{ success: boolean; error?: string }>;
 
@@ -3710,10 +3740,9 @@ declare global {
       updateLanguageProfileHotkey?: (
         profile: LanguageProfileHotkey
       ) => Promise<{ success: boolean; message?: string }>;
-      syncLanguageProfileHotkeys?: (hotkeys: {
-        cycle: string;
-        profiles: LanguageProfileHotkey[];
-      }) => Promise<{ success: boolean }>;
+      syncLanguageProfileHotkeys?: (
+        hotkeys: LanguageProfileHotkeys
+      ) => Promise<{ success: boolean }>;
       createAgentConversation?: (
         title: string,
         noteId?: number | null,

@@ -1555,6 +1555,11 @@ async function startApp() {
   const effectivePolicyReady = ipcHandlers.refreshEffectivePolicy();
   if (managedDevicePolicy.getSnapshot().localOnly) await effectivePolicyReady;
   await environmentManager.init();
+  // Before anything reads a setting: no window is open and no hotkey registered yet.
+  const settingsImported = await ipcHandlers.stagedSettingsImport.apply();
+  if (settingsImported) {
+    changeLanguage(environmentManager.getUiLanguage(app.getLocale()));
+  }
   // After any upgrade the GPU gets one fresh attempt: clear the remembered
   // failure before the whisper pre-warm below resolves its GPU backend.
   resetWhisperGpuFailureOnUpgrade(environmentManager);
@@ -1657,7 +1662,9 @@ async function startApp() {
   // A login launch goes to the tray whatever the preference says: the user asked
   // the OS to start us, not to put a window in front of them at every login.
   const launchedHidden = wasLaunchedAtLoginHidden();
-  const startMinimized = environmentManager.getStartMinimized() || launchedHidden;
+  // The panel reports how an import went, so that one start shows it whatever the setting.
+  const startMinimized =
+    !settingsImported && (environmentManager.getStartMinimized() || launchedHidden);
   if (debugLogger) debugLogger.info("Start minimized", { enabled: startMinimized, launchedHidden });
   windowManager.startedMinimized = startMinimized;
   await windowManager.createMainWindow();

@@ -34,6 +34,7 @@ const {
   NOTE_ACTION_LIMITS,
 } = require("./builtinActions");
 const { normalizeSections } = require("./templatePrompts");
+const { mergePersonalLists } = require("./personalListMerge");
 const {
   ANALYTICS_COUNTER_VERSION,
   ANALYTICS_HISTORY_BACKFILL_VERSION,
@@ -9039,7 +9040,7 @@ class DatabaseManager {
     description,
     prompt,
     icon = "sparkles",
-    { kind = "template", sections, output } = {}
+    { kind = "template", sections, output, clientId = randomUUID() } = {}
   ) {
     try {
       if (!this.db) throw new Error("Database not initialized");
@@ -9060,7 +9061,7 @@ class DatabaseManager {
           fields.prompt,
           icon || "sparkles",
           sortOrder,
-          randomUUID(),
+          clientId,
           kind,
           fields.sections,
           fields.output
@@ -9115,6 +9116,37 @@ class DatabaseManager {
       debugLogger.error("Error updating action", { error: error.message }, "notes");
       throw error;
     }
+  }
+
+  /** Adds the dictionary, snippets and actions of a settings file to the ones here. */
+  addImportedLists(incoming) {
+    if (!this.db) throw new Error("Database not initialized");
+    this.db.transaction(() => {
+      const current = {
+        dictionary: this.getDictionary(),
+        snippets: this.getSnippets(),
+        actions: this.getActions(),
+      };
+      const { dictionary, snippets, actions } = mergePersonalLists(incoming, current);
+      this.applyDictionaryChanges({ add: dictionary.add });
+      if (snippets.add.length > 0) this.setSnippets([...current.snippets, ...snippets.add]);
+
+      const saved = (result) => {
+        if (!result.success) throw new Error(`Imported action refused: ${result.error}`);
+      };
+      for (const { name, description, prompt, icon, ...fields } of actions.add)
+        saved(
+          this.createAction(name, description, prompt, icon, {
+            kind: fields.kind,
+            sections: fields.sections,
+            clientId: fields.client_id,
+          })
+        );
+      for (const { client_id, name, description, prompt, sections } of actions.update) {
+        const { id } = current.actions.find((action) => action.client_id === client_id);
+        saved(this.updateAction(id, { name, description, prompt, sections }));
+      }
+    })();
   }
 
   deleteAction(id) {
