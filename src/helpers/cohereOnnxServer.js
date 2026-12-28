@@ -387,7 +387,12 @@ class CohereOnnxServer {
     }
     this.pending.clear();
 
-    this.stoppingPromise = (async () => {
+    // The finally must clear only this promise, and only after it is stored:
+    // with no await before it, it ran synchronously, the assignment then kept
+    // a settled promise forever, and the next _policyAllowedStart spun the
+    // main process at 100% CPU (upstream #3835).
+    const stopping = (async () => {
+      await null;
       try {
         try {
           port?.close();
@@ -398,11 +403,12 @@ class CohereOnnxServer {
           } catch {}
         }
       } finally {
-        this.stoppingPromise = null;
+        if (this.stoppingPromise === stopping) this.stoppingPromise = null;
       }
     })();
+    this.stoppingPromise = stopping;
 
-    await this.stoppingPromise;
+    await stopping;
     await startup?.catch(() => {});
   }
 

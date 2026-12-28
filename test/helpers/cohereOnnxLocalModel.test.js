@@ -795,3 +795,16 @@ test("createCohereOnnxRunner discovers 8-layer 2B decoder from inputMetadata and
     await fsp.rm(dir, { recursive: true, force: true });
   }
 });
+
+test("CohereOnnxServer.stop clears stoppingPromise so the next start cannot spin forever", async () => {
+  const server = new CohereOnnxServer({ availabilityCheck: () => true });
+  server.child = Object.assign(new EventEmitter(), { pid: 4242, kill() {} });
+  server.port = Object.assign(new EventEmitter(), { close() {} });
+  server.ready = true;
+
+  await server.stop();
+
+  // A settled promise left here made _policyAllowedStart's while loop await it
+  // forever on microtasks, freezing the main process (upstream #3835).
+  assert.equal(server.stoppingPromise, null);
+});
