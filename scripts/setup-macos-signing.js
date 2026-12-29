@@ -9,7 +9,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { execFileSync } = require("child_process");
+const { spawnSync } = require("child_process");
 const { IDENTITY_NAME, findLocalIdentity } = require("./lib/macos-local-signing");
 
 // macOS's own: the keychain can't read what a newer OpenSSL from Homebrew exports.
@@ -31,29 +31,32 @@ extendedKeyUsage = critical, codeSigning
 function createIdentity() {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-signing-")); // 0700
   const file = (name) => path.join(directory, name);
+  // Known to this process only, so files an interrupted run leaves behind are of no use.
   const password = crypto.randomBytes(16).toString("hex");
-  const run = (command, args) => execFileSync(command, args, { stdio: "pipe" });
+  const run = (command, args) => {
+    const env = { ...process.env, SIGNING_PASSWORD: password };
+    const { status, stderr } = spawnSync(command, args, { env, encoding: "utf8" });
+    // Names the step only: the arguments can hold the password.
+    if (status !== 0) throw new Error(`${path.basename(command)} ${args[0]} failed: ${stderr}`);
+  };
   try {
     fs.writeFileSync(file("config"), CERTIFICATE_CONFIG);
     // prettier-ignore
     run(OPENSSL, [
-      "req", "-x509", "-newkey", "rsa:2048", "-sha256", "-nodes", "-days", VALID_DAYS,
+      "req", "-x509", "-newkey", "rsa:2048", "-sha256", "-days", VALID_DAYS,
       "-config", file("config"), "-keyout", file("key.pem"), "-out", file("cert.pem"),
+      "-passout", "env:SIGNING_PASSWORD",
     ]);
     // prettier-ignore
     run(OPENSSL, [
       "pkcs12", "-export", "-inkey", file("key.pem"), "-in", file("cert.pem"),
-      "-out", file("identity.p12"), "-passout", `pass:${password}`,
+      "-out", file("identity.p12"),
+      "-passin", "env:SIGNING_PASSWORD", "-passout", "env:SIGNING_PASSWORD",
     ]);
     // Only codesign may use the key, and it can't be exported again (-x).
+    // prettier-ignore
     run("security", [
-      "import",
-      file("identity.p12"),
-      "-P",
-      password,
-      "-T",
-      "/usr/bin/codesign",
-      "-x",
+      "import", file("identity.p12"), "-P", password, "-T", "/usr/bin/codesign", "-x",
     ]);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
