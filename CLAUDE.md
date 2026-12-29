@@ -51,7 +51,7 @@ Keep responses focused and brief.
   - run `test/helpers/geminiLiveStreaming.test.js` alone;
   - about 70–75 tests already fail on `main` (native `better-sqlite3` mismatch), so report only new failures.
 - `npm run model-registry:sync`: regenerates `src/models/modelRegistryData.json` from `model-registry/`. Never edit generated model files by hand.
-- `npm run pack`: unsigned local build.
+- `npm run pack`: local build in `dist/`, signed with this Mac's own certificate if `npm run setup:mac-signing` was run once, otherwise ad hoc. An ad-hoc build loses its Accessibility permission on every rebuild.
 
 ## Always
 

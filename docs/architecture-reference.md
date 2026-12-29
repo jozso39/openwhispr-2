@@ -1075,7 +1075,7 @@ UI icons come from `src/components/icons/` (vendored Nucleo core outline compone
    - Windows: native fast-paste helper or PowerShell SendKeys
 
 4. **Build Issues**:
-   - Use `npm run pack` for unsigned builds (CSC_IDENTITY_AUTO_DISCOVERY=false)
+   - `npm run pack` skips the release certificate (CSC_IDENTITY_AUTO_DISCOVERY=false) and signs locally (`scripts/sign-macos-app.js`)
    - Signing requires Apple Developer account
    - ASAR unpacking needed for FFmpeg
    - Run `npm run download:whisper-cpp` before packaging (current platform)
